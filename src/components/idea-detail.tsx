@@ -1,0 +1,413 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Heart,
+  MessageCircle,
+  ShieldCheck,
+  ThumbsUp,
+  Users,
+  ArrowRight,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { evaluators, ideas, type Idea } from "@/lib/mock";
+import { getIdeaConditions } from "@/lib/idea-validation";
+
+import { tierFor, seededReview } from "@/lib/reputation";
+
+type Review = {
+  ideaId: string;
+  needed: string;
+  purchase: string;
+  price: number;
+  good: string;
+  improve: string;
+  deep?: boolean;
+};
+type Props = {
+  idea: Idea & { deepReviews: number };
+  reviews: Review[];
+  liked: boolean;
+  helpful: string[];
+  applied: boolean;
+  onLike: () => void;
+  onHelpful: (key: string) => void;
+  onEvaluate: () => void;
+  onApply: () => void;
+  onFindInvestor: () => void;
+  building: boolean;
+  sellDisabledReason: string;
+  onBuild: () => void;
+  onSell: () => void;
+};
+
+export function IdeaDetail({
+  idea: i,
+  reviews,
+  liked,
+  helpful,
+  applied,
+  onLike,
+  onHelpful,
+  onEvaluate,
+  onApply,
+  onFindInvestor,
+  building,
+  sellDisabledReason,
+  onBuild,
+  onSell,
+}: Props) {
+  const conditions = getIdeaConditions(i);
+  const completed = conditions.filter((c) => c.complete).length;
+  const remaining = conditions.filter((c) => !c.complete);
+  const hasSeedReviews = ideas.some((idea) => idea.id === i.id);
+  return (
+    <div className="idea-workspace">
+      <Link className="back" href="/ideas">
+        <ArrowLeft size={15} /> 아이디어 둘러보기
+      </Link>
+      <header className="idea-heading">
+        <div className="idea-heading-meta">
+          <span className="badge">IDEA · {i.category}</span>
+          <span
+            className={
+              i.eligible ? "qualification-pill complete" : "qualification-pill"
+            }
+          >
+            <ShieldCheck size={14} />
+            {i.eligible ? "Community Validated" : "커뮤니티 검증 중"}
+          </span>
+        </div>
+        <h1>{i.title}</h1>
+        <p>{i.description}</p>
+        <div className="idea-byline">
+          <span className="avatar">{i.creator.slice(0, 2)}</span>
+          <b>{i.creator}</b>
+          <span>의 아이디어 · 아직 제품화 전이에요</span>
+        </div>
+      </header>
+      <section className="idea-interest" aria-label="커뮤니티 관심 현황">
+        <div>
+          <span>
+            <Heart size={15} /> 관심을 보인 사람
+          </span>
+          <strong>
+            {i.likes.toLocaleString()}
+            <small>명</small>
+          </strong>
+        </div>
+        <div>
+          <span>
+            <Users size={15} /> 평가자 수
+          </span>
+          <strong>
+            {i.evaluations.toLocaleString()}
+            <small>명</small>
+          </strong>
+        </div>
+        <div>
+          <span>긍정 평가율</span>
+          <strong>
+            {i.positive}
+            <small>%</small>
+          </strong>
+          <p>이 아이디어가 필요해요</p>
+        </div>
+        <div className="purchase-stat">
+          <span>실제 구매 의향</span>
+          <strong>
+            {i.purchase}
+            <small>%</small>
+          </strong>
+          <p>출시되면 사용·구매하고 싶어요</p>
+        </div>
+      </section>
+      <div className="idea-evidence-layout">
+        <div className="idea-story-column">
+          <figure className="idea-concept">
+            <Image
+              src={i.image}
+              alt={i.title + " 사용 환경 컨셉 이미지"}
+              width={1200}
+              height={700}
+              unoptimized
+              priority
+            />
+            <figcaption>
+              아이디어의 사용 환경을 보여주는 컨셉 이미지입니다.
+            </figcaption>
+          </figure>
+          <section className="idea-about">
+            <h2>어떤 아이디어인가요?</h2>
+            <p>{i.description}</p>
+            <div className="idea-question">
+              <MessageCircle size={19} />
+              <p>
+                어떤 상황에서 필요할까요? 구매를 망설이게 하는 점과 개선할 점을
+                함께 들려주세요.
+              </p>
+            </div>
+          </section>
+          <section
+            className="idea-reviews"
+            aria-labelledby="idea-reviews-title"
+          >
+            <div className="evidence-section-heading">
+              <div>
+                <h2 id="idea-reviews-title">사람들은 이렇게 평가했어요</h2>
+                <p>찬성보다 중요한 건 구체적이고 도움이 되는 의견이에요.</p>
+              </div>
+              <span className="badge">심층 평가 {i.deepReviews}개</span>
+            </div>
+            {reviews.map((r, n) => (
+              <article className="evidence-review" key={n}>
+                <div className="review-author">
+                  <span className="avatar">지우</span>
+                  <b>김지우</b>
+                  <span className="badge">
+                    내 평가{r.deep ? " · 심층" : ""}
+                  </span>
+                </div>
+                <div className="review-verdict">
+                  <span>필요성 · {r.needed}</span>
+                  <span>구매 의향 · {r.purchase}</span>
+                  <span>적정 가격 · {r.price.toLocaleString()}원</span>
+                </div>
+                <dl>
+                  <dt>좋은 점</dt>
+                  <dd>{r.good}</dd>
+                  <dt>개선할 점</dt>
+                  <dd>{r.improve}</dd>
+                </dl>
+                <button className="helpful" disabled><ThumbsUp size={14} /> 도움이 됐어요 0</button><small className="self-helpful-note">내 평가에는 Helpful을 누를 수 없어요.</small>
+              </article>
+            ))}
+            {hasSeedReviews &&
+              evaluators.map((person, index) => {
+                const key = `${i.id}-${person.id}`;
+                return (
+                  <article className="evidence-review" key={key}>
+                    <div className="review-author">
+                      <Link href={`/profile/${person.id}`}>
+                        <span className="avatar">{person.name.slice(1)}</span>
+                        <b>{person.name}</b>
+                      </Link>
+                      <span className="badge">{tierFor(person.reputation + helpful.filter(h => h.endsWith("-" + person.id)).length * 5)}</span>
+                      <span className="review-kind">심층 평가</span>
+                    </div>
+                    <div className="review-verdict">
+                      <span>
+                        필요성 · {index === 0 ? "필요해요" : "공감해요"}
+                      </span>
+                      <span>
+                        구매 의향 · {index === 0 ? "있어요" : "고민 중이에요"}
+                      </span>
+                    </div>
+                    <dl>
+                      <dt>좋은 점</dt>
+                      <dd>
+                        {seededReview(i.category, index).good}
+                      </dd>
+                      <dt>개선할 점</dt>
+                      <dd>
+                        {seededReview(i.category, index).improve}
+                      </dd>
+                    </dl>
+                    <button
+                      className="helpful"
+                      aria-pressed={helpful.includes(key)}
+                      onClick={() => onHelpful(key)}
+                    >
+                      <ThumbsUp size={14} /> 도움이 됐어요{" "}
+                      {seededReview(i.category, index).helpful + Number(helpful.includes(key))}
+                    </button>
+                  </article>
+                );
+              })}
+            {!hasSeedReviews && reviews.length === 0 && (
+              <div className="empty">
+                <MessageCircle size={24} />
+                <h3>첫 번째 시선을 기다리고 있어요</h3>
+                <p>이 아이디어를 더 나아지게 할 평가를 남겨주세요.</p>
+              </div>
+            )}
+            {hasSeedReviews && (
+              <p className="review-sample-note">
+                전체 평가 집계 중 대표 의견을 표시합니다. 프로토타입용 예시
+                평가입니다.
+              </p>
+            )}
+          </section>
+        </div>
+        <aside
+          className="idea-qualification"
+          aria-labelledby="qualification-title"
+        >
+          <div className="qualification-header">
+            <span className="eyebrow">COMMUNITY VALIDATION</span>
+            <h2 id="qualification-title">펀딩까지 얼마나 남았을까요?</h2>
+          </div>
+          <div className="funding-score-detail">
+            <div>
+              <b>Funding Score</b>
+              <strong>
+                {i.score}
+                <small> / 100</small>
+              </strong>
+            </div>
+            <Progress
+              value={i.score}
+              max={100}
+              aria-label="Funding Score"
+              aria-valuenow={i.score}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="idea-progress"
+            />
+            <div className="score-scale">
+              <span>0</span>
+              <span>커뮤니티의 검증 수준</span>
+              <span>100</span>
+            </div>
+          </div>
+          <div className="qualification-count">
+            <b>펀딩 자격 조건</b>
+            <span>{completed} / 4 달성</span>
+          </div>
+          <div className="qualification-conditions">
+            {conditions.map((c) => (
+              <div
+                className="qualification-condition"
+                key={c.key}
+                data-complete={c.complete}
+              >
+                <div>
+                  <b>{c.label}</b>
+                  <span
+                    className={
+                      c.complete
+                        ? "condition-status achieved"
+                        : "condition-status pending"
+                    }
+                  >
+                    {c.complete ? (
+                      <Check size={13} />
+                    ) : (
+                      <span aria-hidden="true">○</span>
+                    )}
+                    {c.complete ? "완료" : "미달"}
+                  </span>
+                </div>
+                <p>
+                  <strong>
+                    {c.value}
+                    {c.unit}
+                  </strong>
+                  <span>
+                    {" "}
+                    / {c.target}
+                    {c.unit}
+                  </span>
+                </p>
+                <Progress
+                  value={Math.min(100, (c.value / c.target) * 100)}
+                  aria-label={c.label + " 달성률"}
+                  aria-valuenow={Math.min(100, (c.value / c.target) * 100)}
+                  className={c.complete ? "fund-progress" : "idea-progress"}
+                />
+              </div>
+            ))}
+          </div>
+          <div
+            className={
+              i.eligible
+                ? "qualification-summary ready"
+                : "qualification-summary"
+            }
+          >
+            <ShieldCheck size={20} />
+            <div>
+              <b>
+                {i.eligible
+                  ? "Community Validated"
+                  : "다음 단계까지, 조금만 더"}
+              </b>
+              <p>
+                {i.eligible
+                  ? "네 가지 조건을 모두 충족했습니다. 직접 제작, 리워드 펀딩, 프로젝트 판매 중 다음 경로를 선택하세요."
+                  : remaining
+                      .map(
+                        (c) =>
+                          `${c.label} ${c.remaining}${c.unit === "%" ? "%p" : c.unit}`,
+                      )
+                      .join(" · ") + " 더 필요해요."}
+              </p>
+            </div>
+          </div>
+          <Button
+            className="full"
+            onClick={onEvaluate}
+            disabled={reviews.length > 0}
+          >
+            {reviews.length ? (
+              <>
+                <Check size={17} /> 평가를 남겼어요
+              </>
+            ) : (
+              "아이디어 평가하기"
+            )}
+          </Button>
+          <button
+            className="secondary-action"
+            aria-pressed={liked}
+            onClick={onLike}
+          >
+            <Heart size={17} fill={liked ? "currentColor" : "none"} /> 좋아요{" "}
+            {i.likes}
+            <MessageCircle size={16} /> 의견 {i.comments}
+          </button>
+          {i.eligible && (
+            <div className="validated-paths">
+              <Button variant="outline" className="full" onClick={onBuild} disabled={building}>{building ? "직접 제작 계획 저장됨" : "직접 제작하기"}</Button>
+              <Button
+              variant="outline"
+              className="full"
+              disabled={applied}
+              onClick={onApply}
+            >
+              {applied ? (
+                "펀딩 전환 신청 완료"
+              ) : (
+                <>
+                  리워드 펀딩 시작하기 <ArrowRight size={16} />
+                </>
+              )}
+            </Button>
+            <span title={sellDisabledReason} tabIndex={sellDisabledReason ? 0 : undefined}>
+              <Button variant="outline" className="full" onClick={onSell} disabled={!!sellDisabledReason} aria-describedby={sellDisabledReason ? "sell-unavailable" : undefined}>프로젝트 판매하기 <ArrowRight size={16}/></Button>
+            </span>
+            {sellDisabledReason && <p id="sell-unavailable" className="prototype-note">{sellDisabledReason}</p>}
+            <Button variant="outline" className="full" onClick={onFindInvestor}>투자자 찾기 <ArrowRight size={16}/></Button></div>
+          )}
+          <details className="qualification-explainer">
+            <summary>점수와 자격 조건은 어떻게 계산하나요?</summary>
+            <p>
+              Funding Score는 평가 수 30%, 구매 의향 40%, 긍정 평가 30%를 반영한
+              참고 점수예요. 펀딩 자격은 위 네 가지 조건을 모두 충족하면
+              얻습니다.
+            </p>
+            <p>
+              심층 평가는 좋은 점과 개선할 점을 각각 50자 이상 작성하고 심층
+              평가로 제출한 의견입니다. 높은 점수나 긍정적인 의견만을 의미하지
+              않아요.
+            </p>
+          </details>
+        </aside>
+      </div>
+    </div>
+  );
+}

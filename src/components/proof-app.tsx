@@ -1,0 +1,1588 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  Check,
+  Search,
+  Heart,
+  Users,
+  Sparkles,
+  ShieldCheck,
+  Lightbulb,
+  SlidersHorizontal,
+  X,
+  Menu,
+  Bookmark,
+  Plus,
+  ArrowLeft,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Toaster, toast } from "sonner";
+import {
+  ideas,
+  fundings,
+  evaluators,
+  type Idea,
+  type Funding,
+} from "@/lib/mock";
+
+import {
+  recentIdeaEvaluations,
+} from "@/lib/home-discovery";
+
+import { IdeaDetail } from "@/components/idea-detail";
+import {
+  getIdeaConditions,
+  isFundingEligible,
+  seededDeepReviews,
+} from "@/lib/idea-validation";
+
+import { evaluationMetrics } from "@/lib/evaluation-metrics";
+
+import { tierFor } from "@/lib/reputation";
+import { EvaluatorProfile } from "@/components/evaluator-profile";
+
+import { investorProjects, makeInvestorProject, type InvestorProject, type InvestorInterest } from "@/lib/investors";
+import { InvestorCard, InvestorListing, InvestorDetail } from "@/components/investor-connect";
+
+import { BUYER_ID, emptyMarketplace, restoreMarketplace, reduceMarketplace, marketplaceIdeas, type MarketplaceState, type MarketAction } from "@/lib/marketplace";
+import { MarketplaceCard, MarketplaceWorkspace, MarketplaceSetup, MarketplaceDashboard } from "@/components/marketplace";
+
+type Review = {
+  deep?: boolean;
+  ideaId: string;
+  needed: string;
+  purchase: string;
+  price: number;
+  good: string;
+  improve: string;
+};
+type Pledge = { fundingId: string; reward: string; amount: number };
+type Store = {
+  ideas: Idea[];
+  reviews: Review[];
+  likes: string[];
+  helpful: string[];
+  pledges: Pledge[];
+  applications: string[];
+  investorListings: InvestorProject[];
+  investorInterests: InvestorInterest[];
+  marketplace: MarketplaceState;
+  marketRole: "buyer" | "seller";
+  marketBuyerId: string;
+};
+const initial: Store = {
+  ideas: [],
+  reviews: [],
+  likes: [],
+  helpful: [],
+  pledges: [],
+  applications: [],
+  investorListings: [],
+  investorInterests: [],
+  marketplace: emptyMarketplace(),
+  marketRole: "buyer",
+  marketBuyerId: BUYER_ID,
+};
+const money = (n: number) => n.toLocaleString("ko-KR");
+const categories = [
+  "전체",
+  "생산성",
+  "테크·가전",
+  "홈리빙",
+  "라이프스타일",
+  "친환경",
+  "푸드",
+];
+function Badge({
+  children,
+  green = false,
+}: {
+  children: React.ReactNode;
+  green?: boolean;
+}) {
+  return <span className={`badge ${green ? "green" : ""}`}>{children}</span>;
+}
+function Photo({
+  src,
+  alt,
+  className = "",
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  return (
+    <Image
+      width={1200}
+      height={800}
+      unoptimized
+      src={src}
+      alt={alt}
+      className={className}
+      onError={(e) => {
+        e.currentTarget.onerror = null;
+        e.currentTarget.src = "/project-fallback.svg";
+      }}
+    />
+  );
+}
+function Score({ value }: { value: number }) {
+  return (
+    <span className="score">
+      <Sparkles size={13} /> {value}
+      <span> / 100</span>
+    </span>
+  );
+}
+
+function IdeaCard({
+  item,
+  store,
+  like,
+}: {
+  item: Idea;
+  store: Store;
+  like: (id: string) => void;
+}) {
+  return (
+    <article className="project-card">
+      <div className="card-image">
+        <Link href={`/ideas/${item.id}`}>
+          <Photo src={item.image} alt={item.title} />
+        </Link>
+        <button
+          className={`save ${store.likes.includes(item.id) ? "selected" : ""}`}
+          onClick={() => like(item.id)}
+          aria-label={`${item.title} 좋아요`}
+        >
+          <Heart
+            size={17}
+            fill={store.likes.includes(item.id) ? "currentColor" : "none"}
+          />
+        </button>
+        <span className="image-label">IDEA</span>
+      </div>
+      <div className="card-body">
+        <div className="card-meta">
+          {item.category}
+          <span>by {item.creator}</span>
+        </div>
+        <Link href={`/ideas/${item.id}`}>
+          <h3>{item.title}</h3>
+        </Link>
+        <p className="card-description">{item.description}</p>
+        <div className="score-row">
+          <span>Funding Score</span>
+          <Score value={item.score} />
+        </div>
+        <Progress value={item.score} className="idea-progress" />
+        <div className="card-bottom">
+          <span>
+            <Users size={13} /> {item.evaluations}명 평가
+          </span>
+          <span>
+            구매 의향 <b>{item.purchase}%</b>
+          </span>
+        </div>
+        {item.eligible && (
+          <div className="eligible">
+            <ShieldCheck size={13} /> Community Validated
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function FundingCard({ item, store }: { item: Funding; store: Store }) {
+  const extra = store.pledges
+    .filter((p) => p.fundingId === item.id)
+    .reduce((n, p) => n + p.amount, 0);
+  return (
+    <article className="project-card">
+      <div className="card-image">
+        <Link href={`/funding/${item.id}`}>
+          <Photo src={item.image} alt={item.title} />
+        </Link>
+        {item.validated && (
+          <span className="image-label validated">
+            <ShieldCheck size={13} /> Community Validated
+          </span>
+        )}
+      </div>
+      <div className="card-body">
+        <div className="card-meta">
+          {item.category}
+          <span>{item.creator}</span>
+        </div>
+        <Link href={`/funding/${item.id}`}>
+          <h3>{item.title}</h3>
+        </Link>
+        <div className="funding-numbers">
+          <strong>
+            {Math.round(((item.raised + extra) / item.goal) * 100)}%
+          </strong>
+          <span>{money(item.raised + extra)}원</span>
+          <small>{item.days}일 남음</small>
+        </div>
+        <Progress
+          value={Math.min(100, ((item.raised + extra) / item.goal) * 100)}
+          className="fund-progress"
+        />
+      </div>
+    </article>
+  );
+}
+
+function Heading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="page-heading">
+      <span className="eyebrow">{eyebrow}</span>
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+export function ProofApp() {
+  const path = usePathname();
+  const router = useRouter();
+  const [store, setStore] = useState<Store>(initial);
+  const [ready, setReady] = useState(false);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("전체");
+  const [sort, setSort] = useState("추천순");
+  const [mobile, setMobile] = useState(false);
+  const [evaluation, setEvaluation] = useState(false);
+  const [deepEvaluation, setDeepEvaluation] = useState(false);
+  const [reward, setReward] = useState<Funding["rewards"][number] | null>(null);
+  const [support, setSupport] = useState(false);
+  const [direct, setDirect] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("proof-v1") || "null");
+        if (
+          saved &&
+          Array.isArray(saved.ideas) &&
+          Array.isArray(saved.reviews) &&
+          Array.isArray(saved.likes) &&
+          Array.isArray(saved.helpful) &&
+          Array.isArray(saved.pledges) &&
+          Array.isArray(saved.applications)
+        )
+          setStore({ ...initial, ...saved, investorListings: Array.isArray(saved.investorListings) ? saved.investorListings : [], investorInterests: Array.isArray(saved.investorInterests) ? saved.investorInterests : [], marketplace: restoreMarketplace(saved.marketplace), marketRole: saved.marketRole === "seller" ? "seller" : "buyer", marketBuyerId: typeof saved.marketBuyerId === "string" ? saved.marketBuyerId : BUYER_ID });
+      } catch {}
+      setReady(true);
+    });
+  }, []);
+  function update(next: Store) {
+    setStore(next);
+    try {
+      localStorage.setItem("proof-v1", JSON.stringify(next));
+    } catch {
+      toast.error("저장 공간이 부족해 이번 변경은 현재 화면에만 반영됩니다.");
+    }
+  }
+  const allIdeas = [...store.ideas, ...ideas, ...marketplaceIdeas].map((i) => {
+    const added = store.reviews.filter((r) => r.ideaId === i.id);
+    const {
+      evaluations: count,
+      purchase,
+      positive,
+      score,
+    } = evaluationMetrics(i, added);
+    const deepReviews =
+      (i.deepReviews ?? seededDeepReviews[i.id] ?? 0) +
+      added.filter((r) => r.deep).length;
+    return {
+      ...i,
+      deepReviews,
+      evaluations: count,
+      purchase,
+      positive,
+      score,
+      eligible: isFundingEligible({
+        evaluations: count,
+        positive,
+        purchase,
+        deepReviews,
+      }),
+      likes: i.likes + Number(store.likes.includes(i.id)),
+      comments: i.comments + added.length,
+    };
+  });
+  const activeIdea = allIdeas.find((i) => i.id === path.split("/")[2]);
+  const activeFunding = fundings.find((f) => f.id === path.split("/")[2]);
+  const investorItems = [...investorProjects, ...store.investorListings.filter(p => !investorProjects.some(seed => seed.id === p.id))].flatMap(project => {
+    const idea = allIdeas.find(i => i.id === project.ideaId);
+    return idea?.eligible ? [{ project, idea }] : [];
+  });
+  const activeFundingIds = fundings.filter(f => f.days > 0 && f.ideaId).map(f => f.ideaId!);
+  function marketRole(role: "buyer" | "seller", buyerId = BUYER_ID) {
+    update({...store, marketRole: role, marketBuyerId: buyerId});
+  }
+  function marketAction(action: MarketAction) {
+    try {
+      const marketplace = reduceMarketplace(store.marketplace, action, {ideas: allIdeas, activeFundingIds, role: store.marketRole, buyerId: store.marketBuyerId});
+      update({...store, marketplace});
+      if (action.type === "CREATE_LISTING") {
+        const listing = marketplace.listings.find(l => l.projectId === action.input.projectId)!;
+        toast.success("Project Package를 공개했어요.");
+        router.push(`/marketplace/${listing.id}`);
+      } else if (action.type === "SUBMIT_OFFER") toast.success(action.input.kind === "BUY_NOW" ? "구매 의사가 접수됐어요. 판매자 검토를 기다려주세요." : "Offer submitted successfully");
+      else if (action.type === "REQUEST_ACCESS") toast.success("Data Room 접근 요청이 등록됐어요.");
+      else if (action.type === "ACCEPT_OFFER") toast.success("Offer Accepted · 거래 준비 상태가 생성됐어요.");
+      else if (action.type === "CONFIRM_TRANSFER") toast.success("Exclusive Transfer Completed · SOLD");
+      else if (action.type === "START_BUILD") toast.success("직접 제작 계획을 대시보드에 저장했어요.");
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "변경을 처리할 수 없습니다.");
+      return false;
+    }
+  }
+  function navigateReset() {
+    setCategory("전체");
+    setQuery("");
+    setMobile(false);
+  }
+  function like(id: string) {
+    update({
+      ...store,
+      likes: store.likes.includes(id)
+        ? store.likes.filter((x) => x !== id)
+        : [...store.likes, id],
+    });
+  }
+
+  function filters() {
+    return (
+      <div className="filters">
+        <div className="category-list">
+          {categories.map((c) => (
+            <button
+              key={c}
+              className={category === c ? "active" : ""}
+              onClick={() => setCategory(c)}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        <label className="sort">
+          <SlidersHorizontal size={15} />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="정렬"
+          >
+            <option>추천순</option>
+            <option>인기순</option>
+            <option>최신순</option>
+          </select>
+        </label>
+      </div>
+    );
+  }
+  const match = (i: Idea | Funding) =>
+    (!query ||
+      `${i.title} ${i.description} ${i.creator}`
+        .toLowerCase()
+        .includes(query.toLowerCase())) &&
+    (category === "전체" ||
+      i.category.includes(category) ||
+      (category === "테크·가전" && /테크|디지털/.test(i.category)));
+  let content: React.ReactNode;
+  if (path === "/") {
+    const risingIdeas = [...allIdeas]
+      .sort(
+        (a, b) =>
+          (recentIdeaEvaluations[b.id] ?? 0) -
+          (recentIdeaEvaluations[a.id] ?? 0),
+      )
+      .slice(0, 4);
+    const almostReady = allIdeas
+      .filter((i) => !i.eligible && i.score >= 70 && i.evaluations >= 80)
+      .sort(
+        (a, b) =>
+          getIdeaConditions(a).reduce(
+            (sum, c) => sum + c.remaining / c.target,
+            0,
+          ) -
+          getIdeaConditions(b).reduce(
+            (sum, c) => sum + c.remaining / c.target,
+            0,
+          ),
+      )
+      .slice(0, 4);
+    const popularFunding = [...fundings].sort(
+      (a, b) =>
+        b.backers +
+        store.pledges.filter((p) => p.fundingId === b.id).length -
+        (a.backers + store.pledges.filter((p) => p.fundingId === a.id).length),
+    );
+    content = (
+      <div className="discovery-home">
+        <h1 className="sr-only">프로젝트 둘러보기</h1>
+        <HomeShelf
+          id="rising-ideas"
+          title="Trending Ideas"
+          description="최근 7일, 평가가 활발하게 모인 아이디어"
+          href="/ideas"
+          kind="idea"
+        >
+          {risingIdeas.map((item, index) => (
+            <div key={item.id} className="discovery-item">
+              <div className="discovery-context">
+                <b className="discovery-rank">
+                  {String(index + 1).padStart(2, "0")}
+                </b>
+                <span>
+                  최근 7일 평가 +{recentIdeaEvaluations[item.id] ?? 0}
+                </span>
+              </div>
+              <IdeaCard store={store} like={like} item={item} />
+            </div>
+          ))}
+        </HomeShelf>
+        <HomeShelf
+          id="almost-ready"
+          title="Almost Validated"
+          description="평가자 · 긍정 평가 · 구매 의향 · 심층 평가, 자격 달성까지 한 걸음"
+          href="/ideas"
+          kind="idea"
+        >
+          {almostReady.map((item) => (
+            <div key={item.id} className="discovery-item">
+              <IdeaCard store={store} like={like} item={item} />
+              <p className="readiness-note">
+                <ShieldCheck size={14} />
+                {getIdeaConditions(item)
+                  .filter((c) => !c.complete)
+                  .map(
+                    (c) =>
+                      c.label +
+                      " " +
+                      c.remaining +
+                      (c.unit === "%" ? "%p" : c.unit),
+                  )
+                  .join(" · ")}{" "}
+                더 필요해요
+              </p>
+            </div>
+          ))}
+          {almostReady.length === 0 && (
+            <p className="discovery-empty">
+              자격 달성을 앞둔 아이디어가 아직 없어요. 새로운 아이디어에 첫
+              평가를 남겨주세요.
+            </p>
+          )}
+        </HomeShelf>
+        <HomeShelf
+          id="popular-funding"
+          title="Popular Funding"
+          description="지금 가장 많은 서포터가 함께하는 프로젝트"
+          href="/funding"
+          kind="funding"
+        >
+          {popularFunding.map((item) => (
+            <FundingCard key={item.id} store={store} item={item} />
+          ))}
+        </HomeShelf>
+        <HomeShelf id="projects-for-acquisition" title="Projects for Acquisition" description="검증된 가능성과 실행 자산을 함께 인수하세요" href="/marketplace" kind="idea">
+          {store.marketplace.listings.filter(l => l.status !== "SOLD").slice(0,4).map(listing => {
+            const idea = allIdeas.find(i => i.id === listing.projectId);
+            return idea?.eligible ? <MarketplaceCard key={listing.id} listing={listing} idea={idea} offerCount={store.marketplace.offers.filter(o => o.listingId === listing.id).length}/> : null;
+          })}
+        </HomeShelf>
+        <HomeShelf id="seeking-investment" title="Seeking Investment" description="커뮤니티의 검증을 바탕으로, 다음 성장의 파트너를 찾습니다" href="/investors" kind="idea">
+          {investorItems.slice(0, 4).map(({project, idea}) => <InvestorCard key={project.id} project={project} idea={idea} />)}
+        </HomeShelf>
+      </div>
+    );
+  } else if (path.startsWith("/marketplace/new/")) {
+    const idea = allIdeas.find(i => i.id === path.split("/")[3]);
+    const listing = store.marketplace.listings.find(l => l.projectId === idea?.id);
+    const blockedReason = !idea?.eligible ? "커뮤니티 검증을 완료한 프로젝트만 판매할 수 있습니다." : activeFundingIds.includes(idea.id) ? "현재 펀딩이 진행 중인 프로젝트는 일반 프로젝트 판매를 시작할 수 없습니다." : listing ? listing.status === "SOLD" ? "독점 양도가 완료된 프로젝트는 다시 판매할 수 없습니다." : "이미 Marketplace에 등록된 프로젝트입니다." : "";
+    content = idea ? <><div className="market-rolebar"><span>판매 설정 · 판매자 데모</span>{store.marketRole !== "seller" && <Button variant="outline" onClick={() => marketRole("seller")}>판매자 데모로 전환</Button>}</div><MarketplaceSetup idea={idea} blockedReason={blockedReason} onAction={marketAction}/></> : <NotFound/>;
+  } else if (path === "/marketplace" || path.startsWith("/marketplace/")) {
+    content = <MarketplaceWorkspace path={path} state={store.marketplace} ideas={allIdeas} role={store.marketRole} buyerId={store.marketBuyerId} onRole={marketRole} onAction={marketAction} helpfulReviews={Object.fromEntries(allIdeas.map(i => [i.id, ideas.some(seed => seed.id === i.id) ? 2 : 0]))}/>;
+  } else if (path === "/investors") {
+    content = <InvestorListing items={investorItems} />;
+  } else if (path.startsWith("/investors/")) {
+    const item = investorItems.find(({project}) => project.id === path.split("/")[2]);
+    content = item ? <InvestorDetail {...item} onInterest={interest => {
+      update({...store, investorInterests: [...store.investorInterests, {...interest, id: crypto.randomUUID(), createdAt: new Date().toISOString()}]});
+      toast.success("관심 메시지를 이 브라우저에 저장했어요. 대시보드에서 확인하세요.");
+    }} /> : <NotFound />;
+  } else if (path === "/ideas" || path === "/funding") {
+    const isIdea = path === "/ideas";
+    const list = allIdeas
+      .filter(match)
+      .sort((a, b) =>
+        sort === "인기순"
+          ? b.evaluations - a.evaluations
+          : sort === "추천순"
+            ? b.score - a.score
+            : 0,
+      );
+    const funds = fundings
+      .filter(match)
+      .sort((a, b) =>
+        sort === "인기순"
+          ? b.backers - a.backers
+          : sort === "추천순"
+            ? Number(b.validated) - Number(a.validated)
+            : 0,
+      );
+    content = (
+      <>
+        <div className="heading-with-action">
+          <Heading
+            eyebrow={isIdea ? "DISCOVER IDEAS" : "MAKE IT HAPPEN"}
+            title={
+              isIdea
+                ? "아직 없지만, 꼭 필요한 것들."
+                : "가능성이 현실이 되는 순간."
+            }
+            description={
+              isIdea
+                ? "다음에 쓰고 싶은 제품, 당신의 평가로 함께 만들어가요."
+                : "제품·서비스·티켓·굿즈로 돌려받는 리워드형 후원. 지분이나 투자 수익은 제공하지 않습니다."
+            }
+          />
+          {isIdea ? (
+            <Button data-slot="button" asChild>
+              <Link href="/ideas/new">
+                <Plus size={16} /> 아이디어 등록
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              data-slot="button"
+              className="green-button"
+              onClick={() => setDirect(true)}
+            >
+              직접 펀딩 신청 <ArrowUpRight size={16} />
+            </Button>
+          )}
+        </div>
+        <label className="list-search">
+          <Search size={18} />
+          <input
+            placeholder={
+              isIdea ? "관심 있는 아이디어 검색" : "프로젝트 또는 창작자 검색"
+            }
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        {filters()}
+        <p className="result-count">
+          총 <b>{isIdea ? list.length : funds.length}</b>개의{" "}
+          {isIdea ? "아이디어" : "프로젝트"}
+        </p>
+        <div className="card-grid">
+          {isIdea
+            ? list.map((i) => (
+                <IdeaCard store={store} like={like} item={i} key={i.id} />
+              ))
+            : funds.map((f) => (
+                <FundingCard store={store} item={f} key={f.id} />
+              ))}
+        </div>
+        {(isIdea ? list.length : funds.length) === 0 && (
+          <div className="empty">
+            <Search />
+            <h3>검색 결과가 없어요</h3>
+            <p>다른 검색어나 카테고리를 선택해보세요.</p>
+            <Button
+              data-slot="button"
+              variant="outline"
+              onClick={() => {
+                setQuery("");
+                setCategory("전체");
+              }}
+            >
+              필터 초기화
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  } else if (path === "/ideas/new")
+    content = (
+      <div className="form-wrap">
+        <Heading
+          eyebrow="START WITH AN IDEA"
+          title="어떤 가능성을 발견했나요?"
+          description="완벽한 계획은 없어도 괜찮아요. 해결하고 싶은 문제부터 들려주세요."
+        />
+        <form
+          className="panel form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            const id = `idea-${Date.now()}`;
+            const item: Idea = {
+              id,
+              registeredAt: new Date().toISOString().slice(0,10),
+              title: String(fd.get("title")).trim(),
+              description: `${fd.get("problem")} ${fd.get("solution")}`,
+              category: String(fd.get("category")),
+              creator: "김지우",
+              image: ideas[0].image,
+              evaluations: 0,
+              purchase: 0,
+              positive: 0,
+              likes: 0,
+              comments: 0,
+              score: 0,
+              eligible: false,
+            };
+            update({ ...store, ideas: [item, ...store.ideas] });
+            toast.success("첫 가능성을 공유했어요. 이제 평가를 받아보세요!");
+            router.push(`/ideas/${id}`);
+          }}
+        >
+          <label>
+            아이디어 이름{" "}
+            <input
+              name="title"
+              required
+              minLength={5}
+              maxLength={80}
+              placeholder="어떤 아이디어인지 한 문장으로 알려주세요"
+            />
+          </label>
+          <label>
+            주요 분야{" "}
+            <select name="category">
+              {categories.slice(1).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            어떤 불편을 해결하나요?{" "}
+            <textarea
+              name="problem"
+              required
+              minLength={15}
+              placeholder="누가, 언제, 어떤 불편을 겪고 있나요? (15자 이상)"
+            />
+          </label>
+          <label>
+            어떻게 해결할 수 있나요?{" "}
+            <textarea
+              name="solution"
+              required
+              minLength={15}
+              placeholder="구상 중인 제품이나 서비스, 기존 방식과의 차이를 설명해주세요."
+            />
+          </label>
+          <div className="info-note">
+            <Lightbulb size={20} />
+            <span>
+              등록 후 다른 사용자의 평가를 받을 수 있어요. 평가자 100명, 긍정
+              평가 70%, 구매 의향 20%, 심층 평가 15건을 충족하면 펀딩 신청
+              자격을 얻어요.
+            </span>
+          </div>
+          <p className="muted">
+            프로토타입에서는 대표 이미지가 자동으로 지정됩니다.
+          </p>
+          <Button data-slot="button" type="submit">
+            아이디어 공개하기 <ArrowRight size={16} />
+          </Button>
+        </form>
+      </div>
+    );
+  else if (path.startsWith("/ideas/") && activeIdea) {
+    const i = activeIdea;
+    content = (
+      <IdeaDetail
+        idea={i}
+        reviews={store.reviews.filter((r) => r.ideaId === i.id)}
+        liked={store.likes.includes(i.id)}
+        helpful={store.helpful}
+        applied={store.applications.includes(i.id)}
+        onLike={() => like(i.id)}
+        onEvaluate={() => setEvaluation(true)}
+        onHelpful={(key) =>
+          update({
+            ...store,
+            helpful: store.helpful.includes(key)
+              ? store.helpful.filter((h) => h !== key)
+              : [...store.helpful, key],
+          })
+        }
+        building={store.marketplace.builds.includes(i.id)}
+        sellDisabledReason={activeFundingIds.includes(i.id) ? "현재 펀딩이 진행 중인 프로젝트는 일반 프로젝트 판매를 시작할 수 없습니다." : store.marketplace.listings.some(l => l.projectId === i.id && l.status === "SOLD") ? "독점 양도가 완료된 프로젝트는 다시 판매할 수 없습니다." : ""}
+        onBuild={() => marketAction({type: "START_BUILD", projectId: i.id})}
+        onSell={() => {
+          if (!i.eligible || activeFundingIds.includes(i.id)) return;
+          marketRole("seller");
+          const listing = store.marketplace.listings.find(l => l.projectId === i.id);
+          router.push(listing ? `/marketplace/${listing.id}/offers` : `/marketplace/new/${i.id}`);
+        }}
+        onFindInvestor={() => {
+          if (!i.eligible) return;
+          const project = investorItems.find(item => item.idea.id === i.id)?.project ?? makeInvestorProject(i);
+          if (!investorItems.some(item => item.project.id === project.id)) update({...store, investorListings: [...store.investorListings, project]});
+          router.push(`/investors/${project.id}`);
+        }}
+        onApply={() => {
+          if (!i.eligible || store.applications.includes(i.id)) return;
+          update({ ...store, applications: [...store.applications, i.id] });
+          toast.success(
+            "펀딩 전환 신청이 접수됐어요. 대시보드에서 확인하세요.",
+          );
+        }}
+      />
+    );
+  } else if (path.startsWith("/funding/") && activeFunding) {
+    const f = activeFunding;
+    const pledges = store.pledges.filter((p) => p.fundingId === f.id);
+    const raised = f.raised + pledges.reduce((n, p) => n + p.amount, 0);
+    const validatedIdea = allIdeas.find((i) => i.id === f.ideaId);
+    content = (
+      <>
+        <Link className="back" href="/funding">
+          <ArrowLeft size={15} /> 펀딩 둘러보기
+        </Link>
+        <div className="detail-grid">
+          <div>
+            <Photo className="detail-image" src={f.image} alt={f.title} />
+            <Tabs defaultValue="story" className="detail-tabs">
+              <TabsList data-slot="tabs-list">
+                <TabsTrigger data-slot="tabs-trigger" value="story">
+                  프로젝트 소개
+                </TabsTrigger>
+                <TabsTrigger data-slot="tabs-trigger" value="rewards">
+                  리워드
+                </TabsTrigger>
+                <TabsTrigger data-slot="tabs-trigger" value="creator">
+                  창작자
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="story">
+                <h2>당신의 일상에 더하고 싶은 변화</h2>
+                <p>{f.description}</p>
+                <div className="quote">
+                  좋은 아이디어를 오래 쓸 수 있는 제품으로.
+                  <br />
+                  {f.creator}의 새로운 시작에 함께해주세요.
+                </div>
+                <h3>꼼꼼하게 준비하고 있습니다</h3>
+                <p>
+                  일상에서의 사용성과 소재의 내구성을 검토한 프로토타입을
+                  바탕으로 제작을 준비하고 있습니다. 참여자의 피드백을 반영해
+                  최종 사양을 다듬어갈 예정입니다.
+                </p>
+                <div className="timeline">
+                  <p>
+                    <b>01 · 설계와 시제품</b>
+                    <span>프로토타입 제작 완료</span>
+                  </p>
+                  <p>
+                    <b>02 · 펀딩과 피드백</b>
+                    <span>현재 진행 중</span>
+                  </p>
+                  <p>
+                    <b>03 · 제작과 배송</b>
+                    <span>펀딩 종료 후 약 8주 예상</span>
+                  </p>
+                </div>
+              </TabsContent>
+              <TabsContent value="rewards">
+                <h2>첫 시작을 함께할 리워드</h2>
+                {f.rewards.map((r) => (
+                  <button
+                    key={r.id}
+                    className="reward-card"
+                    onClick={() => setReward(r)}
+                  >
+                    <Badge green>리워드 선택</Badge>
+                    <h3>{r.title}</h3>
+                    <strong>{money(r.price)}원</strong>
+                    <p>{r.description}</p>
+                    <span>
+                      펀딩 종료 후 약 8주 배송 예정 <ArrowRight size={15} />
+                    </span>
+                  </button>
+                ))}
+              </TabsContent>
+              <TabsContent value="creator">
+                <h2>{f.creator}</h2>
+                <p>
+                  일상의 불편을 발견하고, 오래 사용할 수 있는 제품을 만듭니다.
+                  제품의 기획부터 제작까지 모든 과정을 참여자와 투명하게
+                  나누겠습니다.
+                </p>
+                <Badge green>
+                  <ShieldCheck size={14} /> 프로토타입 준비 완료
+                </Badge>
+              </TabsContent>
+            </Tabs>
+          </div>
+          <aside className="detail-summary">
+            {f.validated ? (
+              <Badge green>
+                <ShieldCheck size={14} /> Community Validated
+              </Badge>
+            ) : (
+              <Badge green>DIRECT FUNDING · 시제품 보유</Badge>
+            )}
+            <h1>{f.title}</h1>
+            <p className="muted">
+              {f.category} · {f.creator}
+            </p>
+            <div className="funding-total">
+              <p>현재 후원금</p>
+              <strong>
+                {Math.round((raised / f.goal) * 100)}% <small>달성</small>
+              </strong>
+              <h2>
+                {money(raised)}
+                <small>원</small>
+              </h2>
+              <p>목표 금액 {money(f.goal)}원</p>
+              <Progress
+                value={Math.min(100, (raised / f.goal) * 100)}
+                className="fund-progress"
+              />
+              <div className="stats">
+                <div>
+                  <b>{f.backers + pledges.length}명</b>
+                  <span>후원자</span>
+                </div>
+                <div>
+                  <b>{f.days}일</b>
+                  <span>남은 기간</span>
+                </div>
+              </div>
+            </div>
+            {f.validated && validatedIdea && (
+              <div className="validation-panel">
+                <b>
+                  <ShieldCheck size={17} /> 커뮤니티가 먼저 검증했어요
+                </b>
+                <div className="stats">
+                  <div>
+                    <b>{validatedIdea.evaluations}명</b>
+                    <span>IDEA 평가자</span>
+                  </div>
+                  <div>
+                    <b>{validatedIdea.positive}%</b>
+                    <span>긍정 평가</span>
+                  </div>
+                  <div>
+                    <b>{validatedIdea.purchase}%</b>
+                    <span>구매 의향</span>
+                  </div>
+                  <div>
+                    <b>{validatedIdea.score}</b>
+                    <span>Funding Score</span>
+                  </div>
+                </div>
+                <Link href={`/ideas/${validatedIdea.id}`}>
+                  검증 과정 보기 <ArrowRight size={14} />
+                </Link>
+              </div>
+            )}
+            <Button
+              data-slot="button"
+              className="full green-button"
+              onClick={() => setReward(f.rewards[0])}
+            >
+              이 프로젝트 펀딩하기 <ArrowRight size={17} />
+            </Button>
+            <Button data-slot="button" variant="outline" className="full support-button" onClick={() => setSupport(true)}>리워드 없이 응원하기</Button>
+            <p className="prototype-note">제품·서비스 등의 리워드를 받는 후원이며, 지분이나 투자 수익을 제공하지 않습니다.</p>
+            <p className="prototype-note">
+              체험용 펀딩입니다. 실제 결제는 발생하지 않습니다.
+            </p>
+          </aside>
+        </div>
+      </>
+    );
+  } else if (path.startsWith("/profile/")) {
+    const found =
+      path.split("/")[2] === "me"
+        ? {
+            id: "me",
+            name: "김지우",
+            role: "새로운 가능성을 찾는 평가자",
+            reputation: store.reviews.length * 10,
+            tier: tierFor(store.reviews.length * 10),
+            reviews: store.reviews.length,
+            helpful: 0,
+            fields: [
+              ...new Set(
+                store.reviews.map(
+                  (r) =>
+                    allIdeas.find((i) => i.id === r.ideaId)?.category ||
+                    "라이프스타일",
+                ),
+              ),
+            ],
+            bio: "일상에서 발견한 불편과 사용 경험을 바탕으로 아이디어를 평가합니다.",
+          }
+        : evaluators.find((p) => p.id === path.split("/")[2]);
+    const received = store.helpful.filter((h) =>
+      h.endsWith(`-${found?.id}`),
+    ).length;
+    const p = found
+      ? {
+          ...found,
+          helpful: found.helpful + received,
+          reputation: found.reputation + received * 5,
+          tier: tierFor(found.reputation + received * 5),
+        }
+      : undefined;
+    content = p ? <EvaluatorProfile person={p} ideas={allIdeas} reviews={store.reviews} helpful={store.helpful} onHelpful={key => update({...store, helpful: store.helpful.includes(key) ? store.helpful.filter(h => h !== key) : [...store.helpful, key]})} /> : <NotFound />;
+  } else if (path === "/dashboard")
+    content = (
+      <>
+        <Heading
+          eyebrow="MY PROOF"
+          title="안녕하세요, 지우님 👋"
+          description="당신이 발견하고, 응원하고, 만들어가는 가능성들."
+        />
+        <div className="dashboard-stats">
+          {[
+            ["등록한 아이디어", store.ideas.length],
+            ["작성한 평가", store.reviews.length],
+            ["참여한 펀딩", store.pledges.length],
+            ["Reputation", store.reviews.length * 10],
+          ].map(([label, n]) => (
+            <div className="panel" key={label}>
+              <span>{label}</span>
+              <strong>{n}</strong>
+            </div>
+          ))}
+        </div>
+        <Tabs defaultValue="ideas">
+          <TabsList data-slot="tabs-list">
+            <TabsTrigger data-slot="tabs-trigger" value="ideas">
+              내 아이디어
+            </TabsTrigger>
+            <TabsTrigger data-slot="tabs-trigger" value="reviews">
+              내 평가
+            </TabsTrigger>
+            <TabsTrigger data-slot="tabs-trigger" value="funding">
+              참여한 펀딩
+            </TabsTrigger>
+            <TabsTrigger data-slot="tabs-trigger" value="applications">
+              펀딩 신청
+            </TabsTrigger>
+            <TabsTrigger data-slot="tabs-trigger" value="investor-interest">Investor Interest</TabsTrigger>
+            <TabsTrigger data-slot="tabs-trigger" value="my-sales">My Sales</TabsTrigger>
+          </TabsList>
+          <TabsContent value="ideas">
+            {store.ideas.length ? (
+              <div className="card-grid">
+                {allIdeas
+                  .filter((i) => store.ideas.some((s) => s.id === i.id))
+                  .map((i) => (
+                    <IdeaCard store={store} like={like} key={i.id} item={i} />
+                  ))}
+              </div>
+            ) : (
+              <Empty
+                title="아직 공유한 아이디어가 없어요"
+                text="일상에서 발견한 작은 불편, 여기서 시작해보세요."
+                href="/ideas/new"
+                action="첫 아이디어 등록"
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="reviews">
+            {store.reviews.length ? (
+              store.reviews.map((r) => (
+                <Link
+                  className="activity-row"
+                  href={`/ideas/${r.ideaId}`}
+                  key={r.ideaId}
+                >
+                  <Check />
+                  <div>
+                    <b>{allIdeas.find((i) => i.id === r.ideaId)?.title}</b>
+                    <p>{r.good}</p>
+                  </div>
+                  <Badge>작성 완료 · +10 REP</Badge>
+                </Link>
+              ))
+            ) : (
+              <Empty
+                title="당신의 첫 평가를 기다려요"
+                text="구체적인 피드백으로 아이디어의 다음 단계를 도와주세요."
+                href="/ideas"
+                action="평가할 아이디어 찾기"
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="funding">
+            {store.pledges.length ? (
+              store.pledges.map((p, n) => (
+                <Link
+                  className="activity-row"
+                  key={n}
+                  href={`/funding/${p.fundingId}`}
+                >
+                  <ShieldCheck />
+                  <div>
+                    <b>{fundings.find((f) => f.id === p.fundingId)?.title}</b>
+                    <p>
+                      {p.reward} · {money(p.amount)}원 · 체험 참여 완료
+                    </p>
+                  </div>
+                  <Badge green>결제 없음</Badge>
+                </Link>
+              ))
+            ) : (
+              <Empty
+                title="아직 참여한 펀딩이 없어요"
+                text="현실로 만들고 싶은 아이디어를 찾아보세요."
+                href="/funding"
+                action="펀딩 둘러보기"
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="my-sales">
+            <MarketplaceDashboard state={store.marketplace} ideas={allIdeas} role={store.marketRole} buyerId={store.marketBuyerId} onRole={marketRole} onAction={marketAction}/>
+            {store.marketplace.builds.length > 0 && <div className="panel"><h3>직접 제작 중 · BUILD</h3>{store.marketplace.builds.map(id => <p key={id}><Link href={`/ideas/${id}`}>{allIdeas.find(i => i.id === id)?.title}</Link></p>)}</div>}
+          </TabsContent>
+          <TabsContent value="investor-interest">
+            <h2 className="spaced-heading">Investor Interest</h2>
+            <p className="muted">창작자 대시보드 체험 · 이 브라우저에서 작성한 관심 메시지입니다. 실제 발송이나 투자 계약은 진행되지 않습니다.</p>
+            {store.investorInterests.length ? [...store.investorInterests].reverse().map(interest => {
+              const project = [...investorProjects, ...store.investorListings].find(p => p.id === interest.projectId);
+              const idea = allIdeas.find(i => i.id === project?.ideaId);
+              return <article className="panel investor-interest" key={interest.id}>
+                <Link href={`/investors/${interest.projectId}`}>{idea?.title ?? interest.projectId} <ArrowUpRight size={14}/></Link>
+                <h3>{interest.investorName}</h3><p>{interest.organization}</p>
+                <strong>관심 투자 규모 {money(interest.amount)}원</strong><p className="interest-message">{interest.message}</p>
+                <small>{new Date(interest.createdAt).toLocaleDateString("ko-KR")} · 연락 의향만 저장됨</small>
+              </article>;
+            }) : <Empty title="아직 투자 관심 메시지가 없어요" text="검증된 프로젝트에서 관심 보내기를 체험해보세요." href="/investors" action="INVESTORS 둘러보기" />}
+          </TabsContent>
+          <TabsContent value="applications">
+            {store.applications.length ? (
+              store.applications.map((a, n) => (
+                <div className="activity-row" key={n}>
+                  <ShieldCheck />
+                  <div>
+                    <b>{allIdeas.find((i) => i.id === a)?.title || a}</b>
+                    <p>
+                      신청이 접수되었습니다. 프로토타입 심사 대기 상태입니다.
+                    </p>
+                  </div>
+                  <Badge>검토 대기</Badge>
+                </div>
+              ))
+            ) : (
+              <Empty
+                title="접수한 펀딩 신청이 없어요"
+                text="검증된 아이디어 또는 준비된 시제품으로 신청할 수 있어요."
+                href="/funding"
+                action="펀딩 살펴보기"
+              />
+            )}
+          </TabsContent>
+        </Tabs>
+        <div className="info-note spaced-heading">
+          현재 등급: {tierFor(store.reviews.length * 10)} · 평가 작성 시 체험용
+          Reputation 10점이 추가됩니다. Helpful에 따른 신뢰도와 등급은{" "}
+          <Link href="/profile/me" className="underline">
+            내 평가자 프로필
+          </Link>
+          에서 확인할 수 있어요.
+        </div>
+      </>
+    );
+  else content = <NotFound />;
+  return (
+    <>
+      <header className="site-header">
+        <div className="header-inner">
+          <Link href="/" className="logo" onClick={navigateReset}>
+            proof<span>✳</span>
+          </Link>
+          <nav className={mobile ? "mobile-open" : ""}>
+            <Link
+              className={path.startsWith("/ideas") ? "active" : ""}
+              href="/ideas"
+              onClick={navigateReset}
+            >
+              IDEAS
+            </Link>
+            <Link
+              className={
+                path.startsWith("/funding") ? "active funding-nav" : ""
+              }
+              href="/funding"
+              onClick={navigateReset}
+            >
+              FUNDING
+            </Link>
+            <Link href="/marketplace" className={path.startsWith("/marketplace") ? "active marketplace-nav" : "marketplace-nav"} onClick={navigateReset}>MARKETPLACE</Link>
+            <Link href="/investors" className={path.startsWith("/investors") ? "active" : ""} onClick={navigateReset}>INVESTORS</Link>
+            <Link
+              className={path.startsWith("/profile") ? "active" : ""}
+              href={`/profile/${evaluators[0].id}`}
+              onClick={navigateReset}
+            >
+              평가자
+            </Link>
+          </nav>
+          <div className="header-actions">
+            <Link
+              href="/ideas"
+              aria-label="아이디어 검색"
+              className="search-link"
+            >
+              <Search size={20} />
+            </Link>
+            <Button
+              data-slot="button"
+              variant="outline"
+              asChild
+              className="header-create"
+            >
+              <Link href="/ideas/new">
+                프로젝트 시작하기 <Plus size={14} />
+              </Link>
+            </Button>
+            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">
+              지우
+            </Link>
+            <button
+              className="mobile-menu"
+              aria-label="메뉴 열기"
+              onClick={() => setMobile(!mobile)}
+            >
+              {mobile ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="container">
+        {ready ? content : <div className="empty">가능성을 불러오는 중...</div>}
+      </main>
+      <footer className="footer">
+        <div>
+          <Link href="/" className="logo">
+            proof<span>✳</span>
+          </Link>
+          <p>좋은 아이디어가 세상에 나오는 곳.</p>
+        </div>
+        <div>
+          <p>IDEA → VALIDATED → BUILD / FUNDING / SELL</p>
+          <small>
+            © 2026 Proof. 모든 프로젝트와 참여는 프로토타입용입니다.
+          </small>
+        </div>
+      </footer>
+      <Dialog
+        open={evaluation}
+        onOpenChange={(open) => {
+          setEvaluation(open);
+          if (!open) setDeepEvaluation(false);
+        }}
+      >
+        <DialogContent className="proof-dialog evaluation-dialog">
+          <DialogHeader>
+            <DialogTitle data-slot="dialog-title">
+              당신의 시선을 나눠주세요
+            </DialogTitle>
+            <DialogDescription>
+              {activeIdea?.title}
+              <br />
+              제출한 평가는 이 브라우저의 체험 데이터에만 반영됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (
+                !activeIdea ||
+                store.reviews.some((r) => r.ideaId === activeIdea.id)
+              )
+                return;
+              const fd = new FormData(e.currentTarget);
+              if (
+                String(fd.get("good")).trim().length <
+                  (deepEvaluation ? 50 : 10) ||
+                String(fd.get("improve")).trim().length <
+                  (deepEvaluation ? 50 : 10)
+              ) {
+                toast.error(
+                  deepEvaluation
+                    ? "심층 평가는 각 의견을 50자 이상 작성해주세요."
+                    : "좋은 점과 개선할 점을 각각 10자 이상 작성해주세요.",
+                );
+                return;
+              }
+              const review: Review = {
+                ideaId: activeIdea.id,
+                needed: String(fd.get("needed")),
+                purchase: String(fd.get("purchase")),
+                price: Number(fd.get("price")),
+                good: String(fd.get("good")).trim(),
+                improve: String(fd.get("improve")).trim(),
+                deep: deepEvaluation,
+              };
+              update({ ...store, reviews: [...store.reviews, review] });
+              setEvaluation(false);
+              setDeepEvaluation(false);
+              const next = evaluationMetrics(activeIdea, [review]);
+              toast.success("평가가 반영됐어요. Reputation +10!", {
+                description:
+                  "평가자 " +
+                  activeIdea.evaluations +
+                  " → " +
+                  next.evaluations +
+                  "명 · 구매 의향 " +
+                  activeIdea.purchase +
+                  "% → " +
+                  next.purchase +
+                  "% · Funding Score " +
+                  activeIdea.score +
+                  " → " +
+                  next.score,
+                duration: 7000,
+              });
+            }}
+          >
+            <fieldset className="evaluation-question">
+              <legend>이 아이디어가 필요하다고 생각하나요?</legend>
+              <div className="evaluation-options">
+                {["필요함", "잘 모르겠음", "필요하지 않음"].map((option) => (
+                  <label key={option}>
+                    <input type="radio" name="needed" value={option} required />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="evaluation-question">
+              <legend>출시된다면?</legend>
+              <div className="evaluation-options">
+                {[
+                  "구매/사용할 생각 있음",
+                  "가격에 따라 고려",
+                  "사용하지 않을 것 같음",
+                ].map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name="purchase"
+                      value={option}
+                      required
+                    />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label>
+              적절한 가격 (원)
+              <input
+                type="number"
+                name="price"
+                min="0"
+                max="100000000"
+                step="1"
+                required
+                placeholder="예: 39000"
+                inputMode="numeric"
+              />
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={deepEvaluation}
+                onChange={(e) => setDeepEvaluation(e.target.checked)}
+              />
+              심층 평가로 작성하기
+            </label>
+            <p className="muted">
+              {deepEvaluation
+                ? "좋은 점과 개선할 점을 각각 50자 이상 작성해주세요. 심층 평가 수에 반영됩니다."
+                : "짧고 솔직한 의견도 좋아요. 일반 평가는 평가자 수와 비율에 반영됩니다."}
+            </p>
+            <label>
+              좋은 점
+              <textarea
+                name="good"
+                required
+                minLength={deepEvaluation ? 50 : 10}
+                placeholder={
+                  deepEvaluation
+                    ? "어떤 점이 도움이 될까요? (50자 이상)"
+                    : "어떤 점이 도움이 될까요? (10자 이상)"
+                }
+              />
+            </label>
+            <label>
+              개선할 점
+              <textarea
+                name="improve"
+                required
+                minLength={deepEvaluation ? 50 : 10}
+                placeholder={
+                  deepEvaluation
+                    ? "구체적인 개선 제안을 남겨주세요. (50자 이상)"
+                    : "망설여지는 이유나 개선 제안을 남겨주세요. (10자 이상)"
+                }
+              />
+            </label>
+            <Button data-slot="button" type="submit">
+              평가 제출하기
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!reward}
+        onOpenChange={(open) => {
+          if (!open) setReward(null);
+        }}
+      >
+        <DialogContent className="proof-dialog">
+          <DialogHeader>
+            <DialogTitle data-slot="dialog-title">
+              첫 시작에 함께해주세요
+            </DialogTitle>
+            <DialogDescription>
+              리워드를 선택하고 체험용 펀딩 참여를 완료하세요.
+            </DialogDescription>
+          </DialogHeader>
+          {activeFunding && reward && (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                update({
+                  ...store,
+                  pledges: [
+                    ...store.pledges,
+                    {
+                      fundingId: activeFunding.id,
+                      reward: reward.title,
+                      amount: reward.price,
+                    },
+                  ],
+                });
+                setReward(null);
+                toast.success("펀딩 참여 완료! 대시보드에서 확인할 수 있어요.");
+              }}
+            >
+              <label>
+                리워드
+                <select
+                  value={reward.id}
+                  onChange={(e) =>
+                    setReward(
+                      activeFunding.rewards.find(
+                        (r) => r.id === e.target.value,
+                      )!,
+                    )
+                  }
+                >
+                  {activeFunding.rewards.map((r) => (
+                    <option value={r.id} key={r.id}>
+                      {r.title} · {money(r.price)}원
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>{reward.description}</p>
+              <div className="checkout-total">
+                <span>참여 금액</span>
+                <strong>{money(reward.price)}원</strong>
+              </div>
+              <div className="info-note">
+                실제 결제나 배송은 진행되지 않습니다. 체험 참여 내역만 이
+                브라우저에 저장됩니다.
+              </div>
+              <label className="check-label">
+                <input type="checkbox" required />
+                체험용 참여임을 확인했습니다.
+              </label>
+              <Button data-slot="button" type="submit" className="green-button">
+                펀딩 참여 완료하기
+              </Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={support} onOpenChange={setSupport}>
+        <DialogContent className="proof-dialog">
+          <DialogHeader><DialogTitle>리워드 없이 응원하기</DialogTitle><DialogDescription>리워드, 지분, 투자 수익 없이 창작자의 도전을 응원합니다. 실제 결제는 없습니다.</DialogDescription></DialogHeader>
+          <form className="form" onSubmit={e => {
+            e.preventDefault();
+            const amount = Number(new FormData(e.currentTarget).get("amount"));
+            if (!activeFunding || !Number.isSafeInteger(amount) || amount < 1) return;
+            update({...store, pledges: [...store.pledges, {fundingId: activeFunding.id, reward: "순수 응원 후원 (리워드 없음)", amount}]});
+            setSupport(false); toast.success("응원 후원을 체험했어요. 대시보드에서 확인하세요.");
+          }}>
+            <label>응원 금액 (원)<input name="amount" type="number" min="1" max="9007199254740991" step="1" required defaultValue="10000" /></label>
+            <Button data-slot="button" type="submit" className="green-button">응원 후원 완료하기</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={direct} onOpenChange={setDirect}>
+        <DialogContent className="proof-dialog">
+          <DialogHeader>
+            <DialogTitle data-slot="dialog-title">
+              준비된 제품으로 펀딩 시작하기
+            </DialogTitle>
+            <DialogDescription>
+              IDEA 검증 없이도 제품이나 시제품이 있다면 신청할 수 있어요.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              update({
+                ...store,
+                applications: [
+                  ...store.applications,
+                  `직접 신청 · ${fd.get("title")}`,
+                ],
+              });
+              setDirect(false);
+              toast.success("직접 펀딩 신청이 접수됐어요.");
+              router.push("/dashboard");
+            }}
+          >
+            <label>
+              프로젝트 이름
+              <input name="title" required minLength={5} />
+            </label>
+            <label>
+              제품 준비 단계
+              <select>
+                <option>작동하는 프로토타입 보유</option>
+                <option>완제품 보유</option>
+              </select>
+            </label>
+            <label>
+              제품 소개
+              <textarea
+                required
+                minLength={20}
+                placeholder="제품의 핵심 기능과 준비 상황을 알려주세요. (20자 이상)"
+              />
+            </label>
+            <label className="check-label">
+              <input type="checkbox" required />
+              제품 또는 시제품을 보유하고 있습니다.
+            </label>
+            <Button data-slot="button" type="submit" className="green-button">
+              펀딩 심사 신청하기
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Toaster position="bottom-right" richColors />
+    </>
+  );
+}
+function Empty({
+  title,
+  text,
+  href,
+  action,
+}: {
+  title: string;
+  text: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <div className="empty">
+      <Bookmark size={28} />
+      <h3>{title}</h3>
+      <p>{text}</p>
+      <Button data-slot="button" asChild>
+        <Link href={href}>
+          {action} <ArrowRight size={16} />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+function NotFound() {
+  return (
+    <Empty
+      title="프로젝트를 찾을 수 없어요"
+      text="주소를 확인하거나 새로운 가능성을 찾아보세요."
+      href="/"
+      action="홈으로 돌아가기"
+    />
+  );
+}
+
+function HomeShelf({
+  id,
+  title,
+  description,
+  href,
+  kind,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  kind: "idea" | "funding";
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className={"discovery-shelf " + kind + "-shelf"}
+      aria-labelledby={id}
+    >
+      <div className="section-heading">
+        <div>
+          <h2 id={id}>{title}</h2>
+          <p>{description}</p>
+        </div>
+        <Link href={href} aria-label={title + " 전체 보기"}>
+          전체 보기 <ArrowRight size={16} />
+        </Link>
+      </div>
+      <div className="card-grid">{children}</div>
+    </section>
+  );
+}
