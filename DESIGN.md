@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Active. First release covers Home, IDEA listing, and IDEA detail. Based on the existing JSX, global styles, project images, and desktop/mobile browser captures.
+Active across Home, IDEA, FUNDING, Marketplace, Investor Connect, accounts, dashboard, and shared overlays. Based on existing route and component behavior plus desktop/mobile browser captures.
 
 ## Brand
 
@@ -14,11 +14,11 @@ Show the projects early on Home, make evaluation metrics easy to compare in the 
 
 ## Personas and jobs
 
-Visitors browse by interest. Evaluators learn what a project solves before contributing. Creators check feedback, demand, and progress toward validation.
+Visitors browse by interest. Evaluators learn what a project solves before contributing. Creators check feedback and manage participation. Backers compare rewards and mock amounts. Marketplace visitors review assets and sale terms. Investor Connect visitors learn about teams and record demo interest.
 
 ## Information architecture
 
-Keep all destinations in the navigation. Home leads with a featured trending project and compact supporting projects. The IDEA list places search, category, and sort before comparison rows. IDEA detail pairs a story and review stream with a validation panel.
+Keep all four destinations in the navigation with visible and accessible current states. Home starts with search and category links, promotes newly published DB ideas when available, and labels seeded rankings as demo. IDEA uses comparison rows, a problem/solution story, reviews, and evidence. FUNDING uses an image-led catalog and places rewards, simulated price, deadline, creator, and mock checkout together. Marketplace prioritizes assets and sale method, terms, offer and status. Investor Connect prioritizes business context, progress and demo interest. Dashboard groups activity by purpose.
 
 ## Design principles
 
@@ -30,7 +30,7 @@ Ink `#20271f`, subdued copy `#535c52`, rule `#d9dfd4`, warm surface `#f5f6f0`, a
 
 ## Components
 
-Reuse the existing nav, buttons, cards, progress bars, review and Helpful interactions. Use a single prominent action per area, outlined or text actions for secondary actions, and plain numeric metrics. Scope styles to the three routes.
+Reuse buttons, progress, tabs and dialogs with shared tokens. Use IDEA comparison rows, FUNDING image cards and reward selectors, Marketplace sale summaries, and Investor Connect business briefs. Use outlined or text controls for secondary actions and plain numeric metrics for comparison.
 
 ## Accessibility
 
@@ -38,15 +38,15 @@ Use visible keyboard focus, descriptive search labels, pressed states for catego
 
 ## Responsive behavior
 
-Stack the home feature and supporting projects on narrow screens. Keep comparison rows readable with metrics beneath the text on mobile. Present detail in one column with verification in document flow.
+Stack the home feature and supporting projects on narrow screens. Keep the category rail scrollable and the metric rows readable. Present detail in one column with mobile jump links for rewards and evaluation. Use safe-area padding in fixed controls.
 
 ## Interaction states
 
-Keep existing loading, empty, error, submission, and disabled states. Preserve keyboard controls and the evaluation dialog.
+Use a labelled skeleton while local content initializes. Show existing empty, error, submission, and disabled states. Keep keyboard and dialog behavior. Use 160–200ms color and press transitions, modest thumbnail zoom on hover/focus, short tab/menu entry, and progressive scroll reveal below the opening shelf. Suppress these effects with reduced motion.
 
 ## Content voice
 
-Use short Korean text describing the next action. Show creator names and distinguish community feedback, mock projects, and database-backed ideas.
+Use short Korean text describing the next action. Show creator names and distinguish community feedback, mock projects, and database-backed ideas. Display `DEMO / 실제 결제 없음` in reward checkout and explain Marketplace and investor demo boundaries close to their actions.
 
 ## Implementation constraints
 

@@ -249,6 +249,7 @@ export function IdeaDetail({
         </div>
         <aside
           className="idea-qualification"
+          id="idea-validation"
           aria-labelledby="qualification-title"
         >
           <div className="qualification-header">
@@ -413,6 +414,7 @@ export function IdeaDetail({
           </details>
         </aside>
       </div>
+      <div className="idea-mobile-action"><a href="#idea-validation">검증과 평가 보기 <ArrowRight size={16} /></a></div>
     </div>
   );
 }
