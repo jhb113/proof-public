@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { IdeaBackendProvider } from "@/components/idea-backend-provider";
 export const metadata: Metadata = {
   title: "Proof — 좋은 아이디어의 다음 단계",
   description:
@@ -12,7 +13,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body><IdeaBackendProvider>{children}</IdeaBackendProvider></body>
     </html>
   );
 }

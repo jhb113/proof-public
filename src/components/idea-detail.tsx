@@ -19,18 +19,12 @@ import { getIdeaConditions } from "@/lib/idea-validation";
 
 import { tierFor, seededReview } from "@/lib/reputation";
 
-type Review = {
-  ideaId: string;
-  needed: string;
-  purchase: string;
-  price: number;
-  good: string;
-  improve: string;
-  deep?: boolean;
-};
+import type { IdeaReview } from "@/lib/ideas/reviews";
 type Props = {
   idea: Idea & { deepReviews: number };
-  reviews: Review[];
+  reviews: IdeaReview[];
+  evaluationDisabled?: boolean;
+  transitionsDisabled?: boolean;
   liked: boolean;
   helpful: string[];
   applied: boolean;
@@ -48,6 +42,8 @@ type Props = {
 export function IdeaDetail({
   idea: i,
   reviews,
+  evaluationDisabled,
+  transitionsDisabled,
   liked,
   helpful,
   applied,
@@ -65,6 +61,7 @@ export function IdeaDetail({
   const completed = conditions.filter((c) => c.complete).length;
   const remaining = conditions.filter((c) => !c.complete);
   const hasSeedReviews = ideas.some((idea) => idea.id === i.id);
+  const alreadyReviewed = reviews.some(review => review.mine ?? !review.id);
   return (
     <div className="idea-workspace">
       <Link className="back" href="/ideas">
@@ -164,12 +161,12 @@ export function IdeaDetail({
               <span className="badge">심층 평가 {i.deepReviews}개</span>
             </div>
             {reviews.map((r, n) => (
-              <article className="evidence-review" key={n}>
+              <article className="evidence-review" key={r.id ?? n}>
                 <div className="review-author">
-                  <span className="avatar">지우</span>
-                  <b>김지우</b>
+                  <span className="avatar">{r.author?.slice(0, 2) ?? "지우"}</span>
+                  <b>{r.author ?? "김지우"}</b>
                   <span className="badge">
-                    내 평가{r.deep ? " · 심층" : ""}
+                    {(r.mine ?? !r.id) ? "내 평가" : "커뮤니티 평가"}{r.deep ? " · 심층" : ""}
                   </span>
                 </div>
                 <div className="review-verdict">
@@ -183,7 +180,11 @@ export function IdeaDetail({
                   <dt>개선할 점</dt>
                   <dd>{r.improve}</dd>
                 </dl>
-                <button className="helpful" disabled><ThumbsUp size={14} /> 도움이 됐어요 0</button><small className="self-helpful-note">내 평가에는 Helpful을 누를 수 없어요.</small>
+                <button className="helpful" disabled={!r.id || r.mine} aria-pressed={r.marked ?? false}
+                  onClick={() => { if (r.id) onHelpful(r.id); }}>
+                  <ThumbsUp size={14} /> 도움이 됐어요 {r.helpfulCount ?? 0}
+                </button>
+                {(r.mine ?? !r.id) && <small className="self-helpful-note">내 평가에는 Helpful을 누를 수 없어요.</small>}
               </article>
             ))}
             {hasSeedReviews &&
@@ -351,9 +352,9 @@ export function IdeaDetail({
           <Button
             className="full"
             onClick={onEvaluate}
-            disabled={reviews.length > 0}
+            disabled={alreadyReviewed || evaluationDisabled}
           >
-            {reviews.length ? (
+            {alreadyReviewed ? (
               <>
                 <Check size={17} /> 평가를 남겼어요
               </>
@@ -370,7 +371,8 @@ export function IdeaDetail({
             {i.likes}
             <MessageCircle size={16} /> 의견 {i.comments}
           </button>
-          {i.eligible && (
+          {i.eligible && transitionsDisabled && <p className="muted">이 아이디어의 펀딩 전환은 준비 중입니다.</p>}
+          {i.eligible && !transitionsDisabled && (
             <div className="validated-paths">
               <Button variant="outline" className="full" onClick={onBuild} disabled={building}>{building ? "직접 제작 계획 저장됨" : "직접 제작하기"}</Button>
               <Button

@@ -2,6 +2,10 @@ type Metrics = { evaluations: number; purchase: number; positive: number };
 type Vote = { needed: string; purchase: string };
 const round = (value: number) => Math.round(value * 100) / 100;
 
+export function fundingScore(evaluations: number, purchase: number, positive: number) {
+  return round(Math.min(evaluations / 100, 1) * 30 + purchase * 0.4 + positive * 0.3);
+}
+
 export function evaluationMetrics(base: Metrics, reviews: Vote[]) {
   const evaluations = base.evaluations + reviews.length;
   const purchase = evaluations
@@ -23,8 +27,6 @@ export function evaluationMetrics(base: Metrics, reviews: Vote[]) {
     evaluations,
     purchase: round(purchase),
     positive: round(positive),
-    score: round(
-      Math.min(evaluations / 100, 1) * 30 + purchase * 0.4 + positive * 0.3,
-    ),
+    score: fundingScore(evaluations, purchase, positive),
   };
 }

@@ -1,8 +1,8 @@
 # Proof
 
-아이디어 검증과 크라우드펀딩을 연결하는 클릭 가능한 프론트엔드 프로토타입입니다.
+IDEA 계정·DB 연결 1단계를 도입한 Proof 프로토타입입니다. 실제 연결에는 Supabase 프로젝트 설정과 SQL 적용이 필요합니다. 설정 전에는 기존 Mock 조회·평가·펀딩·Marketplace 체험을 유지합니다.
 
-GitHub 및 Vercel 공개 절차는 [DEPLOYMENT.md](./DEPLOYMENT.md)를 참고하세요. Node.js 24.x를 사용하며, 현재 필요한 환경변수는 없습니다.
+GitHub 및 Vercel 공개 절차는 [DEPLOYMENT.md](./DEPLOYMENT.md)를 참고하세요. Node.js 24.x를 사용하며, 회원·IDEA DB 연결 환경변수와 절차는 [Supabase 설정 안내](docs/SUPABASE-SETUP.ko.md)를 참고하세요. 미설정 상태에서도 기존 Mock 프로젝트를 조회할 수 있습니다.
 
 ## 실행
 
@@ -61,7 +61,7 @@ Funding Score는 참고 점수입니다. 평가자 100명, 긍정 평가율 70%,
 이는 실제 신뢰도 모델이 아닌 Mock 규칙입니다. 높은 등급의 보상은 준비 중 상태로 표시합니다.
 
 활동은 브라우저 localStorage의 `proof-v1` 키에 저장됩니다. 다른 기기와 공유되지 않습니다.
-실제 로그인, 서버, 결제, 배송, 심사, 평가자 보상은 구현하지 않았습니다.
+이메일 Auth와 IDEA 서버 API·SQL/RLS를 추가했습니다. 실제 프로젝트 연결 전에는 사용할 수 없습니다. 결제·배송·심사·평가자 보상은 여전히 Mock입니다.
 펀딩 참여는 실제 청구 없이 참여 내역과 집계 수치만 변경합니다.
 프로젝트 신청은 대시보드의 검토 대기 상태로 표시됩니다.
 새로 등록한 아이디어의 대표 이미지는 자동 지정됩니다.
@@ -107,3 +107,16 @@ Best Offer는 최고가 자동 낙찰이 아닙니다. 판매자가 조건과 �
 `src/lib/marketplace-payment.ts`의 MarketplacePaymentProvider는 향후 PG/안전결제·판매자 지급대행을 위한 타입 계약입니다. 아직 구현하거나 호출하지 않습니다. 실제 서비스에서는 서버의 검증된 결제 콜백으로 Payment Pending 이후 전이를 제어하고, 구매자 확인 후 provider의 지급·플랫폼 수수료 처리를 연결해야 합니다. Proof 자체 계좌나 Wallet에 구매 대금을 보관하는 모델은 없습니다. 서버 인증·권한, 실제 계약, 파일 이전 검증 역시 별도 구현 대상입니다.
 
 Funding Score는 커뮤니티 반응의 참고 지표이며 프로젝트 가치나 투자 수익을 의미하지 않습니다. 등록 기록은 Proof 내 기록이며 세계 최초나 아이디어 독점권을 인증하지 않습니다.
+
+
+## Supabase Auth / IDEA DB 1단계
+
+- [처음 설정하는 순서와 실제 연결 테스트](docs/SUPABASE-SETUP.ko.md)
+- [DB 구조·RLS·향후 로컬 데이터 이전 계획](docs/SUPABASE-DATABASE.md)
+- `supabase/migrations/20261028000100_create_profiles_and_ideas.sql`: profiles/ideas와 최소 권한 정책
+- `supabase/tests/ideas_rls.test.sql`: 실제 PostgreSQL에서 실행할 30개 pgTAP 검증
+- `tests/connected-ideas.spec.ts`: 연결된 Supabase/서로 다른 실제 계정으로 실행할 RLS·서버 API 통합 검사 (미설정 시 skip)
+
+`proof-v1`은 자동 이전·삭제하지 않습니다. DB 아이디어는 별도 ID와 작성자 계정으로 관리하며, 기존 Mock 평가·Reputation·Funding·Investors·Marketplace는 원래 저장 방식을 유지합니다. DB 아이디어의 체험 평가는 실제 Validated 전환이나 펀딩/판매 신청을 생성하지 않습니다. 비로그인·미연결 상태의 새 IDEA 작성은 허용하지 않습니다.
+
+Next 16.3.5의 공식 Critical 보안 권고를 확인해 같은 16 버전 계열의 16.4.3으로 업데이트했으며 ESLint 설정 버전도 일치시켰습니다. 테스트의 서버 응답 fixture와 실제 Supabase 연결 검증은 구분합니다.

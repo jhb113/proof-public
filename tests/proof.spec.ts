@@ -1,3 +1,4 @@
+import { installBackendFixture } from "./helpers/backend-fixture";
 import { test, expect } from "@playwright/test";
 import { evaluationMetrics } from "../src/lib/evaluation-metrics";
 
@@ -167,6 +168,7 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
 });
 
 test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }) => {
+  await installBackendFixture(page); // Auth response fixture; real RLS is a separate connected test.
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/ideas/new");
@@ -181,6 +183,9 @@ test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }
   await expect(
     page.getByRole("heading", { name: "테스트용 소음 없는 집중 도구" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "아이디어 평가하기" })).toBeDisabled();
+  await expect(page.getByText("자신의 아이디어는 평가할 수 없습니다.")).toBeVisible();
+  await page.goto("/ideas/orbit-desk");
   await page.getByRole("button", { name: "아이디어 평가하기" }).click();
   await page.getByRole("radio", { name: "필요함", exact: true }).check();
   await page
