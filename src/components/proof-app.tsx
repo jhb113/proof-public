@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -13,7 +13,6 @@ import {
   Users,
   Sparkles,
   ShieldCheck,
-  Lightbulb,
   SlidersHorizontal,
   X,
   Menu,
@@ -61,6 +60,14 @@ import { InvestorCard, InvestorListing, InvestorDetail } from "@/components/inve
 
 import { BUYER_ID, emptyMarketplace, restoreMarketplace, reduceMarketplace, marketplaceIdeas, type MarketplaceState, type MarketAction } from "@/lib/marketplace";
 import { MarketplaceCard, MarketplaceWorkspace, MarketplaceSetup, MarketplaceDashboard } from "@/components/marketplace";
+
+import { useIdeaBackend } from "@/components/idea-backend-provider";
+import { AuthPanel } from "@/components/auth-panel";
+import { DatabaseIdeaForm } from "@/components/database-idea-form";
+import type { DatabaseIdea } from "@/lib/ideas/types";
+import { databaseIdeaId } from "@/lib/ideas/types";
+import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
+const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 
 type Review = {
   deep?: boolean;
@@ -179,7 +186,7 @@ function IdeaCard({
       </div>
       <div className="card-body">
         <div className="card-meta">
-          {item.category}
+          {item.category}{isDatabaseIdea(item) && <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>}
           <span>by {item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
@@ -270,6 +277,8 @@ function Heading({
 export function ProofApp() {
   const path = usePathname();
   const router = useRouter();
+  const backend = useIdeaBackend();
+  const [signingOut, setSigningOut] = useState(false);
   const [store, setStore] = useState<Store>(initial);
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
@@ -277,6 +286,64 @@ export function ProofApp() {
   const [sort, setSort] = useState("추천순");
   const [mobile, setMobile] = useState(false);
   const [evaluation, setEvaluation] = useState(false);
+  const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; error?:string} | null>(null);
+  const [reviewRevision, setReviewRevision] = useState(0);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; reputation:number; helpful:number; error?:string} | null>(null);
+  const userId = backend.user?.id;
+  useEffect(() => {
+    if (!userId || path !== "/dashboard") return;
+    const abort = new AbortController();
+    void fetch("/api/auth/activity", {cache:"no-store", signal:abort.signal}).then(async response => {
+      const body = await response.json();
+      if (!response.ok || !Array.isArray(body.reviews)) throw new Error("계정 평가 활동을 불러오지 못했습니다.");
+      if (!abort.signal.aborted) setActivity({userId, reviews:body.reviews, reputation:body.reputation, helpful:body.helpful});
+    }).catch(() => {
+      if (!abort.signal.aborted) setActivity({userId, reviews:[], reputation:0, helpful:0, error:"계정 평가 활동을 불러오지 못했습니다."});
+    });
+    return () => abort.abort();
+  }, [path, userId]);
+  const accountActivity = activity?.userId === userId ? activity : null;
+  const reviewLock = useRef(false);
+  const detailId = path.startsWith("/ideas/") && !path.endsWith("/edit") ? path.split("/")[2] : "";
+  const reviewKey = detailId + ":" + (backend.user?.id ?? "guest");
+  const reviewUrl = "/api/ideas/" + detailId + "/reviews";
+  useEffect(() => {
+    if (!databaseIdeaId(detailId) || backend.loading) return;
+    const abort = new AbortController();
+    void fetch(reviewUrl, {cache:"no-store", signal:abort.signal}).then(async response => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error);
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:body.reviews});
+    }).catch(error => {
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:[], error:error.message || "평가를 불러오지 못했습니다."});
+    });
+    return () => abort.abort();
+  }, [detailId, reviewKey, reviewUrl, backend.loading, reviewRevision]);
+  const currentReviews = remoteReviews?.key === reviewKey ? remoteReviews : null;
+  async function saveReview(method: "POST" | "PATCH", payload: object) {
+    if (reviewLock.current) return false;
+    reviewLock.current = true;
+    setReviewSaving(true);
+    try {
+      const response = await fetch(reviewUrl, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "요청을 저장하지 못했습니다.");
+      setReviewRevision(previous => previous + 1);
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "서버 연결을 확인해주세요.");
+      return false;
+    } finally {
+      reviewLock.current = false;
+      setReviewSaving(false);
+    }
+  }
+  function requireReviewer() {
+    if (backend.user) return true;
+    router.push("/auth/login?next=" + encodeURIComponent(path));
+    return false;
+  }
   const [deepEvaluation, setDeepEvaluation] = useState(false);
   const [reward, setReward] = useState<Funding["rewards"][number] | null>(null);
   const [support, setSupport] = useState(false);
@@ -307,7 +374,10 @@ export function ProofApp() {
       toast.error("저장 공간이 부족해 이번 변경은 현재 화면에만 반영됩니다.");
     }
   }
-  const allIdeas = [...store.ideas, ...ideas, ...marketplaceIdeas].map((i) => {
+  const remoteIdeas = backend.loading ? [] : backend.ideas;
+  const legacyIdeas = store.ideas.filter(i => !i.id.startsWith("db-"));
+  const allIdeas = [...remoteIdeas, ...legacyIdeas, ...ideas, ...marketplaceIdeas].map((i) => {
+    if (isDatabaseIdea(i)) return {...i, deepReviews:i.deepReviews ?? 0, likes:i.likes + Number(store.likes.includes(i.id))};
     const added = store.reviews.filter((r) => r.ideaId === i.id);
     const {
       evaluations: count,
@@ -346,6 +416,9 @@ export function ProofApp() {
     update({...store, marketRole: role, marketBuyerId: buyerId});
   }
   function marketAction(action: MarketAction) {
+    if (action.type === "CREATE_LISTING" && action.input.projectId.startsWith("db-")) {
+      toast.error("DB 아이디어의 판매 전환은 다음 단계에서 연결합니다. 현재 판매 체험은 Mock 프로젝트로 이용해주세요."); return false;
+    }
     try {
       const marketplace = reduceMarketplace(store.marketplace, action, {ideas: allIdeas, activeFundingIds, role: store.marketRole, buyerId: store.marketBuyerId});
       update({...store, marketplace});
@@ -416,7 +489,9 @@ export function ProofApp() {
       i.category.includes(category) ||
       (category === "테크·가전" && /테크|디지털/.test(i.category)));
   let content: React.ReactNode;
-  if (path === "/") {
+  if (path === "/auth/login" || path === "/auth/signup") {
+    content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
+  } else if (path === "/") {
     const risingIdeas = [...allIdeas]
       .sort(
         (a, b) =>
@@ -526,7 +601,7 @@ export function ProofApp() {
   } else if (path.startsWith("/marketplace/new/")) {
     const idea = allIdeas.find(i => i.id === path.split("/")[3]);
     const listing = store.marketplace.listings.find(l => l.projectId === idea?.id);
-    const blockedReason = !idea?.eligible ? "커뮤니티 검증을 완료한 프로젝트만 판매할 수 있습니다." : activeFundingIds.includes(idea.id) ? "현재 펀딩이 진행 중인 프로젝트는 일반 프로젝트 판매를 시작할 수 없습니다." : listing ? listing.status === "SOLD" ? "독점 양도가 완료된 프로젝트는 다시 판매할 수 없습니다." : "이미 Marketplace에 등록된 프로젝트입니다." : "";
+    const blockedReason = idea && isDatabaseIdea(idea) ? "DB 아이디어의 판매 전환은 아직 연결되지 않았습니다. Mock 프로젝트로 판매를 체험해주세요." : !idea?.eligible ? "커뮤니티 검증을 완료한 프로젝트만 판매할 수 있습니다." : activeFundingIds.includes(idea.id) ? "현재 펀딩이 진행 중인 프로젝트는 일반 프로젝트 판매를 시작할 수 없습니다." : listing ? listing.status === "SOLD" ? "독점 양도가 완료된 프로젝트는 다시 판매할 수 없습니다." : "이미 Marketplace에 등록된 프로젝트입니다." : "";
     content = idea ? <><div className="market-rolebar"><span>판매 설정 · 판매자 데모</span>{store.marketRole !== "seller" && <Button variant="outline" onClick={() => marketRole("seller")}>판매자 데모로 전환</Button>}</div><MarketplaceSetup idea={idea} blockedReason={blockedReason} onAction={marketAction}/></> : <NotFound/>;
   } else if (path === "/marketplace" || path.startsWith("/marketplace/")) {
     content = <MarketplaceWorkspace path={path} state={store.marketplace} ideas={allIdeas} role={store.marketRole} buyerId={store.marketBuyerId} onRole={marketRole} onAction={marketAction} helpfulReviews={Object.fromEntries(allIdeas.map(i => [i.id, ideas.some(seed => seed.id === i.id) ? 2 : 0]))}/>;
@@ -633,129 +708,60 @@ export function ProofApp() {
         )}
       </>
     );
-  } else if (path === "/ideas/new")
-    content = (
-      <div className="form-wrap">
-        <Heading
-          eyebrow="START WITH AN IDEA"
-          title="어떤 가능성을 발견했나요?"
-          description="완벽한 계획은 없어도 괜찮아요. 해결하고 싶은 문제부터 들려주세요."
-        />
-        <form
-          className="panel form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            const id = `idea-${Date.now()}`;
-            const item: Idea = {
-              id,
-              registeredAt: new Date().toISOString().slice(0,10),
-              title: String(fd.get("title")).trim(),
-              description: `${fd.get("problem")} ${fd.get("solution")}`,
-              category: String(fd.get("category")),
-              creator: "김지우",
-              image: ideas[0].image,
-              evaluations: 0,
-              purchase: 0,
-              positive: 0,
-              likes: 0,
-              comments: 0,
-              score: 0,
-              eligible: false,
-            };
-            update({ ...store, ideas: [item, ...store.ideas] });
-            toast.success("첫 가능성을 공유했어요. 이제 평가를 받아보세요!");
-            router.push(`/ideas/${id}`);
-          }}
-        >
-          <label>
-            아이디어 이름{" "}
-            <input
-              name="title"
-              required
-              minLength={5}
-              maxLength={80}
-              placeholder="어떤 아이디어인지 한 문장으로 알려주세요"
-            />
-          </label>
-          <label>
-            주요 분야{" "}
-            <select name="category">
-              {categories.slice(1).map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            어떤 불편을 해결하나요?{" "}
-            <textarea
-              name="problem"
-              required
-              minLength={15}
-              placeholder="누가, 언제, 어떤 불편을 겪고 있나요? (15자 이상)"
-            />
-          </label>
-          <label>
-            어떻게 해결할 수 있나요?{" "}
-            <textarea
-              name="solution"
-              required
-              minLength={15}
-              placeholder="구상 중인 제품이나 서비스, 기존 방식과의 차이를 설명해주세요."
-            />
-          </label>
-          <div className="info-note">
-            <Lightbulb size={20} />
-            <span>
-              등록 후 다른 사용자의 평가를 받을 수 있어요. 평가자 100명, 긍정
-              평가 70%, 구매 의향 20%, 심층 평가 15건을 충족하면 펀딩 신청
-              자격을 얻어요.
-            </span>
-          </div>
-          <p className="muted">
-            프로토타입에서는 대표 이미지가 자동으로 지정됩니다.
-          </p>
-          <Button data-slot="button" type="submit">
-            아이디어 공개하기 <ArrowRight size={16} />
-          </Button>
-        </form>
-      </div>
-    );
+  } else if (path === "/ideas/new") {
+    content = <DatabaseIdeaForm/>;
+  } else if (path.startsWith("/ideas/db-") && backend.loading) {
+    content = <div className="backend-shell"><h1>아이디어를 불러오고 있어요</h1></div>;
+  } else if (path.startsWith("/ideas/") && path.endsWith("/edit")) {
+    content = activeIdea && isDatabaseIdea(activeIdea) ? <DatabaseIdeaForm key={activeIdea.id} idea={activeIdea}/> : <div className="backend-shell panel"><h1>수정할 DB 아이디어가 없습니다</h1><p>기존 Mock과 로컬 보관 아이디어는 변경되지 않습니다.</p><Link href="/ideas">아이디어 둘러보기</Link></div>;
+  }
   else if (path.startsWith("/ideas/") && activeIdea) {
     const i = activeIdea;
     content = (
+      <>
+      {isDatabaseIdea(i) && <div className="database-detail-note info-note"><div><b>{i.visibility === "draft" ? "작성자 전용 초안" : "공개 DB 아이디어"}</b><p>공개 아이디어의 평가와 Helpful은 계정에 연결되어 저장됩니다.</p>{i.authorId === backend.user?.id && <p>자신의 아이디어는 평가할 수 없습니다.</p>}{currentReviews?.error && <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></>}</div>{backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={`/ideas/${i.id}/edit`}>아이디어 수정</Link></Button>}</div>}
       <IdeaDetail
         idea={i}
-        reviews={store.reviews.filter((r) => r.ideaId === i.id)}
+        reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
+        evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || !currentReviews || !!currentReviews.error)}
+        transitionsDisabled={isDatabaseIdea(i)}
         liked={store.likes.includes(i.id)}
         helpful={store.helpful}
         applied={store.applications.includes(i.id)}
         onLike={() => like(i.id)}
-        onEvaluate={() => setEvaluation(true)}
-        onHelpful={(key) =>
+        onEvaluate={() => { if (!isDatabaseIdea(i) || requireReviewer()) setEvaluation(true); }}
+        onHelpful={(key) => {
+          if (isDatabaseIdea(i)) {
+            const review = currentReviews?.reviews.find(item => item.id === key);
+            if (review && requireReviewer()) void saveReview("PATCH", {reviewId:key, marked:!review.marked});
+            return;
+          }
           update({
             ...store,
             helpful: store.helpful.includes(key)
               ? store.helpful.filter((h) => h !== key)
               : [...store.helpful, key],
-          })
-        }
+          });
+        }}
         building={store.marketplace.builds.includes(i.id)}
         sellDisabledReason={activeFundingIds.includes(i.id) ? "현재 펀딩이 진행 중인 프로젝트는 일반 프로젝트 판매를 시작할 수 없습니다." : store.marketplace.listings.some(l => l.projectId === i.id && l.status === "SOLD") ? "독점 양도가 완료된 프로젝트는 다시 판매할 수 없습니다." : ""}
         onBuild={() => marketAction({type: "START_BUILD", projectId: i.id})}
         onSell={() => {
+          if (isDatabaseIdea(i)) { toast.error("DB 아이디어의 판매 전환은 아직 연결되지 않았습니다."); return; }
           if (!i.eligible || activeFundingIds.includes(i.id)) return;
           marketRole("seller");
           const listing = store.marketplace.listings.find(l => l.projectId === i.id);
           router.push(listing ? `/marketplace/${listing.id}/offers` : `/marketplace/new/${i.id}`);
         }}
         onFindInvestor={() => {
+          if (isDatabaseIdea(i)) { toast.error("DB 아이디어의 투자자 연결은 아직 Mock입니다."); return; }
           if (!i.eligible) return;
           const project = investorItems.find(item => item.idea.id === i.id)?.project ?? makeInvestorProject(i);
           if (!investorItems.some(item => item.project.id === project.id)) update({...store, investorListings: [...store.investorListings, project]});
           router.push(`/investors/${project.id}`);
         }}
         onApply={() => {
+          if (isDatabaseIdea(i)) { toast.error("DB 아이디어의 펀딩 전환은 다음 단계에서 연결합니다."); return; }
           if (!i.eligible || store.applications.includes(i.id)) return;
           update({ ...store, applications: [...store.applications, i.id] });
           toast.success(
@@ -763,6 +769,7 @@ export function ProofApp() {
           );
         }}
       />
+      </>
     );
   } else if (path.startsWith("/funding/") && activeFunding) {
     const f = activeFunding;
@@ -970,15 +977,15 @@ export function ProofApp() {
       <>
         <Heading
           eyebrow="MY PROOF"
-          title="안녕하세요, 지우님 👋"
+          title={`안녕하세요, ${backend.user?.displayName ?? "지우"}님 👋`}
           description="당신이 발견하고, 응원하고, 만들어가는 가능성들."
         />
         <div className="dashboard-stats">
           {[
-            ["등록한 아이디어", store.ideas.length],
-            ["작성한 평가", store.reviews.length],
+            ["등록한 아이디어", legacyIdeas.length + remoteIdeas.filter(i => i.authorId === backend.user?.id).length],
+            ["작성한 평가 (체험)", store.reviews.length],
             ["참여한 펀딩", store.pledges.length],
-            ["Reputation", store.reviews.length * 10],
+            ["Reputation (체험)", store.reviews.length * 10],
           ].map(([label, n]) => (
             <div className="panel" key={label}>
               <span>{label}</span>
@@ -986,6 +993,16 @@ export function ProofApp() {
             </div>
           ))}
         </div>
+        {userId && <section className="panel" aria-label="계정 평가 활동">
+          <h2>계정 평가 활동</h2>
+          {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
+            <p>{accountActivity.reputation} REP · {tierFor(accountActivity.reputation)} · Helpful {accountActivity.helpful}회</p>
+            <p>작성한 평가 {accountActivity.reviews.length}건</p>
+            {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>
+              {allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}
+            </Link>)}
+          </> : <p>계정 평가 활동을 불러오고 있어요.</p>}
+        </section>}
         <Tabs defaultValue="ideas">
           <TabsList data-slot="tabs-list">
             <TabsTrigger data-slot="tabs-trigger" value="ideas">
@@ -1004,10 +1021,10 @@ export function ProofApp() {
             <TabsTrigger data-slot="tabs-trigger" value="my-sales">My Sales</TabsTrigger>
           </TabsList>
           <TabsContent value="ideas">
-            {store.ideas.length ? (
+            {(legacyIdeas.length || remoteIdeas.some(i => i.authorId === backend.user?.id)) ? (
               <div className="card-grid">
                 {allIdeas
-                  .filter((i) => store.ideas.some((s) => s.id === i.id))
+                  .filter((i) => isDatabaseIdea(i) ? i.authorId === backend.user?.id : legacyIdeas.some((s) => s.id === i.id))
                   .map((i) => (
                     <IdeaCard store={store} like={like} key={i.id} item={i} />
                   ))}
@@ -1116,7 +1133,7 @@ export function ProofApp() {
           </TabsContent>
         </Tabs>
         <div className="info-note spaced-heading">
-          현재 등급: {tierFor(store.reviews.length * 10)} · 평가 작성 시 체험용
+          평가·Reputation·펀딩·거래는 이 브라우저에 보존되는 공통 Mock 기록입니다. 현재 등급: {tierFor(store.reviews.length * 10)} · 평가 작성 시 체험용
           Reputation 10점이 추가됩니다. Helpful에 따른 신뢰도와 등급은{" "}
           <Link href="/profile/me" className="underline">
             내 평가자 프로필
@@ -1178,9 +1195,15 @@ export function ProofApp() {
                 프로젝트 시작하기 <Plus size={14} />
               </Link>
             </Button>
-            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">
-              지우
-            </Link>
+            {!backend.loading && (backend.user ? <button className="auth-header-link" disabled={signingOut} onClick={async () => {
+              setSigningOut(true);
+              try {
+                const response = await fetch("/api/auth/logout", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+                if (!response.ok) throw new Error("로그아웃을 완료하지 못했습니다.");
+                await backend.reload(); router.refresh(); toast.success("로그아웃했습니다. 기존 체험 기록은 보존됩니다.");
+              } catch (error) {toast.error(error instanceof Error ? error.message : "로그아웃 오류");} finally {setSigningOut(false);}
+            }}>{signingOut ? "처리 중" : "로그아웃"}</button> : <Link href="/auth/login" className="auth-header-link">로그인</Link>)}
+            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">{backend.user?.displayName.slice(0,2) ?? "지우"}</Link>
             <button
               className="mobile-menu"
               aria-label="메뉴 열기"
@@ -1192,6 +1215,8 @@ export function ProofApp() {
         </div>
       </header>
       <main className="container">
+        {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error} 기존 Mock 프로젝트는 계속 둘러볼 수 있습니다.</div>}
+        {ready && !backend.loading && !backend.configured && !backend.error && path === "/ideas" && <div className="info-note spaced-heading">현재 Mock 프로젝트를 둘러보고 있습니다. 회원·DB 연결 전에는 새 아이디어 등록과 수정이 제한됩니다. 기존 로컬 기록은 보존됩니다.</div>}
         {ready ? content : <div className="empty">가능성을 불러오는 중...</div>}
       </main>
       <footer className="footer">
@@ -1223,16 +1248,16 @@ export function ProofApp() {
             <DialogDescription>
               {activeIdea?.title}
               <br />
-              제출한 평가는 이 브라우저의 체험 데이터에만 반영됩니다.
+              {activeIdea && isDatabaseIdea(activeIdea) ? "제출한 평가는 서버에 저장되며 다른 사용자도 볼 수 있습니다." : "제출한 평가는 이 브라우저의 체험 데이터에만 반영됩니다."}
             </DialogDescription>
           </DialogHeader>
           <form
             className="form"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (
                 !activeIdea ||
-                store.reviews.some((r) => r.ideaId === activeIdea.id)
+                (!isDatabaseIdea(activeIdea) && store.reviews.some((r) => r.ideaId === activeIdea.id))
               )
                 return;
               const fd = new FormData(e.currentTarget);
@@ -1258,6 +1283,16 @@ export function ProofApp() {
                 improve: String(fd.get("improve")).trim(),
                 deep: deepEvaluation,
               };
+              if (isDatabaseIdea(activeIdea)) {
+                const {ideaId: _ideaId, ...payload} = review;
+                void _ideaId;
+                if (!await saveReview("POST", payload)) return;
+                setEvaluation(false);
+                setDeepEvaluation(false);
+                toast.success("평가를 저장했어요.");
+                void backend.reload();
+                return;
+              }
               update({ ...store, reviews: [...store.reviews, review] });
               setEvaluation(false);
               setDeepEvaluation(false);
@@ -1283,7 +1318,7 @@ export function ProofApp() {
             <fieldset className="evaluation-question">
               <legend>이 아이디어가 필요하다고 생각하나요?</legend>
               <div className="evaluation-options">
-                {["필요함", "잘 모르겠음", "필요하지 않음"].map((option) => (
+                {needs.map((option) => (
                   <label key={option}>
                     <input type="radio" name="needed" value={option} required />
                     <span>{option}</span>
@@ -1294,11 +1329,7 @@ export function ProofApp() {
             <fieldset className="evaluation-question">
               <legend>출시된다면?</legend>
               <div className="evaluation-options">
-                {[
-                  "구매/사용할 생각 있음",
-                  "가격에 따라 고려",
-                  "사용하지 않을 것 같음",
-                ].map((option) => (
+                {purchaseIntents.map((option) => (
                   <label key={option}>
                     <input
                       type="radio"
@@ -1363,7 +1394,7 @@ export function ProofApp() {
                 }
               />
             </label>
-            <Button data-slot="button" type="submit">
+            <Button data-slot="button" type="submit" disabled={reviewSaving}>
               평가 제출하기
             </Button>
           </form>
