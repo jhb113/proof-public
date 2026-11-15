@@ -62,6 +62,8 @@ export function IdeaDetail({
   const remaining = conditions.filter((c) => !c.complete);
   const hasSeedReviews = ideas.some((idea) => idea.id === i.id);
   const alreadyReviewed = reviews.some(review => review.mine ?? !review.id);
+  const story = "problem" in i && "solution" in i && typeof i.problem === "string" && typeof i.solution === "string"
+    ? {problem:i.problem, solution:i.solution} : null;
   return (
     <div className="idea-workspace">
       <Link className="back" href="/ideas">
@@ -80,11 +82,12 @@ export function IdeaDetail({
           </span>
         </div>
         <h1>{i.title}</h1>
-        <p>{i.description}</p>
+        {!story && <p>{i.description}</p>}
         <div className="idea-byline">
           <span className="avatar">{i.creator.slice(0, 2)}</span>
           <b>{i.creator}</b>
-          <span>의 아이디어 · 아직 제품화 전이에요</span>
+          <span>창작자</span>
+          {"source" in i && i.source === "database" ? null : <span>체험 프로젝트</span>}
         </div>
       </header>
       <section className="idea-interest" aria-label="커뮤니티 관심 현황">
@@ -140,7 +143,7 @@ export function IdeaDetail({
           </figure>
           <section className="idea-about">
             <h2>어떤 아이디어인가요?</h2>
-            <p>{i.description}</p>
+            {story ? <dl className="editorial-story"><dt>해결하려는 문제</dt><dd>{story.problem}</dd><dt>제안하는 해결 방법</dt><dd>{story.solution}</dd></dl> : <p>{i.description}</p>}
             <div className="idea-question">
               <MessageCircle size={19} />
               <p>
@@ -249,7 +252,7 @@ export function IdeaDetail({
           aria-labelledby="qualification-title"
         >
           <div className="qualification-header">
-            <span className="eyebrow">COMMUNITY VALIDATION</span>
+            <span className="eyebrow">커뮤니티 검증</span>
             <h2 id="qualification-title">펀딩까지 얼마나 남았을까요?</h2>
           </div>
           <div className="funding-score-detail">

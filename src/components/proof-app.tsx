@@ -67,6 +67,7 @@ import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
+import "./editorial.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 
 type Review = {
@@ -167,7 +168,7 @@ function IdeaCard({
   like: (id: string) => void;
 }) {
   return (
-    <article className="project-card">
+    <article className="project-card idea-card">
       <div className="card-image">
         <Link href={`/ideas/${item.id}`}>
           <Photo src={item.image} alt={item.title} />
@@ -176,6 +177,7 @@ function IdeaCard({
           className={`save ${store.likes.includes(item.id) ? "selected" : ""}`}
           onClick={() => like(item.id)}
           aria-label={`${item.title} 좋아요`}
+          aria-pressed={store.likes.includes(item.id)}
         >
           <Heart
             size={17}
@@ -187,7 +189,7 @@ function IdeaCard({
       <div className="card-body">
         <div className="card-meta">
           {item.category}{isDatabaseIdea(item) && <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>}
-          <span>by {item.creator}</span>
+          <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
           <h3>{item.title}</h3>
@@ -197,7 +199,7 @@ function IdeaCard({
           <span>Funding Score</span>
           <Score value={item.score} />
         </div>
-        <Progress value={item.score} className="idea-progress" />
+        <Progress value={item.score} aria-label="Funding Score" className="idea-progress" />
         <div className="card-bottom">
           <span>
             <Users size={13} /> {item.evaluations}명 평가
@@ -459,6 +461,7 @@ export function ProofApp() {
             <button
               key={c}
               className={category === c ? "active" : ""}
+              aria-pressed={category === c}
               onClick={() => setCategory(c)}
             >
               {c}
@@ -521,7 +524,13 @@ export function ProofApp() {
     );
     content = (
       <div className="discovery-home">
-        <h1 className="sr-only">프로젝트 둘러보기</h1>
+        <header className="editorial-intro">
+          <div>
+            <h1>만들 가치가 있는 아이디어.</h1>
+            <p>새로운 프로젝트를 발견하고, 구체적인 평가로 다음 단계를 함께 만드세요.</p>
+          </div>
+          <Link className="editorial-link" href="/ideas">아이디어 둘러보기 <ArrowRight size={17} /></Link>
+        </header>
         <HomeShelf
           id="rising-ideas"
           title="Trending Ideas"
@@ -529,17 +538,10 @@ export function ProofApp() {
           href="/ideas"
           kind="idea"
         >
-          {risingIdeas.map((item, index) => (
+          {risingIdeas.map((item) => (
             <div key={item.id} className="discovery-item">
-              <div className="discovery-context">
-                <b className="discovery-rank">
-                  {String(index + 1).padStart(2, "0")}
-                </b>
-                <span>
-                  최근 7일 평가 +{recentIdeaEvaluations[item.id] ?? 0}
-                </span>
-              </div>
               <IdeaCard store={store} like={like} item={item} />
+              <p className="discovery-context">최근 7일 평가 +{recentIdeaEvaluations[item.id] ?? 0}</p>
             </div>
           ))}
         </HomeShelf>
@@ -637,15 +639,15 @@ export function ProofApp() {
       <>
         <div className="heading-with-action">
           <Heading
-            eyebrow={isIdea ? "DISCOVER IDEAS" : "MAKE IT HAPPEN"}
+            eyebrow={isIdea ? "IDEA" : "MAKE IT HAPPEN"}
             title={
               isIdea
-                ? "아직 없지만, 꼭 필요한 것들."
+                ? "아이디어 둘러보기"
                 : "가능성이 현실이 되는 순간."
             }
             description={
               isIdea
-                ? "다음에 쓰고 싶은 제품, 당신의 평가로 함께 만들어가요."
+                ? "관심 분야를 고르고, 평가와 구매 의향을 비교해 보세요."
                 : "제품·서비스·티켓·굿즈로 돌려받는 리워드형 후원. 지분이나 투자 수익은 제공하지 않습니다."
             }
           />
@@ -668,6 +670,7 @@ export function ProofApp() {
         <label className="list-search">
           <Search size={18} />
           <input
+            aria-label={isIdea ? "아이디어 검색" : "프로젝트 검색"}
             placeholder={
               isIdea ? "관심 있는 아이디어 검색" : "프로젝트 또는 창작자 검색"
             }
@@ -680,7 +683,7 @@ export function ProofApp() {
           총 <b>{isIdea ? list.length : funds.length}</b>개의{" "}
           {isIdea ? "아이디어" : "프로젝트"}
         </p>
-        <div className="card-grid">
+        <div className={isIdea ? "card-grid editorial-idea-list" : "card-grid"}>
           {isIdea
             ? list.map((i) => (
                 <IdeaCard store={store} like={like} item={i} key={i.id} />
@@ -1145,7 +1148,7 @@ export function ProofApp() {
   else content = <NotFound />;
   return (
     <>
-      <header className="site-header">
+      <header className={["/", "/ideas"].includes(path) || activeIdea && path === `/ideas/${activeIdea.id}` ? "site-header editorial-header" : "site-header"}>
         <div className="header-inner">
           <Link href="/" className="logo" onClick={navigateReset}>
             proof<span>✳</span>
@@ -1207,6 +1210,7 @@ export function ProofApp() {
             <button
               className="mobile-menu"
               aria-label="메뉴 열기"
+              aria-expanded={mobile}
               onClick={() => setMobile(!mobile)}
             >
               {mobile ? <X /> : <Menu />}
@@ -1214,7 +1218,7 @@ export function ProofApp() {
           </div>
         </div>
       </header>
-      <main className="container">
+      <main className={`container ${path === "/" ? "editorial editorial-home" : path === "/ideas" ? "editorial editorial-list" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial editorial-detail" : ""}`}>
         {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error} 기존 Mock 프로젝트는 계속 둘러볼 수 있습니다.</div>}
         {ready && !backend.loading && !backend.configured && !backend.error && path === "/ideas" && <div className="info-note spaced-heading">현재 Mock 프로젝트를 둘러보고 있습니다. 회원·DB 연결 전에는 새 아이디어 등록과 수정이 제한됩니다. 기존 로컬 기록은 보존됩니다.</div>}
         {ready ? content : <div className="empty">가능성을 불러오는 중...</div>}
