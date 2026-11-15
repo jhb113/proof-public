@@ -67,6 +67,21 @@ function salePrice(listing: MarketplaceListing) {
   return money(listing.askingPrice);
 }
 
+const saleGuides: Record<SaleType, { title: string; summary: string }> = {
+  BEST_OFFER: {
+    title: "조건을 함께 제안",
+    summary: "희망 가격과 인수 계획을 제출하고 판매자가 제안을 비교합니다.",
+  },
+  BUY_NOW: {
+    title: "고정 가격으로 의사 표시",
+    summary: "표시 가격으로 구매 의사를 남기면 모의 거래 준비 단계가 시작됩니다.",
+  },
+  TIMED: {
+    title: "마감 전 경쟁 제안",
+    summary: "정해진 기간 안에 기준가 이상의 조건을 제안하는 체험 방식입니다.",
+  },
+};
+
 function RoleSwitch({ role, onRole }: { role: Role; onRole: (role: Role, buyerId?: string) => void }) {
   return (
     <div className="market-role" aria-label="Marketplace demo role">
@@ -114,6 +129,7 @@ export function MarketplaceCard({
           <div><span>{saleLabels[listing.saleType]}</span><strong>{salePrice(listing)}</strong></div>
           <div><span>Offers</span><strong>{offerCount}</strong></div>
         </div>
+        <p className="market-card-condition"><Handshake /> {saleGuides[listing.saleType].title}</p>
         <Button asChild variant="outline" className="full"><Link href={`/marketplace/${listing.id}`}>View Project <ArrowRight /></Link></Button>
       </div>
     </article>
@@ -126,7 +142,7 @@ function MarketplaceHeader({ role, onRole }: { role: Role; onRole: (role: Role, 
       <div>
         <span className="eyebrow">PROJECT MARKETPLACE</span>
         <h1>검증된 프로젝트의 다음 주인을 찾습니다</h1>
-        <p>Community Validation을 거친 Project Package를 살펴보고 독점 양도 조건을 제안해보세요.</p>
+        <p>검증 데이터와 양도 자산을 비교하고, 목적에 맞는 방식으로 인수 조건을 제안해보세요.</p>
       </div>
       <RoleSwitch role={role} onRole={onRole} />
     </div>
@@ -151,9 +167,18 @@ function MarketplaceList({
   return (
     <div className="marketplace-listing">
       <MarketplaceHeader role={role} onRole={onRole} />
+      <div className="market-sale-guide" aria-label="판매 방식 안내">
+        {(Object.keys(saleGuides) as SaleType[]).map((type) => (
+          <div key={type}>
+            <span>{saleLabels[type]}</span>
+            <strong>{saleGuides[type].title}</strong>
+            <p>{saleGuides[type].summary}</p>
+          </div>
+        ))}
+      </div>
       <div className="market-trust-note">
         <BadgeCheck />
-        <div><b>Project Package 중심의 독점 양도</b><p>실제 결제·송금·에스크로는 연결하지 않은 프로토타입입니다. 포함 자산과 조건을 확인한 뒤 판매자와 계약을 준비합니다.</p></div>
+        <div><b>DEMO / 실제 거래 없음</b><p>Project Package의 조건을 검토하는 대학 과제용 체험입니다. 결제·송금·에스크로·법적 권리 이전은 발생하지 않습니다.</p></div>
       </div>
       <div className="card-grid market-grid">
         {items.map(({ listing, idea }) => (
@@ -242,6 +267,7 @@ function OfferDialog({
           <DialogTitle>{buyNow ? "Buy Now" : "Submit Offer"}</DialogTitle>
           <DialogDescription>{buyNow ? `${money(listing.askingPrice)} 고정 가격으로 구매 의사를 확인하고 거래 준비 요청을 생성합니다. 판매자에게 알림이 남으며 실제 결제는 진행되지 않습니다.` : "가격, 조건, 실행 계획을 판매자에게 제안합니다."}</DialogDescription>
         </DialogHeader>
+        <div className="market-demo-boundary" role="note"><BadgeCheck /><div><strong>DEMO / 실제 결제 없음</strong><span>이 단계는 의사 표시와 조건 협의를 체험합니다. 구매·송금·계약·권리 이전은 실행되지 않습니다.</span></div></div>
         <form className="form market-form" onSubmit={submit}>
           <label>Offer Price<input name="offerPrice" type="number" min="1" step="1" required={!buyNow} readOnly={buyNow} defaultValue={buyNow ? listing.askingPrice : listing.saleType === "TIMED" ? listing.reservePrice : listing.askingPrice} /></label>
           <div className="market-form-pair">
@@ -299,6 +325,11 @@ function SaleSidebar({
       {listing.status === "SOLD" && <p className="market-completed">Exclusive Transfer Completed</p>}
       <span className="eyebrow">SALE INFORMATION</span>
       <h2>{saleLabels[listing.saleType]}</h2>
+      <div className="market-sale-method">
+        <span>거래 방식</span>
+        <strong>{saleGuides[listing.saleType].title}</strong>
+        <p>{saleGuides[listing.saleType].summary}</p>
+      </div>
       <dl>
         <div><dt>{listing.saleType === "TIMED" ? "Reserve Price" : "Asking Price"}</dt><dd>{listing.saleType === "TIMED" ? money(listing.reservePrice) : money(listing.askingPrice)}</dd></div>
         <div><dt>Offers Received</dt><dd>{allOffers.length}</dd></div>
@@ -313,9 +344,9 @@ function SaleSidebar({
       )}
       {role === "seller" && <div className="market-actions"><Button asChild className="full"><Link href={`/marketplace/${listing.id}/offers`}>Manage Offers <ArrowRight /></Link></Button><Button asChild variant="outline" className="full"><Link href={`/marketplace/${listing.id}/data-room`}>Manage Data Room</Link></Button></div>}
       {role === "buyer" && <Button asChild variant="outline" className="full"><Link href={`/marketplace/${listing.id}/data-room`}><FolderLock />{ownRequest?.status === "APPROVED" ? "Open Data Room" : "Confidential Data Room"}</Link></Button>}
-      {ownOffer && role === "buyer" && <div className="market-own-offer"><span>Your Offer</span><strong>{money(ownOffer.offerPrice)}</strong><small>{ownOffer.status}</small></div>}
+      {ownOffer && role === "buyer" && <div className="market-own-offer" aria-live="polite"><span>Your Offer</span><strong>{money(ownOffer.offerPrice)}</strong><small>{ownOffer.status}</small></div>}
       {!active && <p className="info-note">이 프로젝트는 양도 절차가 진행 중이거나 완료되어 새로운 Offer와 접근 요청을 받지 않습니다.</p>}
-      <p className="market-payment-note">현재는 실제 결제, 송금 또는 에스크로를 처리하지 않습니다.</p>
+      <p className="market-payment-note"><b>DEMO / 실제 거래 없음</b> 결제, 송금, 에스크로 또는 법적 권리 이전을 처리하지 않습니다.</p>
       <OfferDialog listing={listing} assets={included} open={offerOpen} buyNow={false} onOpenChange={setOfferOpen} onAction={onAction} />
       <OfferDialog listing={listing} assets={included} open={buyOpen} buyNow onOpenChange={setBuyOpen} onAction={onAction} />
       <RequestAccessDialog listingId={listing.id} open={accessOpen} onOpenChange={setAccessOpen} onAction={onAction} />
@@ -333,6 +364,7 @@ function MarketplaceDetail({ listing, idea, state, ideas, helpfulReviews, role, 
   return (
     <div className="market-detail">
       <div className="market-topbar"><Link className="back" href="/marketplace"><ArrowLeft /> Marketplace</Link><RoleSwitch role={role} onRole={onRole} /></div>
+      <div className="market-demo-strip" role="note"><BadgeCheck /><span><b>Project transfer demo</b> · 아래 가격과 제안은 체험용이며 실제 결제나 법적 양도가 발생하지 않습니다.</span></div>
       <section className="market-hero">
         <div className="market-hero-image"><Image src={idea.image} alt={idea.title} width={1200} height={800} priority unoptimized />{listing.status === "SOLD" && <span>SOLD · Exclusive Transfer Completed</span>}</div>
         <div className="market-hero-copy"><div className="idea-heading-meta"><span className="badge">{idea.category}</span><span className="qualification-pill complete"><ShieldCheck /> Community Validated</span></div><h1>{idea.title}</h1><p>{idea.description}</p><div className="market-hero-facts"><span><BriefcaseBusiness /> {listing.stage}</span><span><Handshake /> {saleLabels[listing.saleType]}</span></div><p className="market-registration"><History /> First registered on Proof <b>{date(listing.firstRegisteredAt)}</b></p></div>

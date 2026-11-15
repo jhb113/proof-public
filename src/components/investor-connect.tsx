@@ -70,6 +70,7 @@ export function InvestorCard({
             <Users size={14} /> 팀 {project.teamSize}명
           </span>
         </div>
+        <p className="investor-card-intent">투자 모집이 아닌 창업팀과의 연락·미팅 관심 연결</p>
         <div className="card-bottom">
           <span>{idea.evaluations.toLocaleString("ko-KR")}명 평가</span>
           <span>
@@ -96,9 +97,14 @@ export function InvestorListing({
           대화를 시작할 수 있습니다.
         </p>
       </div>
-      <div className="info-note investor-disclaimer">
-        Proof는 프로젝트와 잠재 투자자의 발견과 연락을 돕습니다. 투자금 결제,
-        지분 거래, 투자계약 체결 또는 주식·증권 판매를 제공하지 않습니다.
+      <div className="investor-discovery-guide" aria-label="Investor Connect 이용 단계">
+        <div><span>01</span><strong>검증 데이터 확인</strong><p>평가자 수와 사용 의향을 먼저 살펴봅니다.</p></div>
+        <div><span>02</span><strong>사업 진행 상황 탐색</strong><p>문제, 해결책, 팀과 자금 사용 계획을 비교합니다.</p></div>
+        <div><span>03</span><strong>관심 메시지 남기기</strong><p>연락 의향을 Mock으로 저장해 흐름을 체험합니다.</p></div>
+      </div>
+      <div className="info-note investor-disclaimer" role="note">
+        <strong>연락 연결 전용 · 실제 투자 아님</strong>
+        <span>Proof는 프로젝트와 잠재 투자자의 발견을 돕지만 투자금 결제, 지분 거래, 투자계약 체결 또는 주식·증권 판매를 제공하지 않습니다.</span>
       </div>
       <div className="card-grid investor-grid">
         {items.map(({ project, idea }) => (
@@ -205,6 +211,7 @@ export function InvestorDetail({
             <strong>{money(project.desiredAmount)}</strong>
             <small>{project.investmentStage}</small>
           </div>
+          <div className="investor-boundary-chip"><ShieldCheck size={16} /><span><b>Interest only</b> 투자 신청이나 계약이 아닌 연락 의향을 남깁니다.</span></div>
           <Button className="full" onClick={() => setOpen(true)}>
             투자 관심 보내기 <Send size={16} />
           </Button>
@@ -280,6 +287,11 @@ export function InvestorDetail({
             <CheckCircle2 size={17} /> 투자 조건과 계약은 Proof 밖에서 창업자와
             직접 협의합니다.
           </div>
+          <ol className="investor-interest-steps">
+            <li><span>1</span><p><b>관심 메시지 작성</b>이름, 소속, 관심 규모와 질문을 남깁니다.</p></li>
+            <li><span>2</span><p><b>브라우저에 Mock 저장</b>Creator Dashboard에서 체험 기록을 확인합니다.</p></li>
+            <li><span>3</span><p><b>직접 협의</b>실제 연락·검토·계약은 Proof 밖에서 진행합니다.</p></li>
+          </ol>
           <p>
             Proof는 투자 중개사가 아니며 투자금 결제, 지분 거래, 계약 체결,
             주식 또는 증권 판매를 제공하지 않습니다.
@@ -307,6 +319,7 @@ export function InvestorDetail({
               체결되지 않습니다.
             </DialogDescription>
           </DialogHeader>
+          <div className="investor-dialog-boundary" role="note"><ShieldCheck size={17} /><div><strong>DEMO / 실제 투자 없음</strong><span>입력 내용은 연락 흐름을 보여주기 위한 Mock 기록입니다. 투자 청약, 결제, 지분·증권 거래는 이루어지지 않습니다.</span></div></div>
           <form className="form" onSubmit={submitInterest} noValidate>
             <label>
               투자자 이름
