@@ -25,6 +25,7 @@ type BackendValue = {
   error: string;
   user: AuthUser | null;
   ideas: DatabaseIdea[];
+  recentReviewIds: string[] | null;
   reload: () => Promise<void>;
 };
 
@@ -34,6 +35,7 @@ const defaultValue: BackendValue = {
   error: "",
   user: null,
   ideas: [],
+  recentReviewIds: null,
   reload: async () => {},
 };
 
@@ -58,13 +60,14 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
     error: "",
     user: null,
     ideas: [],
+    recentReviewIds: null,
   });
   const generation = useRef(0);
   const path = usePathname();
 
   const reload = useCallback(async () => {
     const current = ++generation.current;
-    setState((previous) => ({ ...previous, loading: true, error: "", user: null, ideas: [] }));
+    setState((previous) => ({ ...previous, loading: true, error: "", user: null, ideas: [], recentReviewIds: null }));
 
     try {
       const [sessionResponse, ideasResponse] = await Promise.all([
@@ -81,6 +84,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
       const ideas = await readJson<{
         configured: boolean;
         ideas: DatabaseIdea[];
+        recentReviewIds?: string[] | null;
         error?: string;
       }>(ideasResponse);
       const currentPath = window.location.pathname;
@@ -97,6 +101,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
         error: session.error || ideas.error || "",
         user: session.user,
         ideas: ideas.ideas,
+        recentReviewIds: ideas.recentReviewIds ?? null,
       });
     } catch (error) {
       if (current !== generation.current) return;
@@ -110,6 +115,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
             : "서버 연결을 확인할 수 없습니다.",
         user: null,
         ideas: [],
+        recentReviewIds: null,
       }));
     }
   }, []);

@@ -12,9 +12,15 @@ export async function GET(request: NextRequest) {
     const {data:{user}} = await context.supabase.auth.getUser();
     let query = context.supabase.from("ideas").select(publicIdeaSelection).order("created_at",{ascending:false}).limit(200);
     if (!user) query = query.eq("visibility","published");
-    const {data,error} = await query;
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const [{data,error}, recent] = await Promise.all([
+      query,
+      context.supabase.from("idea_reviews").select("idea_id").gte("created_at", since)
+        .order("created_at", {ascending:false}).limit(100),
+    ]);
     if (error) return context.json({configured:true,ideas:[],error:"IDEA 데이터를 조회하지 못했습니다. 서버 연결과 DB 마이그레이션을 확인해주세요."},503);
-    return context.json({configured:true,ideas:await withReviewMetrics(context, (data ?? []).map(toIdea))});
+    const recentReviewIds = recent.error ? null : [...new Set(recent.data.map(row => `db-${row.idea_id}`))];
+    return context.json({configured:true,ideas:await withReviewMetrics(context, (data ?? []).map(toIdea)),recentReviewIds});
   } catch {return context.json({configured:true,ideas:[],error:"IDEA 서버에 연결할 수 없습니다."},503);}
 }
 

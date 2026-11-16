@@ -1,8 +1,8 @@
 # Proof
 
-IDEA 계정·DB 연결 1단계를 도입한 Proof 프로토타입입니다. 실제 연결에는 Supabase 프로젝트 설정과 SQL 적용이 필요합니다. 설정 전에는 기존 Mock 조회·평가·펀딩·Marketplace 체험을 유지합니다.
+Proof는 Supabase 계정과 공개 IDEA·평가 데이터를 사용하는 프로젝트 탐색 서비스입니다. 연결에는 Supabase 설정과 SQL 적용이 필요합니다.
 
-GitHub 및 Vercel 공개 절차는 [DEPLOYMENT.md](./DEPLOYMENT.md)를 참고하세요. Node.js 24.x를 사용하며, 회원·IDEA DB 연결 환경변수와 절차는 [Supabase 설정 안내](docs/SUPABASE-SETUP.ko.md)를 참고하세요. 미설정 상태에서도 기존 Mock 프로젝트를 조회할 수 있습니다.
+GitHub 및 Vercel 공개 절차는 [DEPLOYMENT.md](./DEPLOYMENT.md)를 참고하세요. Node.js 24.x를 사용하며, 회원·IDEA DB 연결 환경변수와 절차는 [Supabase 설정 안내](docs/SUPABASE-SETUP.ko.md)를 참고하세요.
 
 ## 실행
 
@@ -117,6 +117,11 @@ Funding Score는 커뮤니티 반응의 참고 지표이며 프로젝트 가치�
 - `supabase/tests/ideas_rls.test.sql`: 실제 PostgreSQL에서 실행할 30개 pgTAP 검증
 - `tests/connected-ideas.spec.ts`: 연결된 Supabase/서로 다른 실제 계정으로 실행할 RLS·서버 API 통합 검사 (미설정 시 skip)
 
-`proof-v1`은 자동 이전·삭제하지 않습니다. DB 아이디어는 별도 ID와 작성자 계정으로 관리하며, 기존 Mock 평가·Reputation·Funding·Investors·Marketplace는 원래 저장 방식을 유지합니다. DB 아이디어의 체험 평가는 실제 Validated 전환이나 펀딩/판매 신청을 생성하지 않습니다. 비로그인·미연결 상태의 새 IDEA 작성은 허용하지 않습니다.
+`proof-v1`은 자동 이전·삭제하지 않습니다. 기존 Mock 기능은 로컬 개발 모드에서 기존 저장 방식을 유지합니다. 공개 서비스의 IDEA·평가·Helpful은 Supabase를 사용하며 검증 배지와 펀딩·판매 전환은 준비 중입니다. 비로그인·미연결 상태의 새 IDEA 작성은 허용하지 않습니다.
 
 Next 16.3.5의 공식 Critical 보안 권고를 확인해 같은 16 버전 계열의 16.4.3으로 업데이트했으며 ESLint 설정 버전도 일치시켰습니다. 테스트의 서버 응답 fixture와 실제 Supabase 연결 검증은 구분합니다.
+## 공개 콘텐츠와 로컬 데모
+
+공개 화면은 Supabase IDEA와 평가 활동을 표시합니다. FUNDING, Marketplace, Investor Connect의 공개 목록은 DB 전환 전까지 준비 중입니다. 기존 브라우저 체험 기록은 그대로 보존됩니다.
+
+이전 Mock 회귀 테스트는 로컬 개발 서버를 `NEXT_PUBLIC_PROOF_DEMO=1`로 시작한 뒤 테스트 프로세스에 `PROOF_TEST_DEMO=1`을 설정해 실행합니다. 이 모드의 서버에서는 Supabase 연결을 끄고, 인증·DB 응답이 필요한 테스트는 브라우저 fixture를 사용합니다. 프로덕션 빌드는 데모 플래그를 무시합니다.
