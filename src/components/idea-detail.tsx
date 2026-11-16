@@ -16,12 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { evaluators, ideas, type Idea } from "@/lib/mock";
 import { getIdeaConditions } from "@/lib/idea-validation";
+import type { IdeaSample } from "@/lib/ideas/types";
 
 import { tierFor, seededReview } from "@/lib/reputation";
 
 import type { IdeaReview } from "@/lib/ideas/reviews";
 type Props = {
-  idea: Idea & { deepReviews: number };
+  idea: Idea & { deepReviews: number; sample?: IdeaSample };
   reviews: IdeaReview[];
   evaluationDisabled?: boolean;
   transitionsDisabled?: boolean;
@@ -74,6 +75,7 @@ export function IdeaDetail({
       <header className="idea-heading">
         <div className="idea-heading-meta">
           <span className="badge">IDEA · {i.category}</span>
+          {i.sample && <span className="sample-mark">샘플 프로젝트</span>}
           {demoMetrics && <span
             className={
               i.eligible ? "qualification-pill complete" : "qualification-pill"
@@ -84,11 +86,11 @@ export function IdeaDetail({
           </span>}
         </div>
         <h1>{i.title}</h1>
-        {!story && <p>{i.description}</p>}
+        {i.sample ? <p>{i.sample.summary}</p> : !story && <p>{i.description}</p>}
         <div className="idea-byline">
           <span className="avatar">{i.creator.slice(0, 2)}</span>
           <b>{i.creator}</b>
-          <span>창작자</span>
+          <span>{i.sample ? "샘플 작성자" : "창작자"}</span>
           {"source" in i && i.source === "database" ? null : <span>체험 프로젝트</span>}
         </div>
       </header>
@@ -136,14 +138,18 @@ export function IdeaDetail({
               height={700}
               unoptimized
               priority
+              onError={event => {
+                if (!event.currentTarget.src.endsWith("/project-fallback.svg")) event.currentTarget.src = "/project-fallback.svg";
+              }}
             />
             <figcaption>
-              아이디어의 사용 환경을 보여주는 컨셉 이미지입니다.
+              {i.sample ? "사용 상황을 보여주는 참고 이미지입니다. 실제 제작 결과물 사진은 아닙니다." : "아이디어의 사용 환경을 보여주는 컨셉 이미지입니다."}
             </figcaption>
           </figure>
           <section className="idea-about">
             <h2>어떤 아이디어인가요?</h2>
             {story ? <dl className="editorial-story"><dt>해결하려는 문제</dt><dd>{story.problem}</dd><dt>제안하는 해결 방법</dt><dd>{story.solution}</dd></dl> : <p>{i.description}</p>}
+            {i.sample && <dl className="editorial-story"><dt>대상 사용자</dt><dd>{i.sample.targetAudience}</dd><dt>개발 단계</dt><dd>{i.sample.developmentStage}</dd></dl>}
             <div className="idea-question">
               <MessageCircle size={19} />
               <p>
@@ -353,6 +359,7 @@ export function IdeaDetail({
               </p>
             </div>
           </div></> : <p className="info-note">검증 배지와 Funding Score는 준비 중입니다.</p>}
+          {i.sample?.allowReviews === false && <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p>}
           <Button
             className="full"
             onClick={onEvaluate}

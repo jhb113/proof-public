@@ -11,6 +11,7 @@ export type Database = {public: {Tables: {
   ideas: {Row: IdeaRow; Insert: IdeaWrite; Update: Partial<Omit<IdeaWrite,"legacy_source_id">>; Relationships: [{foreignKeyName: "ideas_author_id_fkey"; columns: ["author_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"]}]};
   idea_reviews: {Row: ReviewRow; Insert: ReviewInput & {idea_id: string}; Update: never; Relationships: []};
   idea_review_helpful: {Row: HelpfulRow; Insert: Pick<HelpfulRow, "review_id">; Update: never; Relationships: []};
+  idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
 }; Views: Record<string,never>; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
   idea_review_metrics: {Args: {target_ideas: string[]}; Returns: {idea_id:string; evaluations:number; positive_votes:number; purchase_votes:number; deep_reviews:number}[]};

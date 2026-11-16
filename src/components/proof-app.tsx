@@ -150,8 +150,7 @@ function Photo({
       alt={alt}
       className={className}
       onError={(e) => {
-        e.currentTarget.onerror = null;
-        e.currentTarget.src = "/project-fallback.svg";
+        if (!e.currentTarget.src.endsWith("/project-fallback.svg")) e.currentTarget.src = "/project-fallback.svg";
       }}
     />
   );
@@ -195,13 +194,15 @@ function IdeaCard({
       </div>
       <div className="card-body">
         <div className="card-meta">
-          {item.category}{isDatabaseIdea(item) && <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>}
+          {item.category}{isDatabaseIdea(item) && (item.sample
+            ? <span className="sample-mark">샘플 프로젝트</span>
+            : <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>)}
           <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
           <h3>{item.title}</h3>
         </Link>
-        <p className="card-description">{item.description}</p>
+        <p className="card-description">{isDatabaseIdea(item) && item.sample ? item.sample.summary : item.description}</p>
         {demoMode && !isDatabaseIdea(item) && <><div className="score-row">
           <span>Funding Score</span>
           <Score value={item.score} />
@@ -521,11 +522,21 @@ export function ProofApp() {
     content = <Empty title={pending.title} text={pending.description} href={area === "profile" ? "/dashboard" : "/ideas"} action={area === "profile" ? "내 대시보드" : "아이디어 둘러보기"} />;
   } else if (path === "/") {
     const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published");
-    const latestIdeas = [...publicIdeas].sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 4);
+    const latestIdeas = publicIdeas.filter(idea => !idea.sample)
+      .sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 4);
+    const samplesByCategory = new Map<string, DatabaseIdea>();
+    for (const idea of publicIdeas) {
+      if (idea.sample && !samplesByCategory.has(idea.category)) samplesByCategory.set(idea.category, idea);
+    }
+    const featuredSamples = [...samplesByCategory.values()].slice(0, 6);
+    const displayed = new Set([...latestIdeas, ...featuredSamples].map(idea => idea.id));
     const recentlyReviewed = (backend.recentReviewIds ?? []).flatMap(id => {
       const idea = publicIdeas.find(item => item.id === id);
       return idea ? [idea] : [];
-    }).slice(0, 4);
+    });
+    const reviewShelf = recentlyReviewed.filter(idea => !displayed.has(idea.id)).slice(0, 4);
+    const rankedIdeas = publicIdeas.filter(idea => idea.evaluations > 0 && !displayed.has(idea.id) && !reviewShelf.some(item => item.id === idea.id))
+      .sort((a,b) => b.evaluations - a.evaluations).slice(0, 4);
     const risingIdeas = allIdeas.filter(idea => (recentIdeaEvaluations[idea.id] ?? 0) > 0)
       .sort(
         (a, b) =>
@@ -561,6 +572,7 @@ export function ProofApp() {
             <label><Search size={18} /><input aria-label="아이디어 검색" name="q" placeholder="아이디어 또는 창작자 검색" /></label>
             <Button type="submit">검색</Button>
           </form>
+          {!demoMode && <p className="discovery-intro">아이디어를 제안하고 평가해 보세요. 모인 의견은 프로젝트를 다듬고 향후 펀딩이나 거래를 준비하는 데 도움이 됩니다.</p>}
           <nav className="discovery-categories" aria-label="분야별 아이디어">
             {categories.map(item => <Link key={item} href={item === "전체" ? "/ideas" : "/ideas?category=" + encodeURIComponent(item)}>{item}</Link>)}
           </nav>
@@ -570,17 +582,21 @@ export function ProofApp() {
           <div className="card-grid">{latestIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
           {latestIdeas.length === 0 && <p className="info-note">{backend.loading ? "공개 아이디어를 불러오는 중입니다." : backend.error || !backend.configured ? "공개 아이디어를 지금 조회할 수 없습니다." : "아직 공개된 아이디어가 없습니다."}</p>}
         </section>}
+        {!demoMode && featuredSamples.length > 0 && <section className="live-discovery sample-discovery" aria-labelledby="sample-ideas">
+          <div className="section-heading"><div><h2 id="sample-ideas">분야별 샘플 프로젝트</h2><p>어떤 아이디어를 제안할 수 있는지 살펴보세요.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
+          <div className="card-grid">{featuredSamples.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+        </section>}
         {!demoMode && <>
-          <section className="live-discovery" aria-labelledby="most-reviewed">
+          {rankedIdeas.length > 0 && <section className="live-discovery" aria-labelledby="most-reviewed">
             <div className="section-heading"><div><h2 id="most-reviewed">평가가 많이 모인 아이디어</h2><p>공개 IDEA의 누적 평가 수 기준</p></div></div>
-            <div className="card-grid">{remoteIdeas.filter(idea => idea.visibility === "published" && idea.evaluations > 0).sort((a,b) => b.evaluations - a.evaluations).slice(0,4).map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
-            {!remoteIdeas.some(idea => idea.visibility === "published" && idea.evaluations > 0) && !backend.loading && backend.configured && !backend.error && <p className="info-note">공개 아이디어에 아직 평가가 없습니다.</p>}
-          </section>
-          <section className="live-discovery" aria-labelledby="recently-reviewed">
+            <div className="card-grid">{rankedIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          </section>}
+          {reviewShelf.length > 0 && <section className="live-discovery" aria-labelledby="recently-reviewed">
             <div className="section-heading"><div><h2 id="recently-reviewed">최근 평가된 아이디어</h2><p>최근 7일에 새 평가를 받은 공개 프로젝트입니다.</p></div></div>
-            <div className="card-grid">{recentlyReviewed.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
-            {!backend.loading && !recentlyReviewed.length && <p className="info-note">{backend.recentReviewIds ? "최근 평가 활동이 없습니다." : "최근 평가 활동을 지금 조회할 수 없습니다."}</p>}
-          </section>
+            <div className="card-grid">{reviewShelf.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          </section>}
+          {reviewShelf.length === 0 && recentlyReviewed.length > 0 && <p className="home-review-links">최근 평가: {recentlyReviewed.slice(0,3).map(item => <Link key={item.id} href={`/ideas/${item.id}`}>{item.title}</Link>)}</p>}
+          <div className="home-discovery-actions"><Button asChild><Link href="/ideas/new">아이디어 등록</Link></Button><Button asChild variant="outline"><Link href="/ideas">평가할 아이디어 찾기</Link></Button></div>
           <nav className="discovery-categories" aria-label="서비스 영역">{(["funding", "marketplace", "investors"] as const).map(key => <Link key={key} href={"/" + key}>{pendingAreas[key].title} <ArrowRight size={14} /></Link>)}</nav>
         </>}
         {demoMode && <>
@@ -781,7 +797,7 @@ export function ProofApp() {
       <IdeaDetail
         idea={i}
         reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
-        evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || !currentReviews || !!currentReviews.error)}
+        evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || i.sample?.allowReviews === false || !currentReviews || !!currentReviews.error)}
         transitionsDisabled={isDatabaseIdea(i)}
         demoMetrics={demoMode && !isDatabaseIdea(i)}
         liked={store.likes.includes(i.id)}

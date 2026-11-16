@@ -16,11 +16,22 @@ export function toIdea(row: Omit<IdeaRow,"legacy_source_id"> & {profiles?: {disp
 
 export async function withReviewMetrics(context: RequestClient, ideas: DatabaseIdea[]) {
   if (!ideas.length) return ideas;
-  const {data, error} = await context.supabase.rpc("idea_review_metrics", {target_ideas: ideas.map(idea => idea.id.slice(3))});
-  if (error?.code === "PGRST202") return ideas; // Allow IDEA reads during rolling schema deployment.
-  if (error) throw new Error("Idea review metrics unavailable");
-  const byIdea = new Map(data.map(row => [`db-${row.idea_id}`, row]));
+  const ids = ideas.map(idea => idea.id.slice(3));
+  const [{data,error}, samples] = await Promise.all([
+    context.supabase.rpc("idea_review_metrics", {target_ideas: ids}),
+    context.supabase.from("idea_samples").select("idea_id,slug,summary,target_audience,development_stage,allow_reviews").in("idea_id", ids),
+  ]);
+  // Either migration can be absent during a staged rollout.
+  if (error && error.code !== "PGRST202") throw new Error("Idea review metrics unavailable");
+  if (samples.error && !["PGRST205", "42P01"].includes(samples.error.code)) throw new Error("Idea sample metadata unavailable");
+  const byIdea = new Map((data ?? []).map(row => [`db-${row.idea_id}`, row]));
+  const samplesByIdea = new Map((samples.data ?? []).map(row => [`db-${row.idea_id}`, row]));
   return ideas.map(idea => {
+    const sample = samplesByIdea.get(idea.id);
+    if (sample) idea = {...idea, sample:{
+      slug: sample.slug, summary: sample.summary, targetAudience: sample.target_audience,
+      developmentStage: sample.development_stage, allowReviews: sample.allow_reviews,
+    }};
     const row = byIdea.get(idea.id);
     if (!row) return idea;
     const percentage = (votes: number) => Math.round(votes * 10000 / row.evaluations) / 100;

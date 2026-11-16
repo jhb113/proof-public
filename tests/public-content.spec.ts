@@ -23,8 +23,9 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.route("**/api/auth/activity", route => route.fulfill({json:{reviews:[],helpful:0,reputation:0}}));
     await page.goto("/");
-    for (const name of ["새로 공개된 아이디어","평가가 많이 모인 아이디어","최근 평가된 아이디어"])
-      await expect(page.getByRole("region",{name})).toContainText(baseIdea.title);
+    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.locator(".home-review-links")).toContainText(baseIdea.title);
+    await expect(page.locator(".idea-card")).toHaveCount(1);
     await expect(page.getByText("Trending Ideas")).toHaveCount(0);
     await page.goto("/ideas");
     await expect(page.locator(".idea-card")).toHaveCount(1);
@@ -37,6 +38,29 @@ test.describe("공개 DB 화면", () => {
     await page.goto("/dashboard");
     await expect(page.getByRole("heading",{name:draft.title})).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("proof-v1"))).toBe(original);
+  });
+
+  test("공개 DB 샘플은 회원 글과 구분되고 평가가 보류된다", async ({ page }) => {
+    await installBackendFixture(page, null);
+    const sample = {...baseIdea,id:"db-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",title:"정리하기 쉬운 샘플 가방",
+      evaluations:0, sample:{slug:"sample-bag",summary:"필요한 물건을 한눈에 찾는 가방입니다.",
+      targetAudience:"여러 도구를 챙기는 사용자",developmentStage:"설계·디자인",allowReviews:false}};
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[sample,baseIdea],recentReviewIds:[]}}));
+    await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
+    await page.goto("/");
+    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.getByRole("region",{name:"분야별 샘플 프로젝트"})).toContainText(sample.title);
+    await expect(page.getByRole("region",{name:"최근 평가된 아이디어"})).toHaveCount(0);
+    await page.goto("/ideas");
+    const row = page.locator(".idea-card").filter({hasText:sample.title});
+    await expect(row.getByText("샘플 프로젝트")).toBeVisible();
+    await row.getByRole("heading").click();
+    await expect(page).toHaveURL(new RegExp("/ideas/" + sample.id + "$"));
+    await page.reload();
+    await expect(page.getByText(sample.sample.targetAudience)).toBeVisible();
+    await expect(page.getByText(sample.sample.developmentStage)).toBeVisible();
+    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeDisabled();
+    await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
   });
 
   test("비어 있는 공개 목록과 준비 중인 거래 경로에 예시 콘텐츠가 없다", async ({ page }) => {
