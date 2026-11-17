@@ -16,8 +16,12 @@ export function rejectCrossOrigin(request: NextRequest) {
   return null;
 }
 export async function readBody(request: NextRequest): Promise<unknown> {
+  return JSON.parse((await readBytes(request, 65536)).toString("utf8"));
+}
+
+export async function readBytes(request: NextRequest, limit: number) {
   // Do not parse unbounded JSON or reflect password/token fields in errors.
-  if (Number(request.headers.get("content-length")) > 65536) throw new Error("BODY_TOO_LARGE");
+  if (Number(request.headers.get("content-length")) > limit) throw new Error("BODY_TOO_LARGE");
   const reader = request.body?.getReader();
   if (!reader) throw new Error("BODY_REQUIRED");
   let size = 0;
@@ -27,11 +31,11 @@ export async function readBody(request: NextRequest): Promise<unknown> {
       const {done,value} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 65536) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); }
+      if (size > limit) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return Buffer.concat(chunks);
 }
 export function appOrigin(request: NextRequest) {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();

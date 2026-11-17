@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Database, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import {
   ideaCategories,
+  developmentStages,
   validateIdeaInput,
   type DatabaseIdea,
   type IdeaInput,
 } from "@/lib/ideas/types";
 
-type IdeaResult = { idea?: DatabaseIdea; error?: string; ok?: boolean };
+type IdeaResult = { idea?: DatabaseIdea; error?: string; ok?: boolean; pending?: boolean };
+type HistoryItem = {revision:number;version:number;decision:string;reason:string;change_kind:string;created_at:string};
 
 async function responseBody(response: Response): Promise<IdeaResult> {
   return ((await response.json().catch(() => null)) as IdeaResult | null) ?? {};
@@ -44,6 +46,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{title:string;summary:string;problem:string;solution:string;target:string} | null>(null);
+  const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [pending, setPending] = useState(false);
+  const createKey = useRef<string | null>(null);
   const editing = Boolean(idea);
   const ownsIdea = Boolean(user && idea && user.id === idea.authorId);
   const nextPath = editing ? `/ideas/${idea!.id}/edit` : "/ideas/new";
@@ -75,6 +81,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       </div>
     );
   }
+  if (user.emailConfirmed === false) return <div className="backend-shell panel backend-state">
+    <h1>이메일 확인이 필요합니다</h1><p>가입할 때 받은 확인 링크를 연 뒤 다시 로그인해주세요.</p>
+    <Button asChild variant="outline"><Link href={`/auth/login?next=${encodeURIComponent(nextPath)}`}>다시 로그인</Link></Button>
+  </div>;
   if (editing && !ownsIdea) {
     return (
       <div className="backend-shell">
@@ -90,6 +100,29 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     );
   }
 
+  async function restore() {
+    if (!idea) return;
+    setSubmitting(true);
+    try {
+      const response=await fetch(`/api/ideas/${idea.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      const result=await responseBody(response);
+      if (!response.ok) throw new Error(result.error ?? "복구하지 못했습니다.");
+      await reload();
+    } catch (reason) {setError(reason instanceof Error ? reason.message : "복구하지 못했습니다.");}
+    finally {setSubmitting(false);}
+  }
+
+  if (idea?.deletedAt) {
+    const expired = idea.canRestore === false;
+    return <div className="backend-shell panel backend-state">
+      <h1>삭제 요청된 아이디어</h1>
+      <p>{expired ? "복구 기간이 종료되었습니다. 공개되지 않으며 최종 개인정보 처리를 기다립니다." : "공개 목록에서 숨겼습니다. 삭제 요청 후 7일 안에 복구할 수 있습니다."}</p>
+      {error && <p role="alert">{error}</p>}
+      {!expired && <Button onClick={() => void restore()} disabled={submitting}>아이디어 복구</Button>}
+      <Link href="/dashboard">내 대시보드</Link>
+    </div>;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -101,6 +134,11 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       category: String(form.get("category") ?? ""),
       visibility:
         form.get("visibility") === "draft" ? "draft" : "published",
+      summary: String(form.get("summary") ?? ""),
+      target_audience: String(form.get("target_audience") ?? ""),
+      development_stage: String(form.get("development_stage") ?? ""),
+      details: String(form.get("details") ?? ""),
+      evidence_url: String(form.get("evidence_url") ?? ""),
     };
     const validation = validateIdeaInput(candidate);
     if (validation.error) {
@@ -109,13 +147,24 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     }
     setSubmitting(true);
     try {
+      const paths = form.get("replace_media") ? [] : [...(idea?.mediaPaths ?? [])];
+      const files = form.getAll("media").filter((file): file is File => file instanceof File && file.size > 0);
+      if (paths.length + files.length > 4 || files.some(file => file.size > 4*1024*1024)) throw new Error("이미지는 4MB 이하로 최대 4개까지 첨부할 수 있습니다.");
+      for (const file of files) {
+        const upload = await fetch("/api/ideas/media",{method:"POST",headers:{"Content-Type":file.type},body:file});
+        const result = await upload.json();
+        if (!upload.ok || !result.path) throw new Error(result.error ?? "이미지를 업로드하지 못했습니다.");
+        paths.push(result.path);
+      }
       const response = await fetch(
         editing ? `/api/ideas/${idea!.id}` : "/api/ideas",
         {
           method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {"Content-Type":"application/json", ...(editing ? {} : {"Idempotency-Key":createKey.current ??= crypto.randomUUID()})},
           credentials: "same-origin",
-          body: JSON.stringify(validation.data),
+          body: JSON.stringify({...validation.data,media_paths:paths,...(editing ? {
+            revision:idea?.revision ?? 1, changeKind:String(form.get("changeKind")), reason:String(form.get("reason")),
+          } : {})}),
         },
       );
       const result = await responseBody(response);
@@ -123,6 +172,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         throw new Error(result.error || "아이디어를 저장할 수 없습니다.");
       }
       await reload();
+      if (result.pending) {
+        setPending(true);
+        return;
+      }
       router.push(`/ideas/${result.idea.id}`);
       router.refresh();
     } catch (reason) {
@@ -137,7 +190,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   async function remove() {
     if (!idea) return;
     const approved = window.confirm(
-      "이 아이디어를 삭제할까요? 저장소에서 삭제되며 되돌릴 수 없습니다.",
+      "이 아이디어를 숨기고 삭제를 요청할까요? 7일 안에 복구할 수 있습니다.",
     );
     if (!approved) return;
     setDeleting(true);
@@ -206,6 +259,11 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               <small>가장 가까운 분야 하나를 선택해주세요.</small>
             </label>
           </div>
+          <label>한 줄 소개<input name="summary" required minLength={5} maxLength={160} defaultValue={idea?.summary ?? idea?.sample?.summary} /></label>
+          <label>대상 사용자<input name="target_audience" required minLength={5} maxLength={400} defaultValue={idea?.targetAudience ?? idea?.sample?.targetAudience} /></label>
+          <label>개발 단계 · 작성자 자가 신고<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
+            {developmentStages.map(stage => <option key={stage}>{stage}</option>)}
+          </select></label>
         </section>
 
         <section className="database-form-section" aria-labelledby="idea-story-heading">
@@ -222,6 +280,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="핵심 기능과 기존 방식과의 차이를 설명해주세요." />
             <small>완성된 제품이 아니어도 괜찮아요. 검증하고 싶은 가설을 중심으로 작성해주세요.</small>
           </label>
+          <label>자유 상세 설명<textarea name="details" maxLength={8000} defaultValue={idea?.details} /></label>
+          <label>참고 자료 및 증빙 링크<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
+          <label>대표 이미지 및 첨부 이미지<input type="file" name="media" multiple accept="image/jpeg,image/png,image/webp" /><small>첫 이미지가 대표 이미지입니다. JPEG, PNG, WebP · 4MB 이하 · 최대 4개</small></label>
+          {!!idea?.mediaPaths?.length && <label className="check-label"><input type="checkbox" name="replace_media" />기존 첨부 전체 교체 또는 제거</label>}
         </section>
 
         <section className="database-form-section database-publish-section" aria-labelledby="idea-publish-heading">
@@ -238,13 +300,25 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <p className="database-visibility-note" role="status">
             {visibility === "draft" ? "초안은 내 계정에서만 볼 수 있으며 언제든 공개로 전환할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
           </p>
+          {editing && <>
+            <label>변경 유형<select name="changeKind"><option value="minor">경미한 수정</option><option value="major">중요한 수정 · 심사 대기</option><option value="fundamental">본질적인 수정 · 심사 대기</option></select></label>
+            <label>변경 사유<input name="reason" minLength={3} maxLength={400} required /></label>
+          </>}
         </section>
+        {pending && <p role="status" className="info-note">변경을 심사 대기로 저장했습니다. 공개된 내용은 승인될 때까지 유지됩니다.</p>}
         {error && (
           <p className="backend-error" role="alert">
             {error}
           </p>
         )}
         <div className="database-form-actions">
+          <Button type="button" variant="outline" onClick={event => {
+            const form = event.currentTarget.form;
+            if (!form) return;
+            const data = new FormData(form);
+            setPreview({title:String(data.get("title") ?? ""),summary:String(data.get("summary") ?? ""),
+              problem:String(data.get("problem") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
+          }}>작성 중 미리보기</Button>
           <Button type="submit" disabled={submitting || deleting}>
             {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
             {!submitting && <ArrowRight />}
@@ -262,6 +336,23 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           )}
         </div>
       </form>
+      {preview && <section className="panel backend-state" aria-label="작성 중 미리보기">
+        <h2>{preview.title || "제목 없음"}</h2><p>{preview.summary}</p>
+        <dl className="editorial-story"><dt>문제</dt><dd>{preview.problem}</dd><dt>해결 방법</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
+        <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>
+      </section>}
+      {idea && <section className="panel backend-state" aria-label="변경 이력">
+        <h2>버전 {idea.version ?? 1} · 변경 이력</h2>
+        <Button variant="outline" onClick={async () => {
+          try {
+            const result=await fetch(`/api/ideas/${idea.id}/history`,{cache:"no-store"});
+            const data=await result.json();
+            if (!result.ok) throw new Error(data.error ?? "변경 이력을 불러오지 못했습니다.");
+            setHistory(data.history);
+          } catch (reason) {setError(reason instanceof Error ? reason.message : "변경 이력을 불러오지 못했습니다.");}
+        }}>변경 이력 보기</Button>
+        {history && (history.length ? <ol>{history.map(item => <li key={item.revision}>변경 {item.revision} · 버전 {item.version} · {item.decision==="pending" ? "심사 대기" : "반영"} · {item.reason} · {item.created_at.slice(0,10)}</li>)}</ol> : <p>등록 이후 변경 이력이 없습니다.</p>)}
+      </section>}
     </div>
   );
 }

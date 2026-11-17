@@ -1,0 +1,82 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+
+type ProfileData = {profile:{id:string; name:string; bio:string; avatar?:string; isPublic:boolean};
+  ideas:{id:string;title:string}[]; reviews:{id:string;idea_id:string;good:string}[];
+  owner:boolean; email?:string; confirmed?:boolean; deletion?:{status:string;requested_at:string} | null};
+
+export function AccountProfile({id}:{id:string}) {
+  const [data,setData]=useState<ProfileData|null>(null);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [revision,setRevision]=useState(0);
+  useEffect(()=>{
+    const abort=new AbortController();
+    void fetch("/api/profile/"+encodeURIComponent(id),{signal:abort.signal,cache:"no-store"})
+      .then(async r=>{const body=await r.json();if(!r.ok) throw new Error(body.error); if(!abort.signal.aborted) setData(body);})
+      .catch(e=>{if(!abort.signal.aborted) setError(e instanceof Error ? e.message : "프로필을 불러오지 못했습니다.");});
+    return ()=>abort.abort();
+  },[id,revision]);
+
+  async function send(path:string, init:RequestInit, message:string) {
+    setBusy(true);setError("");setNotice("");
+    try {
+      const response=await fetch(path,init);
+      const result=await response.json();
+      if (!response.ok) throw new Error(result.error ?? "요청을 처리하지 못했습니다.");
+      setNotice(message);setRevision(value=>value+1);
+    } catch(e){setError(e instanceof Error ? e.message : "요청에 실패했습니다.");}
+    finally{setBusy(false);}
+  }
+  function save(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form=new FormData(event.currentTarget);
+    void send("/api/profile/me",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.get("name"),bio:form.get("bio"),isPublic:form.has("isPublic")})},"프로필을 저장했습니다.");
+  }
+  if (!data) return <section className="backend-shell panel backend-state"><h1>평가자 프로필</h1>{error ? <p role="alert">{error}</p>:<p role="status">프로필을 불러오는 중입니다.</p>}{id==="me" && error && <Link href="/auth/login?next=%2Fprofile%2Fme">로그인</Link>}</section>;
+  return <div className="backend-shell">
+    <header className="backend-heading">
+      {data.profile.avatar && <Image src={data.profile.avatar} alt="" width={96} height={96} unoptimized className="rounded-lg w-24 h-24" />}
+      <h1>{data.profile.name}</h1><p>{data.profile.bio}</p>
+    </header>
+    {data.owner && <div className="panel form">
+      <h2>프로필 수정</h2>
+      <p>계정 이메일: {data.email} · {data.confirmed ? "인증 완료" : "인증 대기"}</p>
+      <form className="form" key={revision} onSubmit={save}>
+        <label>닉네임<input name="name" required minLength={2} maxLength={50} defaultValue={data.profile.name} /><small>닉네임은 30일에 한 번 변경할 수 있습니다.</small></label>
+        <label>자기소개<textarea name="bio" maxLength={500} defaultValue={data.profile.bio} /></label>
+        <label className="check-label"><input name="isPublic" type="checkbox" defaultChecked={data.profile.isPublic} />공개 프로필</label>
+        <Button type="submit" disabled={busy || !data.confirmed}>프로필 저장</Button>
+      </form>
+      <label>프로필 이미지<input type="file" disabled={busy || !data.confirmed} accept="image/jpeg,image/png,image/webp" onChange={event=>{
+        const file=event.currentTarget.files?.[0];
+        if(file) void send("/api/profile/avatar",{method:"POST",headers:{"Content-Type":file.type},body:file},"프로필 이미지를 저장했습니다.");
+      }} /><small>JPEG, PNG, WebP · 최대 2MB</small></label>
+      <details><summary>계정 탈퇴 요청</summary>
+        <p>연결된 IDEA와 다른 회원의 평가를 확인할 때까지 요청을 보류합니다.</p>
+        {data.deletion?.status==="pending" ? <p>탈퇴 요청 접수 · {data.deletion.requested_at.slice(0,10)}</p> :
+          <form className="form" onSubmit={event=>{
+            event.preventDefault();
+            const form=event.currentTarget;
+            const password=new FormData(form).get("password");
+            form.reset();
+            void send("/api/profile/deletion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})},"탈퇴 요청을 접수했습니다.");
+          }}><label>현재 비밀번호<input name="password" type="password" required autoComplete="current-password" /></label>
+          <Button type="submit" variant="outline" disabled={busy || !data.confirmed}>본인 확인 후 탈퇴 요청</Button></form>}
+      </details>
+      {error && <p role="alert" className="backend-error">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </div>}
+    <section className="panel" aria-label="공개 아이디어"><h2>공개 아이디어</h2>
+      {data.ideas.length ? data.ideas.map(idea=><Link key={idea.id} className="activity-row" href={"/ideas/db-"+idea.id}>{idea.title}</Link>):<p>아직 공개한 아이디어가 없습니다.</p>}
+    </section>
+    <section className="panel" aria-label="공개 평가"><h2>공개 평가</h2>
+      {data.reviews.length ? data.reviews.map(review=><Link key={review.id} className="activity-row" href={"/ideas/db-"+review.idea_id}>{review.good}</Link>):<p>아직 공개된 평가가 없습니다.</p>}
+    </section>
+  </div>;
+}

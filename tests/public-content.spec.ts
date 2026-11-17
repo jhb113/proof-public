@@ -67,7 +67,7 @@ test.describe("공개 DB 화면", () => {
     await installBackendFixture(page,null);
     await page.goto("/ideas");
     await expect(page.getByText("아직 공개된 아이디어가 없습니다",{exact:true})).toBeVisible();
-    for (const path of ["/funding","/funding/orbit-desk","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors","/profile/seo-yuna"]) {
+    for (const path of ["/funding","/funding/orbit-desk","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors"]) {
       await page.goto(path);
       await expect(page.getByText(/준비 중입니다/)).toBeVisible();
       await expect(page.locator(".project-card")).toHaveCount(0);
