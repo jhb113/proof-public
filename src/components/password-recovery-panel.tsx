@@ -13,11 +13,16 @@ export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [remaining, setRemaining] = useState(0);
+  const [retryDeadline, setRetryDeadline] = useState(0);
   useEffect(() => {
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setRemaining(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [remaining]);
+    if (!retryDeadline) return;
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((retryDeadline - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryDeadline]);
   useEffect(() => {
     let active = true;
     if (reset) fetch("/api/auth/reset-password", { cache: "no-store" }).then(async response => {
@@ -25,7 +30,8 @@ export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
     }).catch(() => { if (active) setError("연결을 확인한 뒤 페이지를 새로고침해주세요."); }).finally(() => { if (active) setChecking(false); });
     else fetch("/api/auth/forgot-password", { cache: "no-store" }).then(response => response.json()).then(result => {
       if (active) {
-        setRemaining(Math.min(3600, Math.max(0, Number(result.retryAfterSeconds) || 0)));
+        const seconds = Math.min(3600, Math.max(0, Number(result.retryAfterSeconds) || 0));
+        setRemaining(seconds); setRetryDeadline(Date.now() + seconds * 1000);
         if (result.paused) setError("현재 메일 서비스의 발송 제한이 확인돼 요청을 잠시 중단했습니다. 표시된 대기 시간 뒤 다시 시도해주세요.");
       }
     }).catch(() => { /* The POST still reports availability errors. */ });
@@ -37,7 +43,8 @@ export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
     try {
       const response = await fetch(`/api/auth/${reset ? "reset-password" : "forgot-password"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(form)) });
       const result = await response.json();
-      setRemaining(Math.min(3600, Math.max(0, Number(result.retryAfterSeconds) || 0)));
+      const seconds = Math.min(3600, Math.max(0, Number(result.retryAfterSeconds) || 0));
+      setRemaining(seconds); setRetryDeadline(Date.now() + seconds * 1000);
       if (!response.ok) throw new Error(result.error || "잠시 후 다시 시도해주세요.");
       setMessage(reset ? "비밀번호가 변경됐습니다. 새 비밀번호로 로그인해주세요." : result.message); setDone(reset);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "요청을 처리하지 못했습니다."); }
