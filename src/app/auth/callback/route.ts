@@ -13,7 +13,16 @@ export async function GET(request: NextRequest) {
   try {
     if (code && code.length <= 4096) {
       const flowId = request.nextUrl.searchParams.get("sb_flow_id");
-      const {data,error} = await context.supabase.auth.exchangeCodeForSession(code, { flowId: flowId && flowId.length <= 256 ? flowId : undefined });
+      if (flowId !== null && !/^[a-zA-Z0-9_-]{8,64}$/.test(flowId)) {
+        failure.searchParams.set("error", isRecovery ? "browser" : "confirmation");
+        return context.apply(NextResponse.redirect(failure));
+      }
+      const {data,error} = await context.supabase.auth.exchangeCodeForSession(code, { flowId: flowId ?? undefined });
+      if (error && isRecovery) {
+        const reason = error.code === "pkce_code_verifier_not_found" ? "browser" : ["flow_state_expired", "flow_state_not_found", "otp_expired"].includes(error.code ?? "") ? "expired" : "recovery";
+        console.warn("[auth-recovery] callback rejected", { reason, status: error.status ?? 0, hasFlowId: Boolean(flowId) });
+        failure.searchParams.set("error", reason);
+      }
       // auth-js returns the PKCE verifier's recovery marker at runtime. The
       // public return type omits it, so inspect the value rather than trusting
       // any callback query parameter to authorize a password change.
@@ -26,6 +35,6 @@ export async function GET(request: NextRequest) {
       }
       if (!error && !isRecovery) return context.apply(NextResponse.redirect(new URL(safeNextPath(request.nextUrl.searchParams.get("next")),requestOrigin(request))));
     }
-  } catch { /* Never expose codes in user-facing errors. */ }
+  } catch { if (isRecovery) console.warn("[auth-recovery] callback transport failed"); }
   return context.apply(NextResponse.redirect(failure));
 }

@@ -29,12 +29,13 @@ export function noStore(response: NextResponse) {
 }
 
 /** A new user-scoped client per request; never use a service-role key here. */
-export function requestClient(request: NextRequest) {
+export function requestClient(request: NextRequest, options: { recovery?: boolean } = {}) {
   const config = supabaseConfig();
   if (!config) return null;
   const pending = new Map<string, {name: string; value: string; options: CookieOptions}>();
   const cacheHeaders = new Map<string, string>();
   const supabase = createServerClient<Database>(config.url, config.key, {
+    auth: { experimental: { appendPkceFlowIdToRedirects: options.recovery === true } },
     cookieOptions: {httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/"},
     cookies: {
       getAll: () => request.cookies.getAll(),

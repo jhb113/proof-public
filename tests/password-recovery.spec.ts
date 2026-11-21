@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { issueRecovery, validRecovery, recoveryLifetime } from "../src/lib/auth/recovery";
+import { issueRecovery, validRecovery, recoveryLifetime, issueRecoveryWait, recoveryWait } from "../src/lib/auth/recovery";
 import { installBackendFixture } from "./helpers/backend-fixture";
 
 test("복구 증명은 만료·변조·다른 계정·다른 세션을 거부한다", () => {
@@ -13,6 +13,10 @@ test("복구 증명은 만료·변조·다른 계정·다른 세션을 거부한
     expect(validRecovery(value + "x", "a", "session-a", now)).toBe(false);
     expect(validRecovery(value, "a", "session-a", now + recoveryLifetime * 1000)).toBe(false);
     expect(validRecovery(undefined, "a", "session-a", now)).toBe(false);
+    const wait = issueRecoveryWait(60, now);
+    expect(recoveryWait(wait, now)).toBe(60);
+    expect(recoveryWait(wait + "x", now)).toBe(0);
+    expect(recoveryWait(wait, now + 60000)).toBe(0);
   } finally { if (previous === undefined) delete process.env.PROOF_RECOVERY_SECRET; else process.env.PROOF_RECOVERY_SECRET = previous; }
 });
 
@@ -60,6 +64,24 @@ test("서버는 외부 출처와 복구 인증 없는 변경 및 잘못된 코�
   const missing = await request.get("/api/auth/reset-password");
   expect([401, 503]).toContain(missing.status());
   const callback = await request.get("/auth/callback?code=invalid-test-code&next=/auth/reset-password", { maxRedirects: 0 });
-  expect(callback.headers().location).toMatch(/\/auth\/forgot-password\?error=recovery$/);
+  expect(callback.headers().location).toMatch(/\/auth\/forgot-password\?error=(browser|expired|recovery)$/);
   expect(callback.headers()["cache-control"]).toContain("no-store");
+});
+
+test("발송 거부는 성공으로 표시하지 않고 재요청 대기를 유지한다 (UI fixture)", async ({ page }) => {
+  await installBackendFixture(page, null);
+  let waiting = false;
+  await page.route("**/api/auth/forgot-password", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { retryAfterSeconds: waiting ? 3600 : 0 } });
+    waiting = true;
+    return route.fulfill({ status: 429, headers: { "Retry-After": "3600" }, json: { error: "이메일 요청이 일시적으로 제한됐습니다.", retryAfterSeconds: 3600 } });
+  });
+  await page.goto("/auth/forgot-password");
+  await page.getByLabel("이메일", { exact: true }).fill("fixture@example.com");
+  await page.getByRole("button", { name: "재설정 메일 요청" }).click();
+  await expect(page.locator(".backend-error")).toContainText("제한");
+  await expect(page.locator(".backend-success")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /다시 요청까지/ })).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /다시 요청까지/ })).toBeDisabled();
 });
