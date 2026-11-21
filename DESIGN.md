@@ -46,7 +46,7 @@ Use a labelled skeleton while local content initializes. Show existing empty, er
 
 ## Content voice
 
-Use short Korean text describing the next action. Show creator names and distinguish community feedback, mock projects, and database-backed ideas. Display `DEMO / 실제 결제 없음` in reward checkout and explain Marketplace and investor demo boundaries close to their actions.
+Use short Korean text describing the next action. Public discovery displays published DB ideas only. Use actual evaluation counts, show the absence of evaluations without a percentage, and leave unapproved scores and badges out. Show a preparation state when an area has no DB implementation. In the isolated local demo, display `DEMO / 실제 결제 없음` in reward checkout and explain Marketplace and investor boundaries close to their actions.
 
 ## Implementation constraints
 

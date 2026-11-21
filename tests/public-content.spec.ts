@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { installBackendFixture, fixtureUser } from "./helpers/backend-fixture";
+import type { DatabaseIdea } from "../src/lib/ideas/types";
+
+const baseIdea: DatabaseIdea = {
+  id: "db-cccccccc-cccc-4ccc-8ccc-cccccccccccc", source: "database", authorId: fixtureUser.id,
+  title: "DB에서 공개한 충전 도구", problem: "충전 단자 위치를 알기 어렵습니다.", solution: "촉각 표시를 넣습니다.",
+  description: "촉각으로 단자를 찾는 아이디어", creator: fixtureUser.displayName, category: "생산성",
+  visibility: "published", registeredAt: "2026-11-16", updatedAt: "2026-11-16",
+  image: "/project-fallback.svg", evaluations: 3, positive: 67, purchase: 33, deepReviews: 1,
+  likes: 0, comments: 3, score: 95, eligible: true,
+};
+
+test.describe("공개 DB 화면", () => {
+  test.skip(process.env.PROOF_TEST_DEMO === "1", "개발 데모 실행과 별도로 검증합니다.");
+
+  test("공개 DB IDEA만 발견되며 로컬 기록과 초안은 노출되지 않는다", async ({ page }) => {
+    await installBackendFixture(page);
+    const original = JSON.stringify({ideas:[{...baseIdea,id:"old-idea",title:"로컬 보관 아이디어"}],reviews:[],likes:[],helpful:[],pledges:[],applications:[]});
+    await page.addInitScript(value => localStorage.setItem("proof-v1",value), original);
+    const draft = {...baseIdea,id:"db-dddddddd-dddd-4ddd-8ddd-dddddddddddd",title:"작성자 전용 초안",visibility:"draft"};
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[baseIdea,draft],recentReviewIds:[baseIdea.id]}}));
+    await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
+    await page.route("**/api/auth/activity", route => route.fulfill({json:{reviews:[],helpful:0,reputation:0}}));
+    await page.goto("/");
+    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.locator(".home-review-links")).toContainText(baseIdea.title);
+    await expect(page.locator(".idea-card")).toHaveCount(1);
+    await expect(page.getByText("Trending Ideas")).toHaveCount(0);
+    await page.goto("/ideas");
+    await expect(page.locator(".idea-card")).toHaveCount(1);
+    await expect(page.getByText(draft.title)).toHaveCount(0);
+    await expect(page.getByText("로컬 보관 아이디어")).toHaveCount(0);
+    await page.getByRole("heading",{name:baseIdea.title}).click();
+    await expect(page.getByRole("heading",{name:baseIdea.title})).toBeVisible();
+    await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
+    await expect(page.getByText("Community Validated")).toHaveCount(0);
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading",{name:draft.title})).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("proof-v1"))).toBe(original);
+  });
+
+  test("공개 DB 샘플은 회원 글과 구분되고 평가가 보류된다", async ({ page }) => {
+    await installBackendFixture(page, null);
+    const sample = {...baseIdea,id:"db-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",title:"정리하기 쉬운 샘플 가방",
+      evaluations:0, sample:{slug:"sample-bag",summary:"필요한 물건을 한눈에 찾는 가방입니다.",
+      targetAudience:"여러 도구를 챙기는 사용자",developmentStage:"설계·디자인",allowReviews:false}};
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[sample,baseIdea],recentReviewIds:[]}}));
+    await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
+    await page.goto("/");
+    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.getByRole("region",{name:"분야별 샘플 프로젝트"})).toContainText(sample.title);
+    await expect(page.getByRole("region",{name:"최근 평가된 아이디어"})).toHaveCount(0);
+    await page.goto("/ideas");
+    const row = page.locator(".idea-card").filter({hasText:sample.title});
+    await expect(row.getByText("샘플 프로젝트")).toBeVisible();
+    await row.getByRole("heading").click();
+    await expect(page).toHaveURL(new RegExp("/ideas/" + sample.id + "$"));
+    await page.reload();
+    await expect(page.getByText(sample.sample.targetAudience)).toBeVisible();
+    await expect(page.getByText(sample.sample.developmentStage)).toBeVisible();
+    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeDisabled();
+    await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
+  });
+
+  test("비어 있는 공개 목록과 준비 중인 거래 경로에 예시 콘텐츠가 없다", async ({ page }) => {
+    await installBackendFixture(page,null);
+    await page.goto("/ideas");
+    await expect(page.getByText("아직 공개된 아이디어가 없습니다",{exact:true})).toBeVisible();
+    for (const path of ["/funding","/funding/orbit-desk","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors","/profile/seo-yuna"]) {
+      await page.goto(path);
+      await expect(page.getByText(/준비 중입니다/)).toBeVisible();
+      await expect(page.locator(".project-card")).toHaveCount(0);
+    }
+  });
+});

@@ -69,6 +69,13 @@ import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
 import "./editorial.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
+const demoMode = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_PROOF_DEMO === "1";
+const pendingAreas = {
+  funding: { title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
+  marketplace: { title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
+  investors: { title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
+  profile: { title: "평가자 프로필", description: "공개 평가자 프로필은 준비 중입니다. 내 평가 활동은 대시보드에서 확인할 수 있습니다." },
+} as const;
 
 type Review = {
   deep?: boolean;
@@ -143,8 +150,7 @@ function Photo({
       alt={alt}
       className={className}
       onError={(e) => {
-        e.currentTarget.onerror = null;
-        e.currentTarget.src = "/project-fallback.svg";
+        if (!e.currentTarget.src.endsWith("/project-fallback.svg")) e.currentTarget.src = "/project-fallback.svg";
       }}
     />
   );
@@ -173,7 +179,7 @@ function IdeaCard({
         <Link href={`/ideas/${item.id}`}>
           <Photo src={item.image} alt={item.title} />
         </Link>
-        <button
+        {demoMode && !isDatabaseIdea(item) && <button
           className={`save ${store.likes.includes(item.id) ? "selected" : ""}`}
           onClick={() => like(item.id)}
           aria-label={`${item.title} 좋아요`}
@@ -183,32 +189,34 @@ function IdeaCard({
             size={17}
             fill={store.likes.includes(item.id) ? "currentColor" : "none"}
           />
-        </button>
+        </button>}
         <span className="image-label">IDEA</span>
       </div>
       <div className="card-body">
         <div className="card-meta">
-          {item.category}{isDatabaseIdea(item) && <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>}
+          {item.category}{isDatabaseIdea(item) && (item.sample
+            ? <span className="sample-mark">샘플 프로젝트</span>
+            : <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>)}
           <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
           <h3>{item.title}</h3>
         </Link>
-        <p className="card-description">{item.description}</p>
-        <div className="score-row">
+        <p className="card-description">{isDatabaseIdea(item) && item.sample ? item.sample.summary : item.description}</p>
+        {demoMode && !isDatabaseIdea(item) && <><div className="score-row">
           <span>Funding Score</span>
           <Score value={item.score} />
         </div>
-        <Progress value={item.score} aria-label="Funding Score" className="idea-progress" />
+        <Progress value={item.score} aria-label="Funding Score" className="idea-progress" /></>}
         <div className="card-bottom">
           <span>
             <Users size={13} /> {item.evaluations}명 평가
           </span>
           <span>
-            구매 의향 <b>{item.purchase}%</b>
+            구매 의향 <b>{item.evaluations ? item.purchase + "%" : "—"}</b>
           </span>
         </div>
-        {item.eligible && (
+        {demoMode && !isDatabaseIdea(item) && item.eligible && (
           <div className="eligible">
             <ShieldCheck size={13} /> Community Validated
           </div>
@@ -366,7 +374,7 @@ export function ProofApp() {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem("proof-v1") || "null");
+        const saved = demoMode ? JSON.parse(localStorage.getItem("proof-v1") || "null") : null;
         if (
           saved &&
           Array.isArray(saved.ideas) &&
@@ -382,6 +390,7 @@ export function ProofApp() {
     });
   }, []);
   function update(next: Store) {
+    if (!demoMode) return;
     setStore(next);
     try {
       localStorage.setItem("proof-v1", JSON.stringify(next));
@@ -391,8 +400,8 @@ export function ProofApp() {
   }
   const remoteIdeas = backend.loading ? [] : backend.ideas;
   const legacyIdeas = store.ideas.filter(i => !i.id.startsWith("db-"));
-  const allIdeas = [...remoteIdeas, ...legacyIdeas, ...ideas, ...marketplaceIdeas].map((i) => {
-    if (isDatabaseIdea(i)) return {...i, deepReviews:i.deepReviews ?? 0, likes:i.likes + Number(store.likes.includes(i.id))};
+  const allIdeas = [...remoteIdeas, ...(demoMode ? [...legacyIdeas, ...ideas, ...marketplaceIdeas] : [])].map((i) => {
+    if (isDatabaseIdea(i)) return {...i, deepReviews:i.deepReviews ?? 0};
     const added = store.reviews.filter((r) => r.ideaId === i.id);
     const {
       evaluations: count,
@@ -421,7 +430,7 @@ export function ProofApp() {
     };
   });
   const activeIdea = allIdeas.find((i) => i.id === path.split("/")[2]);
-  const activeFunding = fundings.find((f) => f.id === path.split("/")[2]);
+  const activeFunding = demoMode ? fundings.find((f) => f.id === path.split("/")[2]) : undefined;
   const investorItems = [...investorProjects, ...store.investorListings.filter(p => !investorProjects.some(seed => seed.id === p.id))].flatMap(project => {
     const idea = allIdeas.find(i => i.id === project.ideaId);
     return idea?.eligible ? [{ project, idea }] : [];
@@ -504,11 +513,30 @@ export function ProofApp() {
     (category === "전체" ||
       i.category.includes(category) ||
       (category === "테크·가전" && /테크|디지털/.test(i.category)));
+  const area = path.split("/")[1];
+  const pending = !demoMode && Object.hasOwn(pendingAreas, area) ? pendingAreas[area as keyof typeof pendingAreas] : null;
   let content: React.ReactNode;
   if (path === "/auth/login" || path === "/auth/signup") {
     content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
+  } else if (pending) {
+    content = <Empty title={pending.title} text={pending.description} href={area === "profile" ? "/dashboard" : "/ideas"} action={area === "profile" ? "내 대시보드" : "아이디어 둘러보기"} />;
   } else if (path === "/") {
-    const latestIdeas = remoteIdeas.filter(idea => idea.visibility === "published").slice(0, 4);
+    const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published");
+    const latestIdeas = publicIdeas.filter(idea => !idea.sample)
+      .sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 4);
+    const samplesByCategory = new Map<string, DatabaseIdea>();
+    for (const idea of publicIdeas) {
+      if (idea.sample && !samplesByCategory.has(idea.category)) samplesByCategory.set(idea.category, idea);
+    }
+    const featuredSamples = [...samplesByCategory.values()].slice(0, 6);
+    const displayed = new Set([...latestIdeas, ...featuredSamples].map(idea => idea.id));
+    const recentlyReviewed = (backend.recentReviewIds ?? []).flatMap(id => {
+      const idea = publicIdeas.find(item => item.id === id);
+      return idea ? [idea] : [];
+    });
+    const reviewShelf = recentlyReviewed.filter(idea => !displayed.has(idea.id)).slice(0, 4);
+    const rankedIdeas = publicIdeas.filter(idea => idea.evaluations > 0 && !displayed.has(idea.id) && !reviewShelf.some(item => item.id === idea.id))
+      .sort((a,b) => b.evaluations - a.evaluations).slice(0, 4);
     const risingIdeas = allIdeas.filter(idea => (recentIdeaEvaluations[idea.id] ?? 0) > 0)
       .sort(
         (a, b) =>
@@ -544,14 +572,34 @@ export function ProofApp() {
             <label><Search size={18} /><input aria-label="아이디어 검색" name="q" placeholder="아이디어 또는 창작자 검색" /></label>
             <Button type="submit">검색</Button>
           </form>
+          {!demoMode && <p className="discovery-intro">아이디어를 제안하고 평가해 보세요. 모인 의견은 프로젝트를 다듬고 향후 펀딩이나 거래를 준비하는 데 도움이 됩니다.</p>}
           <nav className="discovery-categories" aria-label="분야별 아이디어">
             {categories.map(item => <Link key={item} href={item === "전체" ? "/ideas" : "/ideas?category=" + encodeURIComponent(item)}>{item}</Link>)}
           </nav>
         </section>
-        {latestIdeas.length > 0 && <section className="live-discovery" aria-labelledby="latest-ideas">
+        {(!demoMode || latestIdeas.length > 0) && <section className="live-discovery" aria-labelledby="latest-ideas">
           <div className="section-heading"><div><h2 id="latest-ideas">새로 공개된 아이디어</h2><p>회원이 직접 등록한 공개 프로젝트입니다.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
           <div className="card-grid">{latestIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          {latestIdeas.length === 0 && <p className="info-note">{backend.loading ? "공개 아이디어를 불러오는 중입니다." : backend.error || !backend.configured ? "공개 아이디어를 지금 조회할 수 없습니다." : "아직 공개된 아이디어가 없습니다."}</p>}
         </section>}
+        {!demoMode && featuredSamples.length > 0 && <section className="live-discovery sample-discovery" aria-labelledby="sample-ideas">
+          <div className="section-heading"><div><h2 id="sample-ideas">분야별 샘플 프로젝트</h2><p>어떤 아이디어를 제안할 수 있는지 살펴보세요.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
+          <div className="card-grid">{featuredSamples.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+        </section>}
+        {!demoMode && <>
+          {rankedIdeas.length > 0 && <section className="live-discovery" aria-labelledby="most-reviewed">
+            <div className="section-heading"><div><h2 id="most-reviewed">평가가 많이 모인 아이디어</h2><p>공개 IDEA의 누적 평가 수 기준</p></div></div>
+            <div className="card-grid">{rankedIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          </section>}
+          {reviewShelf.length > 0 && <section className="live-discovery" aria-labelledby="recently-reviewed">
+            <div className="section-heading"><div><h2 id="recently-reviewed">최근 평가된 아이디어</h2><p>최근 7일에 새 평가를 받은 공개 프로젝트입니다.</p></div></div>
+            <div className="card-grid">{reviewShelf.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          </section>}
+          {reviewShelf.length === 0 && recentlyReviewed.length > 0 && <p className="home-review-links">최근 평가: {recentlyReviewed.slice(0,3).map(item => <Link key={item.id} href={`/ideas/${item.id}`}>{item.title}</Link>)}</p>}
+          <div className="home-discovery-actions"><Button asChild><Link href="/ideas/new">아이디어 등록</Link></Button><Button asChild variant="outline"><Link href="/ideas">평가할 아이디어 찾기</Link></Button></div>
+          <nav className="discovery-categories" aria-label="서비스 영역">{(["funding", "marketplace", "investors"] as const).map(key => <Link key={key} href={"/" + key}>{pendingAreas[key].title} <ArrowRight size={14} /></Link>)}</nav>
+        </>}
+        {demoMode && <>
         <HomeShelf
           id="rising-ideas"
           title="Trending Ideas"
@@ -619,6 +667,7 @@ export function ProofApp() {
         <HomeShelf id="seeking-investment" title="Seeking Investment" description="커뮤니티의 검증을 바탕으로, 다음 성장의 파트너를 찾습니다" href="/investors" kind="idea">
           {investorItems.slice(0, 4).map(({project, idea}) => <InvestorCard key={project.id} project={project} idea={idea} />)}
         </HomeShelf>
+        </>}
       </div>
     );
   } else if (path.startsWith("/marketplace/new/")) {
@@ -639,13 +688,13 @@ export function ProofApp() {
   } else if (path === "/ideas" || path === "/funding") {
     const isIdea = path === "/ideas";
     const list = allIdeas
-      .filter(match)
+      .filter(idea => (demoMode || (isDatabaseIdea(idea) && idea.visibility === "published")) && match(idea))
       .sort((a, b) =>
         sort === "인기순"
           ? b.evaluations - a.evaluations
           : sort === "추천순"
-            ? b.score - a.score
-            : 0,
+            ? demoMode ? b.score - a.score : b.evaluations - a.evaluations
+            : (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""),
       );
     const funds = fundings
       .filter(match)
@@ -704,6 +753,7 @@ export function ProofApp() {
           총 <b>{isIdea ? list.length : funds.length}</b>개의{" "}
           {isIdea ? "아이디어" : "프로젝트"}
         </p>
+        {isIdea && !demoMode && backend.loading && <div className="proof-skeleton" role="status"><span>공개 아이디어를 불러오고 있어요</span><div aria-hidden="true" /></div>}
         <div className={isIdea ? "card-grid editorial-idea-list" : "card-grid"}>
           {isIdea
             ? list.map((i) => (
@@ -713,11 +763,11 @@ export function ProofApp() {
                 <FundingCard store={store} item={f} key={f.id} />
               ))}
         </div>
-        {(isIdea ? list.length : funds.length) === 0 && (
+        {(!isIdea || demoMode || !backend.loading) && (isIdea ? list.length : funds.length) === 0 && (
           <div className="empty">
             <Search />
-            <h3>검색 결과가 없어요</h3>
-            <p>다른 검색어나 카테고리를 선택해보세요.</p>
+            <h3>{!demoMode && (!backend.configured || backend.error) ? "아이디어를 조회할 수 없습니다" : !demoMode && !query && category === "전체" ? "아직 공개된 아이디어가 없습니다" : "검색 결과가 없어요"}</h3>
+            <p>{query || category !== "전체" ? "다른 검색어나 카테고리를 선택해보세요." : !demoMode ? "새 아이디어가 공개되면 여기에 표시됩니다." : "다른 검색어나 카테고리를 선택해보세요."}</p>
             <Button
               data-slot="button"
               variant="outline"
@@ -747,8 +797,9 @@ export function ProofApp() {
       <IdeaDetail
         idea={i}
         reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
-        evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || !currentReviews || !!currentReviews.error)}
+        evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || i.sample?.allowReviews === false || !currentReviews || !!currentReviews.error)}
         transitionsDisabled={isDatabaseIdea(i)}
+        demoMetrics={demoMode && !isDatabaseIdea(i)}
         liked={store.likes.includes(i.id)}
         helpful={store.helpful}
         applied={store.applications.includes(i.id)}
@@ -991,6 +1042,22 @@ export function ProofApp() {
         }
       : undefined;
     content = p ? <EvaluatorProfile person={p} ideas={allIdeas} reviews={store.reviews} helpful={store.helpful} onHelpful={key => update({...store, helpful: store.helpful.includes(key) ? store.helpful.filter(h => h !== key) : [...store.helpful, key]})} /> : <NotFound />;
+  } else if (path === "/dashboard" && !demoMode) {
+    const own = remoteIdeas.filter(idea => idea.authorId === userId);
+    content = !userId ? <Empty title="내 대시보드" text={backend.loading ? "계정을 확인하는 중입니다." : "로그인하면 등록한 아이디어와 평가를 볼 수 있습니다."} href="/auth/login?next=%2Fdashboard" action="로그인" /> : <>
+      <Heading eyebrow="내 활동" title={backend.user?.displayName ?? "내 대시보드"} description="등록한 아이디어와 평가를 확인할 수 있습니다." />
+      <section className="live-discovery" aria-label="내 아이디어">
+        <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
+        {own.length ? <div className="card-grid">{own.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
+      </section>
+      <section className="panel" aria-label="계정 평가 활동">
+        <h2>계정 평가 활동</h2>
+        {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
+          <p>작성한 평가 {accountActivity.reviews.length}건 · 받은 Helpful {accountActivity.helpful}회</p>
+          {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>{allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}</Link>)}
+        </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
+      </section>
+    </>;
   } else if (path === "/dashboard")
     content = (
       <>
@@ -1193,7 +1260,7 @@ export function ProofApp() {
             <Link href="/investors" aria-current={path.startsWith("/investors") ? "location" : undefined} className={path.startsWith("/investors") ? "active" : ""} onClick={navigateReset}>INVESTORS</Link>
             <Link
               className={path.startsWith("/profile") ? "active" : ""}
-              href={`/profile/${evaluators[0].id}`}
+              href={demoMode ? `/profile/${evaluators[0].id}` : "/profile/me"}
               onClick={navigateReset}
             >
               평가자
@@ -1225,7 +1292,7 @@ export function ProofApp() {
                 await backend.reload(); router.refresh(); toast.success("로그아웃했습니다. 기존 체험 기록은 보존됩니다.");
               } catch (error) {toast.error(error instanceof Error ? error.message : "로그아웃 오류");} finally {setSigningOut(false);}
             }}>{signingOut ? "처리 중" : "로그아웃"}</button> : <Link href="/auth/login" className="auth-header-link">로그인</Link>)}
-            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">{backend.user?.displayName.slice(0,2) ?? "지우"}</Link>
+            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">{backend.user?.displayName.slice(0,2) ?? (demoMode ? "지우" : "내 활동")}</Link>
             <button
               className="mobile-menu"
               aria-label="메뉴 열기"
@@ -1239,8 +1306,7 @@ export function ProofApp() {
         </div>
       </header>
       <main id="proof-main" tabIndex={-1} className={`container editorial ${path === "/" ? "editorial-home" : path === "/ideas" ? "editorial-list" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail" : ""}`}>
-        {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error} 기존 Mock 프로젝트는 계속 둘러볼 수 있습니다.</div>}
-        {ready && !backend.loading && !backend.configured && !backend.error && path === "/ideas" && <div className="info-note spaced-heading">현재 Mock 프로젝트를 둘러보고 있습니다. 회원·DB 연결 전에는 새 아이디어 등록과 수정이 제한됩니다. 기존 로컬 기록은 보존됩니다.</div>}
+        {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error}</div>}
         {ready ? content : <div className="proof-skeleton" role="status"><span>프로젝트를 불러오고 있어요</span><div aria-hidden="true" /><div aria-hidden="true" /></div>}
       </main>
       <footer className="footer">
@@ -1253,7 +1319,7 @@ export function ProofApp() {
         <div>
           <p>IDEA → VALIDATED → BUILD / FUNDING / SELL</p>
           <small>
-            © 2026 Proof. 모든 프로젝트와 참여는 프로토타입용입니다.
+            © 2026 Proof.
           </small>
         </div>
       </footer>
