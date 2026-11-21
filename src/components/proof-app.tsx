@@ -63,6 +63,7 @@ import { MarketplaceCard, MarketplaceWorkspace, MarketplaceSetup, MarketplaceDas
 
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { AuthPanel } from "@/components/auth-panel";
+import { PasswordRecoveryPanel } from "@/components/password-recovery-panel";
 import { AccountProfile } from "@/components/account-profile";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
@@ -517,7 +518,9 @@ export function ProofApp() {
   const area = path.split("/")[1];
   const pending = !demoMode && Object.hasOwn(pendingAreas, area) ? pendingAreas[area as keyof typeof pendingAreas] : null;
   let content: React.ReactNode;
-  if (path === "/auth/login" || path === "/auth/signup") {
+  if (path === "/auth/forgot-password" || path === "/auth/reset-password") {
+    content = <PasswordRecoveryPanel key={path} reset={path === "/auth/reset-password"} />;
+  } else if (path === "/auth/login" || path === "/auth/signup") {
     content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
   } else if (!demoMode && path.startsWith("/profile/")) {
     content = <AccountProfile key={path} id={path.split("/")[2]} />;

@@ -9,6 +9,13 @@
 
 ## 2026-11-21 운영 적용 준비
 
+### 비밀번호 복구 추가
+
+- 로그인 화면의 비밀번호 찾기, 메일 요청, 새 비밀번호 설정 화면 및 서버 API 구현. 기존 DB·RLS·IDEA·평가 기능 변경 없음.
+- 서명된 15분 recovery 전용 인증, PKCE `sb_flow_id`, 출처 검사, 가입 여부를 숨기는 응답, 변경 후 로그아웃 적용.
+- 격리된 Auth 서버와 실제 SDK/Next API 통합 검사 통과. 실제 Supabase 메일 수신 및 회원 소유자의 비밀번호 변경은 이 결과로 완료 처리하지 않는다.
+- 상세 설정·검증 범위: [PASSWORD-RECOVERY.md](./PASSWORD-RECOVERY.md). 배포·최종 테스트 결과는 해당 문서에 기록한다.
+
 ### 운영 적용 완료 결과
 
 현재 결과는 [PHASE-2-RELEASE-RESULTS.md](./PHASE-2-RELEASE-RESULTS.md)를 따른다. 이 절의 나머지 준비 기록과 아래 예전 상태표는 적용 전 이력이다.
