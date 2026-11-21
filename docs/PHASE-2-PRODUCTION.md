@@ -1,5 +1,7 @@
 # Phase 2 운영 적용 계획
 
+> 이 문서는 적용 전 검토 기록이다. 2026-11-21의 실제 백업·복원·운영 적용·검증 결과는 [PHASE-2-RELEASE-RESULTS.md](./PHASE-2-RELEASE-RESULTS.md)에 기록한다.
+
 2026-11-21 점검. 운영 변경 승인 전 검토본이다. 별도 원격 Staging 프로젝트를 만들지 않고 기존 Proof 프로젝트를 사용한다. 로컬 검증에는 인메모리 PostgreSQL을 사용한다.
 
 ## 현재 운영 상태
@@ -123,3 +125,4 @@ Supabase는 동일 이메일의 자동 identity linking을 문서화하고 있�
 npm 공식 감사에서 기존 Next.js 16.4.3에 공지 7건이 확인됐다. 캐시 데이터 누출, SVG 거부 우회, Edge 응답의 HttpOnly 쿠키 노출 등이 포함된다. 적용 조건은 기능별로 달라 Proof에서 악용되었다고 확인한 것은 아니다. 로컬 소스와 lockfile의 next와 eslint-config-next를 16.4.6으로 고정했다. 업데이트 후 Next.js 공지는 감사 목록에서 사라졌고 빌드 경고도 재현되지 않았다. [Next.js 공식 보안 공지](https://github.com/vercel/next.js/security/advisories/GHSA-f3mh-rxg3-f5g2)
 
 개발 도구 typescript-eslint/minimatch 계열의 moderate 감사 항목 7개는 남아 있다. Next.js 패치와 무관한 개발 의존성이므로 남은 상태를 기록한다. Supabase 보안 검사에서는 의도된 읽기용 SECURITY DEFINER RPC 경고와 유출 비밀번호 차단 미설정도 보고됐다. 공개 RPC는 공개·현재 버전·미삭제 조건을 제한하며 Helpful 참여자 명단을 반환하지 않는다. 실제 변경 후 다시 검사한다.
+

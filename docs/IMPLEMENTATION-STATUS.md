@@ -9,6 +9,26 @@
 
 ## 2026-11-21 운영 적용 준비
 
+### 운영 적용 완료 결과
+
+현재 결과는 [PHASE-2-RELEASE-RESULTS.md](./PHASE-2-RELEASE-RESULTS.md)를 따른다. 이 절의 나머지 준비 기록과 아래 예전 상태표는 적용 전 이력이다.
+
+- 실제 Supabase 전체 백업과 역할 정의·권한 manifest를 생성하고, 같은 PostgreSQL 17.11·vault 0.3.1의 격리된 로컬 DB에 실제 복원했다. 행 해시, 건수, 확장, RLS, 정책, 컬럼 권한, 제약, 함수, DB 소유자와 스키마 권한의 비교가 통과했다. 덤프가 생략하는 Supabase GraphQL 초기 스키마 권한은 원본 manifest에서 정확히 복원했다.
+- PR #2 → #3 → #4를 순서대로 merge commit으로 병합했다. 중간 자동 Production 배포는 main의 임시 배포 보류 설정으로 차단했다. 승인된 서비스 코드와 마이그레이션 SQL은 변경하지 않았다.
+- 기존 Supabase에 Phase 2 마이그레이션 3개를 같은 트랜잭션으로 적용했고 이력 3개와 사후 검사가 통과했다. 운영의 기존 Supautils 정책 관리 권한을 사용했으며 새 관리 권한을 부여하지 않았다.
+- A/B의 인증·로그인 확인, 실제 DB 연결 통합 테스트 1개, 공개 Production 사이트의 동일 테스트 1개가 모두 통과했다. 초안 접근 제한, 공개 공유, 타인 수정·삭제 거부, 평가 수정·삭제, 자기 평가·중복 평가·자기 Helpful 차단, Helpful 취소, 새로고침·재로그인 유지와 삭제 복구를 검증했다. API 호출과 상세 화면 검증을 함께 사용했다.
+- 정상 Production은 https://proof-ruddy.vercel.app 에서 서비스 중이다. 배포 대상 서비스 코드는 main 병합본 `ec8a4de`이며, 승인된 `782da08`과 서비스 파일이 일치한다. 실제 A/B 검증 후 normal 빌드를 promote했다. error/fatal 런타임 로그 조회는 0건이다.
+- 기존 레코드 보존 해시 비교는 회원 프로필 4개(검증 계정 포함), IDEA 11개, 샘플 10개, 평가 1개, Helpful 1개에서 통과했다. 최종 DB에는 테스트 IDEA 2개와 평가 2개가 소프트 삭제 상태로 추가되어 총 IDEA 13개·평가 3개다. 공개 IDEA는 11개, 유효 평가는 기존 1개, Helpful은 기존 1개다.
+- Google OAuth·명시적 연결/해제, 7일 후 최종 삭제, 탈퇴 완료·익명화, 운영자 버전 심사는 미완료다. 실제 Storage 파일 업로드와 가입 메일 발송부터의 신규 가입 완주는 이번 A/B 테스트 범위 밖이다. AI·REP/MP·실결제는 추가하지 않았다. 모든 금전 흐름은 Mock이다.
+
+### 로컬 운영 도구 준비 후속 확인
+
+- PostgreSQL 17.12 Windows 클라이언트 설치와 사용자 PATH 설정을 완료했다. `pg_dump`, `pg_restore`, `psql` 버전을 확인했다. 관리자 설치나 Windows 서비스 등록은 필요하지 않았다.
+- `coverage/proof-operations`에 Git 제외 백업·비밀정보 디렉터리와 Windows DPAPI 숨김 입력을 구성했다. 직접 연결이 IPv6 전용임을 확인했고 Session pooler 5432 입력을 지원한다. 브라우저 자동화는 재시도하지 않았다.
+- 운영과 동일한 Supabase PostgreSQL 17.11.0.003·vault 0.3.1을 로컬 네트워크 차단 환경에 준비했다. 원격 Staging 프로젝트는 추가하지 않았다.
+- 로컬 fixture 전체 덤프의 실제 복원 및 행 해시·RLS·정책·컬럼 권한·제약 비교를 통과했다. 이 결과는 FixtureOnly로 표시했다. 실제 운영 DB 백업·복원과 A/B 인증은 DB 비밀번호 등 사용자 입력 대기이므로 미완료다.
+- 기존 원격 데이터는 IDEA 11개·샘플 10개·평가 1개·Helpful 1개로 읽기 전용 재확인했다. vault 비밀과 Storage 객체는 0개다. 마이그레이션, PR 병합, Production 배포는 아직 실행하지 않았다. 서비스 코드와 승인 SQL은 동일하며 이 후속 기록은 문서 변경이다.
+
 현재 적용 계획은 [PHASE-2-PRODUCTION.md](./PHASE-2-PRODUCTION.md)에 기록한다. 아래 예전 상태표는 당시 기록이며 최신 운영 확인과 구분한다.
 
 - 운영 Supabase 읽기 전용 점검에서 profiles/Auth 각 2개, 인증 2개, IDEA 11개·샘플 10개·평가 1개·Helpful 1개를 확인했다. 공개 테이블 5개는 RLS와 FORCE RLS가 켜져 있다. Phase 2 미적용이고 Storage 객체도 없다. 운영 API는 HTTP 200과 IDEA 11개를 반환한다.
@@ -274,3 +294,4 @@
 - `npm run test:connected`: 통과 0, 실패 0, 건너뜀 2. URL·publishable key·사이트 URL은 설정됐다. A/B 이메일과 비밀번호 4개 및 실행 플래그는 미설정이다. 원격 테스트 데이터를 생성하거나 삭제하지 않았다.
 - 연결 테스트에 브라우저 새로고침 후 평가 유지와 반복 Helpful 1건 집계 검사를 추가했다. 실제 계정 테스트는 대기 상태다.
 - PostgreSQL 권한 테스트 11개는 로컬 Supabase CLI·Docker·psql을 찾지 못해 미실행했다. 현재 프로젝트에서는 테스트용 Auth 행을 SQL로 삽입하지 않았다.
+
