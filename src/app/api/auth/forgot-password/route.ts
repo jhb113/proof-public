@@ -1,11 +1,30 @@
-import { NextRequest } from "next/server";
-import { requestClient, unavailable } from "@/lib/supabase/server";
+import { NextRequest, NextResponse } from "next/server";
+import { requestClient, unavailable, noStore } from "@/lib/supabase/server";
 import { appOrigin, readBody, rejectCrossOrigin } from "@/lib/server/http";
-import { recoveryConfigured } from "@/lib/auth/recovery";
+import { recoveryConfigured, recoveryWaitCookie, recoveryWait, recoveryPause, issueRecoveryWait, recoveryCookieOptions, pkceCookiePrefix } from "@/lib/auth/recovery";
+import { randomInt } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+
+function failed(status: number, seconds: number) {
+  const response = noStore(NextResponse.json({ error: status === 429 ? "이메일 요청이 일시적으로 제한됐습니다. 표시된 대기 시간이 지난 뒤 한 번만 다시 요청해주세요. 계정 가입 여부와 관계없는 안내입니다." : "지금은 재설정 메일을 요청할 수 없습니다. 잠시 후 다시 시도해주세요.", retryAfterSeconds: seconds }, { status }));
+  response.headers.set("Retry-After", String(seconds));
+  return response;
+}
+export async function GET(request: NextRequest) {
+  return noStore(NextResponse.json({ retryAfterSeconds: Math.max(recoveryPause(), recoveryWait(request.cookies.get(recoveryWaitCookie)?.value)), paused: recoveryPause() > 0 }));
+}
 
 export async function POST(request: NextRequest) {
   const rejected = rejectCrossOrigin(request); if (rejected) return rejected;
-  const context = requestClient(request); if (!context || !recoveryConfigured()) return unavailable();
+  if (!recoveryConfigured()) return unavailable();
+  const waiting = Math.max(recoveryPause(), recoveryWait(request.cookies.get(recoveryWaitCookie)?.value));
+  if (waiting) return failed(429, waiting);
+  if (request.cookies.getAll().filter(cookie => cookie.name.startsWith(pkceCookiePrefix)).length >= 8) {
+    const response = failed(429,3600);
+    response.cookies.set(recoveryWaitCookie, issueRecoveryWait(3600), { ...recoveryCookieOptions, maxAge: 3600 });
+    return response;
+  }
+  const context = requestClient(request, { recovery: true }); if (!context) return unavailable();
   let email: string;
   try {
     const body = await readBody(request) as Record<string, unknown>;
@@ -14,13 +33,19 @@ export async function POST(request: NextRequest) {
   } catch { return context.json({ error: "올바른 이메일을 입력해주세요." }, 400); }
   const redirectTo = new URL("/auth/callback", appOrigin(request));
   redirectTo.searchParams.set("next", "/auth/reset-password");
-  // Auth handles delivery limits. Do not reveal whether an address exists, is
-  // rate limited, or is rejected by the mail provider.
+  const started = Date.now(); const minimumDuration = 1500 + randomInt(0, 300);
   try {
     const { error } = await context.supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectTo.toString() });
-    // Operational diagnostics without email, tokens, redirect queries or provider
-    // messages. Keep client responses identical to prevent account enumeration.
-    if (error) console.warn("[auth-recovery] delivery request failed", { status: error.status ?? 0 });
+    if (error) {
+      const code = ["over_email_send_rate_limit", "over_request_rate_limit", "email_address_not_authorized"].includes(error.code ?? "") ? error.code : "delivery_rejected";
+      console.warn("[auth-recovery] delivery request failed", { status: error.status ?? 0, code });
+    }
   } catch { console.warn("[auth-recovery] delivery transport failed"); }
-  return context.json({ ok: true, message: "가입된 이메일이라면 재설정 안내가 발송됩니다. 잠시 후 스팸함도 확인해주세요." });
+  await delay(Math.max(0, minimumDuration - (Date.now() - started)));
+  // The upstream per-address quota can reveal whether an account exists.
+  // Report project-wide pauses above, but never surface individual outcomes.
+  // 202 means the request was processed, not that delivery succeeded or queued.
+  const response = context.applyRecovery(NextResponse.json({ delivery: "unconfirmed", retryAfterSeconds: 60, message: "요청을 처리했지만 메일 발송 여부는 확인되지 않았습니다. 개인정보 보호를 위해 가입 여부와 개별 발송 결과를 공개하지 않습니다. 메일이 도착하지 않으면 발송 제한이나 메일 설정을 확인해야 합니다." }, { status: 202 }));
+  response.cookies.set(recoveryWaitCookie, issueRecoveryWait(60), { ...recoveryCookieOptions, maxAge: 60 });
+  return response;
 }
