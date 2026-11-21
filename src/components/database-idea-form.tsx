@@ -181,58 +181,64 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             : "로그인한 계정이 작성자로 기록되고 다른 브라우저에서도 공개됩니다."}
         </p>
       </div>
-      <form className="panel form database-idea-form" onSubmit={submit}>
+      <form className="panel form database-idea-form" onSubmit={submit} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
             작성자 <b>{user.displayName}</b> · 작성자 ID는 서버가 설정합니다.
           </span>
         </div>
-        <label>
-          아이디어 이름
-          <input
-            name="title"
-            required
-            minLength={5}
-            maxLength={80}
-            defaultValue={idea?.title}
-          />
-        </label>
-        <label>
-          주요 분야
-          <select name="category" defaultValue={idea?.category ?? ideaCategories[0]}>
-            {ideaCategories.map((category) => (
-              <option key={category}>{category}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          어떤 불편을 해결하나요?
-          <textarea
-            name="problem"
-            required
-            minLength={15}
-            maxLength={8000}
-            defaultValue={idea?.problem}
-          />
-        </label>
-        <label>
-          어떻게 해결할 수 있나요?
-          <textarea
-            name="solution"
-            required
-            minLength={15}
-            maxLength={8000}
-            defaultValue={idea?.solution}
-          />
-        </label>
-        <label>
-          공개 상태
-          <select name="visibility" value={visibility} onChange={event => setVisibility(event.target.value === "draft" ? "draft" : "published")}>
-            <option value="published">공개 · 다른 사용자도 조회 가능</option>
-            <option value="draft">초안 · 작성자만 조회 가능</option>
-          </select>
-        </label>
+        <section className="database-form-section" aria-labelledby="idea-basics-heading">
+          <div className="database-section-heading">
+            <span>01</span><div><h2 id="idea-basics-heading">프로젝트 기본 정보</h2><p>아이디어를 한눈에 구분할 수 있는 이름과 분야를 정해주세요.</p></div>
+          </div>
+          <div className="database-field-grid">
+            <label>
+              아이디어 이름
+              <input name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어를 설명하는 명확한 이름" />
+              <small>5–80자 · 해결하려는 대상을 함께 드러내면 좋아요.</small>
+            </label>
+            <label>
+              주요 분야
+              <select name="category" defaultValue={idea?.category ?? ideaCategories[0]}>
+                {ideaCategories.map((category) => <option key={category}>{category}</option>)}
+              </select>
+              <small>가장 가까운 분야 하나를 선택해주세요.</small>
+            </label>
+          </div>
+        </section>
+
+        <section className="database-form-section" aria-labelledby="idea-story-heading">
+          <div className="database-section-heading">
+            <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2><p>누구의 어떤 문제인지, 제안하는 변화가 무엇인지 구체적으로 적어주세요.</p></div>
+          </div>
+          <label>
+            어떤 불편을 해결하나요?
+            <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} placeholder="문제를 겪는 사람과 상황, 현재 대안의 한계를 설명해주세요." />
+            <small>구체적인 사용 장면을 포함하면 평가자가 더 정확히 판단할 수 있어요.</small>
+          </label>
+          <label>
+            어떻게 해결할 수 있나요?
+            <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="핵심 기능과 기존 방식과의 차이를 설명해주세요." />
+            <small>완성된 제품이 아니어도 괜찮아요. 검증하고 싶은 가설을 중심으로 작성해주세요.</small>
+          </label>
+        </section>
+
+        <section className="database-form-section database-publish-section" aria-labelledby="idea-publish-heading">
+          <div className="database-section-heading">
+            <span>03</span><div><h2 id="idea-publish-heading">공개 설정</h2><p>지금 바로 평가를 받을지, 초안으로 더 다듬을지 선택하세요.</p></div>
+          </div>
+          <label>
+            공개 상태
+            <select name="visibility" value={visibility} onChange={event => setVisibility(event.target.value === "draft" ? "draft" : "published")}>
+              <option value="published">공개 · 다른 사용자도 조회 가능</option>
+              <option value="draft">초안 · 작성자만 조회 가능</option>
+            </select>
+          </label>
+          <p className="database-visibility-note" role="status">
+            {visibility === "draft" ? "초안은 내 계정에서만 볼 수 있으며 언제든 공개로 전환할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
+          </p>
+        </section>
         {error && (
           <p className="backend-error" role="alert">
             {error}

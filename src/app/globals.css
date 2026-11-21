@@ -6,15 +6,15 @@
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: #fff;
-  --color-secondary: #f4f2f9;
-  --color-secondary-foreground: #34313f;
-  --color-muted: #f5f5f7;
-  --color-muted-foreground: #777583;
-  --color-accent: #f4f1fe;
-  --color-accent-foreground: #6740cc;
-  --color-border: #e8e7ed;
-  --color-input: #e1dfe8;
-  --color-ring: #8060df;
+  --color-secondary: #f3f5ef;
+  --color-secondary-foreground: #26332a;
+  --color-muted: #f5f6f0;
+  --color-muted-foreground: #535c52;
+  --color-accent: #eaf1e7;
+  --color-accent-foreground: #205338;
+  --color-border: #d9dfd4;
+  --color-input: #cbd4c8;
+  --color-ring: #205338;
   --color-destructive: #c13d48;
   --color-popover: #fff;
   --color-popover-foreground: #24212d;
@@ -27,9 +27,9 @@
 }
 :root {
   --background: #fff;
-  --foreground: #25232c;
-  --primary: #7047e8;
-  font-family: Arial, "Malgun Gothic", sans-serif;
+  --foreground: #20271f;
+  --primary: #205338;
+  font-family: Inter, "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
   color: var(--foreground);
   font-size: 16px;
 }
@@ -64,7 +64,7 @@ button:disabled {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 3px solid #b9a3fa;
+  outline: 3px solid #205338;
   outline-offset: 4px;
 }
 h1,

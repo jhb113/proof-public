@@ -99,17 +99,24 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="backend-shell auth-shell">
-      <div className="backend-heading">
-        <span className="eyebrow">PROOF 계정</span>
-        <h1>{mode === "login" ? "다시 만나서 반가워요" : "Proof에 참여하세요"}</h1>
-        <p>
-          {mode === "login"
-            ? "로그인하면 공용 저장소의 아이디어를 등록하고 관리할 수 있어요."
-            : "계정을 만들면 작성자 ID가 서버에서 아이디어에 연결됩니다."}
-        </p>
-      </div>
+      <aside className="auth-intro">
+        <div className="backend-heading">
+          <span className="eyebrow">PROOF ACCOUNT</span>
+          <h1>{mode === "login" ? "아이디어의 다음 장면을 이어가세요" : "발견한 문제를 세상과 나눠보세요"}</h1>
+          <p>
+            {mode === "login"
+              ? "작성 중인 아이디어와 평가 활동을 한곳에서 이어갈 수 있습니다."
+              : "계정을 만들면 아이디어의 작성자 정보가 안전하게 연결되고, 커뮤니티 평가를 받을 수 있습니다."}
+          </p>
+        </div>
+        <ul className="auth-benefits" aria-label="계정으로 할 수 있는 일">
+          <li><b>발견</b><span>검증 중인 아이디어를 탐색하고 비교해요.</span></li>
+          <li><b>평가</b><span>구체적인 의견으로 더 나은 결정을 도와요.</span></li>
+          <li><b>기록</b><span>내 아이디어와 활동을 계정에 안전하게 보관해요.</span></li>
+        </ul>
+      </aside>
 
-      <div className="panel backend-panel">
+      <div className="panel backend-panel auth-panel">
         {!loading && !configured ? (
           <div className="backend-state" role="status">
             <ShieldCheck />
@@ -131,7 +138,12 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
             </Button>
           </div>
         ) : (
-          <form className="form auth-form" onSubmit={submit}>
+          <form className="form auth-form" onSubmit={submit} aria-busy={submitting}>
+            <div className="auth-form-heading">
+              <span>{mode === "login" ? "로그인" : "회원가입"}</span>
+              <h2>{mode === "login" ? "Proof 계정으로 계속하기" : "Proof 계정 만들기"}</h2>
+              <p>{mode === "login" ? "가입한 이메일과 비밀번호를 입력해주세요." : "프로필에 표시할 이름과 로그인 정보를 입력해주세요."}</p>
+            </div>
             {mode === "signup" && (
               <label>
                 사용자 이름
@@ -141,12 +153,13 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
                   minLength={2}
                   maxLength={40}
                   autoComplete="name"
+                  placeholder="예: 김프루프"
                 />
               </label>
             )}
             <label>
               이메일
-              <input name="email" type="email" required autoComplete="email" />
+              <input name="email" type="email" required autoComplete="email" placeholder="name@example.com" />
             </label>
             <label>
               비밀번호
@@ -159,6 +172,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
                 autoComplete={
                   mode === "login" ? "current-password" : "new-password"
                 }
+                placeholder="8자 이상 입력"
               />
             </label>
             {visibleError && (
@@ -178,6 +192,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
                   ? "이메일로 로그인"
                   : "이메일로 회원가입"}
             </Button>
+            <p className="auth-privacy">계정 정보는 아이디어 작성자 확인과 활동 기록에만 사용됩니다.</p>
             <p className="auth-alternate">
               {mode === "login" ? "처음 오셨나요?" : "이미 계정이 있나요?"}{" "}
               <Link href={alternateHref}>

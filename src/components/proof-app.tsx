@@ -67,6 +67,7 @@ import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
+import "./editorial.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 
 type Review = {
@@ -167,7 +168,7 @@ function IdeaCard({
   like: (id: string) => void;
 }) {
   return (
-    <article className="project-card">
+    <article className="project-card idea-card">
       <div className="card-image">
         <Link href={`/ideas/${item.id}`}>
           <Photo src={item.image} alt={item.title} />
@@ -176,6 +177,7 @@ function IdeaCard({
           className={`save ${store.likes.includes(item.id) ? "selected" : ""}`}
           onClick={() => like(item.id)}
           aria-label={`${item.title} 좋아요`}
+          aria-pressed={store.likes.includes(item.id)}
         >
           <Heart
             size={17}
@@ -187,7 +189,7 @@ function IdeaCard({
       <div className="card-body">
         <div className="card-meta">
           {item.category}{isDatabaseIdea(item) && <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>}
-          <span>by {item.creator}</span>
+          <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
           <h3>{item.title}</h3>
@@ -197,7 +199,7 @@ function IdeaCard({
           <span>Funding Score</span>
           <Score value={item.score} />
         </div>
-        <Progress value={item.score} className="idea-progress" />
+        <Progress value={item.score} aria-label="Funding Score" className="idea-progress" />
         <div className="card-bottom">
           <span>
             <Users size={13} /> {item.evaluations}명 평가
@@ -221,7 +223,7 @@ function FundingCard({ item, store }: { item: Funding; store: Store }) {
     .filter((p) => p.fundingId === item.id)
     .reduce((n, p) => n + p.amount, 0);
   return (
-    <article className="project-card">
+    <article className="project-card funding-card">
       <div className="card-image">
         <Link href={`/funding/${item.id}`}>
           <Photo src={item.image} alt={item.title} />
@@ -240,6 +242,7 @@ function FundingCard({ item, store }: { item: Funding; store: Store }) {
         <Link href={`/funding/${item.id}`}>
           <h3>{item.title}</h3>
         </Link>
+        {item.rewards.length > 0 && <p className="funding-entry-price">리워드 <strong>{money(Math.min(...item.rewards.map(reward => reward.price)))}원부터</strong></p>}
         <div className="funding-numbers">
           <strong>
             {Math.round(((item.raised + extra) / item.goal) * 100)}%
@@ -348,6 +351,18 @@ export function ProofApp() {
   const [reward, setReward] = useState<Funding["rewards"][number] | null>(null);
   const [support, setSupport] = useState(false);
   const [direct, setDirect] = useState(false);
+  useEffect(() => {
+    if (path !== "/ideas" && path !== "/funding") return;
+    const readFilters = () => {
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("category");
+      setQuery(params.get("q") ?? "");
+      setCategory(categories.find(item => item === requested) ?? "전체");
+    };
+    queueMicrotask(readFilters);
+    window.addEventListener("popstate", readFilters);
+    return () => window.removeEventListener("popstate", readFilters);
+  }, [path]);
   useEffect(() => {
     queueMicrotask(() => {
       try {
@@ -459,6 +474,7 @@ export function ProofApp() {
             <button
               key={c}
               className={category === c ? "active" : ""}
+              aria-pressed={category === c}
               onClick={() => setCategory(c)}
             >
               {c}
@@ -492,7 +508,8 @@ export function ProofApp() {
   if (path === "/auth/login" || path === "/auth/signup") {
     content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
   } else if (path === "/") {
-    const risingIdeas = [...allIdeas]
+    const latestIdeas = remoteIdeas.filter(idea => idea.visibility === "published").slice(0, 4);
+    const risingIdeas = allIdeas.filter(idea => (recentIdeaEvaluations[idea.id] ?? 0) > 0)
       .sort(
         (a, b) =>
           (recentIdeaEvaluations[b.id] ?? 0) -
@@ -521,32 +538,38 @@ export function ProofApp() {
     );
     content = (
       <div className="discovery-home">
-        <h1 className="sr-only">프로젝트 둘러보기</h1>
+        <section className="discovery-tools" aria-labelledby="discovery-title">
+          <h1 id="discovery-title">프로젝트 탐색</h1>
+          <form className="discovery-search" action="/ideas" method="get">
+            <label><Search size={18} /><input aria-label="아이디어 검색" name="q" placeholder="아이디어 또는 창작자 검색" /></label>
+            <Button type="submit">검색</Button>
+          </form>
+          <nav className="discovery-categories" aria-label="분야별 아이디어">
+            {categories.map(item => <Link key={item} href={item === "전체" ? "/ideas" : "/ideas?category=" + encodeURIComponent(item)}>{item}</Link>)}
+          </nav>
+        </section>
+        {latestIdeas.length > 0 && <section className="live-discovery" aria-labelledby="latest-ideas">
+          <div className="section-heading"><div><h2 id="latest-ideas">새로 공개된 아이디어</h2><p>회원이 직접 등록한 공개 프로젝트입니다.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
+          <div className="card-grid">{latestIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+        </section>}
         <HomeShelf
           id="rising-ideas"
           title="Trending Ideas"
-          description="최근 7일, 평가가 활발하게 모인 아이디어"
+          description="데모 프로젝트 · 예시 평가 추이"
           href="/ideas"
           kind="idea"
         >
-          {risingIdeas.map((item, index) => (
+          {risingIdeas.map((item) => (
             <div key={item.id} className="discovery-item">
-              <div className="discovery-context">
-                <b className="discovery-rank">
-                  {String(index + 1).padStart(2, "0")}
-                </b>
-                <span>
-                  최근 7일 평가 +{recentIdeaEvaluations[item.id] ?? 0}
-                </span>
-              </div>
               <IdeaCard store={store} like={like} item={item} />
+              <p className="discovery-context">예시 · 7일 평가 +{recentIdeaEvaluations[item.id]}</p>
             </div>
           ))}
         </HomeShelf>
         <HomeShelf
           id="almost-ready"
           title="Almost Validated"
-          description="평가자 · 긍정 평가 · 구매 의향 · 심층 평가, 자격 달성까지 한 걸음"
+          description="예시 검증 지표에서 기준을 앞둔 프로젝트"
           href="/ideas"
           kind="idea"
         >
@@ -579,7 +602,7 @@ export function ProofApp() {
         <HomeShelf
           id="popular-funding"
           title="Popular Funding"
-          description="지금 가장 많은 서포터가 함께하는 프로젝트"
+          description="데모 리워드와 모의 후원 금액을 비교해 보세요."
           href="/funding"
           kind="funding"
         >
@@ -637,15 +660,15 @@ export function ProofApp() {
       <>
         <div className="heading-with-action">
           <Heading
-            eyebrow={isIdea ? "DISCOVER IDEAS" : "MAKE IT HAPPEN"}
+            eyebrow={isIdea ? "IDEA" : "MAKE IT HAPPEN"}
             title={
               isIdea
-                ? "아직 없지만, 꼭 필요한 것들."
+                ? "아이디어 둘러보기"
                 : "가능성이 현실이 되는 순간."
             }
             description={
               isIdea
-                ? "다음에 쓰고 싶은 제품, 당신의 평가로 함께 만들어가요."
+                ? "관심 분야를 고르고, 평가와 구매 의향을 비교해 보세요."
                 : "제품·서비스·티켓·굿즈로 돌려받는 리워드형 후원. 지분이나 투자 수익은 제공하지 않습니다."
             }
           />
@@ -668,6 +691,7 @@ export function ProofApp() {
         <label className="list-search">
           <Search size={18} />
           <input
+            aria-label={isIdea ? "아이디어 검색" : "프로젝트 검색"}
             placeholder={
               isIdea ? "관심 있는 아이디어 검색" : "프로젝트 또는 창작자 검색"
             }
@@ -680,7 +704,7 @@ export function ProofApp() {
           총 <b>{isIdea ? list.length : funds.length}</b>개의{" "}
           {isIdea ? "아이디어" : "프로젝트"}
         </p>
-        <div className="card-grid">
+        <div className={isIdea ? "card-grid editorial-idea-list" : "card-grid"}>
           {isIdea
             ? list.map((i) => (
                 <IdeaCard store={store} like={like} item={i} key={i.id} />
@@ -797,19 +821,9 @@ export function ProofApp() {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="story">
-                <h2>당신의 일상에 더하고 싶은 변화</h2>
+                <h2>프로젝트 소개</h2>
                 <p>{f.description}</p>
-                <div className="quote">
-                  좋은 아이디어를 오래 쓸 수 있는 제품으로.
-                  <br />
-                  {f.creator}의 새로운 시작에 함께해주세요.
-                </div>
-                <h3>꼼꼼하게 준비하고 있습니다</h3>
-                <p>
-                  일상에서의 사용성과 소재의 내구성을 검토한 프로토타입을
-                  바탕으로 제작을 준비하고 있습니다. 참여자의 피드백을 반영해
-                  최종 사양을 다듬어갈 예정입니다.
-                </p>
+                <h3>예시 제작 일정</h3>
                 <div className="timeline">
                   <p>
                     <b>01 · 설계와 시제품</b>
@@ -845,11 +859,7 @@ export function ProofApp() {
               </TabsContent>
               <TabsContent value="creator">
                 <h2>{f.creator}</h2>
-                <p>
-                  일상의 불편을 발견하고, 오래 사용할 수 있는 제품을 만듭니다.
-                  제품의 기획부터 제작까지 모든 과정을 참여자와 투명하게
-                  나누겠습니다.
-                </p>
+                <p>데모 프로젝트에 표시되는 창작자입니다.</p>
                 <Badge green>
                   <ShieldCheck size={14} /> 프로토타입 준비 완료
                 </Badge>
@@ -865,11 +875,12 @@ export function ProofApp() {
               <Badge green>DIRECT FUNDING · 시제품 보유</Badge>
             )}
             <h1>{f.title}</h1>
+            <p className="demo-disclosure">DEMO / 실제 결제 없음</p>
             <p className="muted">
               {f.category} · {f.creator}
             </p>
             <div className="funding-total">
-              <p>현재 후원금</p>
+              <p>예시 후원금 · 체험 참여 포함</p>
               <strong>
                 {Math.round((raised / f.goal) * 100)}% <small>달성</small>
               </strong>
@@ -921,6 +932,13 @@ export function ProofApp() {
                 </Link>
               </div>
             )}
+            <section className="reward-picker" id="funding-rewards" aria-labelledby="reward-picker-title">
+              <h2 id="reward-picker-title">리워드 선택</h2>
+              {f.rewards.map(item => <button type="button" className="reward-option" key={item.id} onClick={() => setReward(item)}>
+                <span><b>{item.title}</b><small>{item.description}</small></span>
+                <strong>{money(item.price)}원</strong><ArrowRight size={16} aria-hidden="true" />
+              </button>)}
+            </section>
             <Button
               data-slot="button"
               className="full green-button"
@@ -935,6 +953,7 @@ export function ProofApp() {
             </p>
           </aside>
         </div>
+        <div className="funding-mobile-action"><span>DEMO / 실제 결제 없음</span><a href="#funding-rewards">리워드 보기 <ArrowRight size={16} /></a></div>
       </>
     );
   } else if (path.startsWith("/profile/")) {
@@ -1145,15 +1164,17 @@ export function ProofApp() {
   else content = <NotFound />;
   return (
     <>
-      <header className="site-header">
+      <a className="skip-to-content" href="#proof-main">본문으로 이동</a>
+      <header className="site-header editorial-header">
         <div className="header-inner">
           <Link href="/" className="logo" onClick={navigateReset}>
             proof<span>✳</span>
           </Link>
-          <nav className={mobile ? "mobile-open" : ""}>
+          <nav id="proof-navigation" aria-label="주 메뉴" className={mobile ? "mobile-open" : ""}>
             <Link
               className={path.startsWith("/ideas") ? "active" : ""}
               href="/ideas"
+              aria-current={path.startsWith("/ideas") ? "location" : undefined}
               onClick={navigateReset}
             >
               IDEAS
@@ -1163,12 +1184,13 @@ export function ProofApp() {
                 path.startsWith("/funding") ? "active funding-nav" : ""
               }
               href="/funding"
+              aria-current={path.startsWith("/funding") ? "location" : undefined}
               onClick={navigateReset}
             >
               FUNDING
             </Link>
-            <Link href="/marketplace" className={path.startsWith("/marketplace") ? "active marketplace-nav" : "marketplace-nav"} onClick={navigateReset}>MARKETPLACE</Link>
-            <Link href="/investors" className={path.startsWith("/investors") ? "active" : ""} onClick={navigateReset}>INVESTORS</Link>
+            <Link href="/marketplace" aria-current={path.startsWith("/marketplace") ? "location" : undefined} className={path.startsWith("/marketplace") ? "active marketplace-nav" : "marketplace-nav"} onClick={navigateReset}>MARKETPLACE</Link>
+            <Link href="/investors" aria-current={path.startsWith("/investors") ? "location" : undefined} className={path.startsWith("/investors") ? "active" : ""} onClick={navigateReset}>INVESTORS</Link>
             <Link
               className={path.startsWith("/profile") ? "active" : ""}
               href={`/profile/${evaluators[0].id}`}
@@ -1207,6 +1229,8 @@ export function ProofApp() {
             <button
               className="mobile-menu"
               aria-label="메뉴 열기"
+              aria-expanded={mobile}
+              aria-controls="proof-navigation"
               onClick={() => setMobile(!mobile)}
             >
               {mobile ? <X /> : <Menu />}
@@ -1214,10 +1238,10 @@ export function ProofApp() {
           </div>
         </div>
       </header>
-      <main className="container">
+      <main id="proof-main" tabIndex={-1} className={`container editorial ${path === "/" ? "editorial-home" : path === "/ideas" ? "editorial-list" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail" : ""}`}>
         {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error} 기존 Mock 프로젝트는 계속 둘러볼 수 있습니다.</div>}
         {ready && !backend.loading && !backend.configured && !backend.error && path === "/ideas" && <div className="info-note spaced-heading">현재 Mock 프로젝트를 둘러보고 있습니다. 회원·DB 연결 전에는 새 아이디어 등록과 수정이 제한됩니다. 기존 로컬 기록은 보존됩니다.</div>}
-        {ready ? content : <div className="empty">가능성을 불러오는 중...</div>}
+        {ready ? content : <div className="proof-skeleton" role="status"><span>프로젝트를 불러오고 있어요</span><div aria-hidden="true" /><div aria-hidden="true" /></div>}
       </main>
       <footer className="footer">
         <div>
@@ -1409,10 +1433,10 @@ export function ProofApp() {
         <DialogContent className="proof-dialog">
           <DialogHeader>
             <DialogTitle data-slot="dialog-title">
-              첫 시작에 함께해주세요
+              모의 후원 확인
             </DialogTitle>
             <DialogDescription>
-              리워드를 선택하고 체험용 펀딩 참여를 완료하세요.
+              선택한 리워드와 금액을 확인하세요.
             </DialogDescription>
           </DialogHeader>
           {activeFunding && reward && (
@@ -1460,7 +1484,7 @@ export function ProofApp() {
                 <strong>{money(reward.price)}원</strong>
               </div>
               <div className="info-note">
-                실제 결제나 배송은 진행되지 않습니다. 체험 참여 내역만 이
+                <b>DEMO / 실제 결제 없음</b><br />배송은 진행되지 않습니다. 체험 참여 내역만 이
                 브라우저에 저장됩니다.
               </div>
               <label className="check-label">
@@ -1470,13 +1494,14 @@ export function ProofApp() {
               <Button data-slot="button" type="submit" className="green-button">
                 펀딩 참여 완료하기
               </Button>
+              <Button type="button" variant="outline" onClick={() => setReward(null)}>선택 취소</Button>
             </form>
           )}
         </DialogContent>
       </Dialog>
       <Dialog open={support} onOpenChange={setSupport}>
         <DialogContent className="proof-dialog">
-          <DialogHeader><DialogTitle>리워드 없이 응원하기</DialogTitle><DialogDescription>리워드, 지분, 투자 수익 없이 창작자의 도전을 응원합니다. 실제 결제는 없습니다.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>리워드 없이 응원하기</DialogTitle><DialogDescription>DEMO / 실제 결제 없음. 이 브라우저에 응원 기록을 저장합니다.</DialogDescription></DialogHeader>
           <form className="form" onSubmit={e => {
             e.preventDefault();
             const amount = Number(new FormData(e.currentTarget).get("amount"));
