@@ -63,6 +63,7 @@ import { MarketplaceCard, MarketplaceWorkspace, MarketplaceSetup, MarketplaceDas
 
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { AuthPanel } from "@/components/auth-panel";
+import { AccountProfile } from "@/components/account-profile";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { databaseIdeaId } from "@/lib/ideas/types";
@@ -74,7 +75,6 @@ const pendingAreas = {
   funding: { title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
   marketplace: { title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
   investors: { title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
-  profile: { title: "평가자 프로필", description: "공개 평가자 프로필은 준비 중입니다. 내 평가 활동은 대시보드에서 확인할 수 있습니다." },
 } as const;
 
 type Review = {
@@ -177,7 +177,7 @@ function IdeaCard({
     <article className="project-card idea-card">
       <div className="card-image">
         <Link href={`/ideas/${item.id}`}>
-          <Photo src={item.image} alt={item.title} />
+          <Photo src={isDatabaseIdea(item) ? item.mediaUrls?.[0] || item.image : item.image} alt={item.title} />
         </Link>
         {demoMode && !isDatabaseIdea(item) && <button
           className={`save ${store.likes.includes(item.id) ? "selected" : ""}`}
@@ -196,13 +196,13 @@ function IdeaCard({
         <div className="card-meta">
           {item.category}{isDatabaseIdea(item) && (item.sample
             ? <span className="sample-mark">샘플 프로젝트</span>
-            : <span className="database-source">{item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>)}
+            : <span className="database-source">{item.deletedAt ? "삭제 요청" : item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>)}
           <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
           <h3>{item.title}</h3>
         </Link>
-        <p className="card-description">{isDatabaseIdea(item) && item.sample ? item.sample.summary : item.description}</p>
+        <p className="card-description">{isDatabaseIdea(item) ? item.summary || item.sample?.summary || item.description : item.description}</p>
         {demoMode && !isDatabaseIdea(item) && <><div className="score-row">
           <span>Funding Score</span>
           <Score value={item.score} />
@@ -297,6 +297,7 @@ export function ProofApp() {
   const [sort, setSort] = useState("추천순");
   const [mobile, setMobile] = useState(false);
   const [evaluation, setEvaluation] = useState(false);
+  const [editingReview, setEditingReview] = useState<IdeaReview | null>(null);
   const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; error?:string} | null>(null);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [reviewSaving, setReviewSaving] = useState(false);
@@ -332,7 +333,7 @@ export function ProofApp() {
     return () => abort.abort();
   }, [detailId, reviewKey, reviewUrl, backend.loading, reviewRevision]);
   const currentReviews = remoteReviews?.key === reviewKey ? remoteReviews : null;
-  async function saveReview(method: "POST" | "PATCH", payload: object) {
+  async function saveReview(method: "POST" | "PATCH" | "PUT" | "DELETE", payload: object) {
     if (reviewLock.current) return false;
     reviewLock.current = true;
     setReviewSaving(true);
@@ -518,10 +519,12 @@ export function ProofApp() {
   let content: React.ReactNode;
   if (path === "/auth/login" || path === "/auth/signup") {
     content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
+  } else if (!demoMode && path.startsWith("/profile/")) {
+    content = <AccountProfile key={path} id={path.split("/")[2]} />;
   } else if (pending) {
-    content = <Empty title={pending.title} text={pending.description} href={area === "profile" ? "/dashboard" : "/ideas"} action={area === "profile" ? "내 대시보드" : "아이디어 둘러보기"} />;
+    content = <Empty title={pending.title} text={pending.description} href="/ideas" action="아이디어 둘러보기" />;
   } else if (path === "/") {
-    const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published");
+    const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published" && !idea.deletedAt);
     const latestIdeas = publicIdeas.filter(idea => !idea.sample)
       .sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 4);
     const samplesByCategory = new Map<string, DatabaseIdea>();
@@ -688,7 +691,7 @@ export function ProofApp() {
   } else if (path === "/ideas" || path === "/funding") {
     const isIdea = path === "/ideas";
     const list = allIdeas
-      .filter(idea => (demoMode || (isDatabaseIdea(idea) && idea.visibility === "published")) && match(idea))
+      .filter(idea => (demoMode || (isDatabaseIdea(idea) && idea.visibility === "published" && !idea.deletedAt)) && match(idea))
       .sort((a, b) =>
         sort === "인기순"
           ? b.evaluations - a.evaluations
@@ -789,6 +792,9 @@ export function ProofApp() {
   } else if (path.startsWith("/ideas/") && path.endsWith("/edit")) {
     content = activeIdea && isDatabaseIdea(activeIdea) ? <DatabaseIdeaForm key={activeIdea.id} idea={activeIdea}/> : <div className="backend-shell panel"><h1>수정할 DB 아이디어가 없습니다</h1><p>기존 Mock과 로컬 보관 아이디어는 변경되지 않습니다.</p><Link href="/ideas">아이디어 둘러보기</Link></div>;
   }
+  else if (path.startsWith("/ideas/") && activeIdea && isDatabaseIdea(activeIdea) && activeIdea.deletedAt) {
+    content = <Empty title="삭제 요청된 아이디어" text="이 아이디어는 공개되지 않습니다. 복구 상태는 관리 화면에서 확인할 수 있습니다." href={`/ideas/${activeIdea.id}/edit`} action="삭제 상태 관리" />;
+  }
   else if (path.startsWith("/ideas/") && activeIdea) {
     const i = activeIdea;
     content = (
@@ -804,7 +810,14 @@ export function ProofApp() {
         helpful={store.helpful}
         applied={store.applications.includes(i.id)}
         onLike={() => like(i.id)}
-        onEvaluate={() => { if (!isDatabaseIdea(i) || requireReviewer()) setEvaluation(true); }}
+        onEvaluate={() => { if (!isDatabaseIdea(i) || requireReviewer()) { setEditingReview(null); setEvaluation(true); } }}
+        onEditReview={review => {
+          setEditingReview(review); setDeepEvaluation(!!review.deep); setEvaluation(true);
+        }}
+        onDeleteReview={async () => {
+          if (!window.confirm("평가를 공개 화면에서 삭제할까요? 삭제된 평가는 현재 집계에서 제외됩니다.")) return;
+          if (await saveReview("DELETE", {})) { toast.success("평가를 삭제했어요."); void backend.reload(); }
+        }}
         onHelpful={(key) => {
           if (isDatabaseIdea(i)) {
             const review = currentReviews?.reviews.find(item => item.id === key);
@@ -1046,6 +1059,7 @@ export function ProofApp() {
     const own = remoteIdeas.filter(idea => idea.authorId === userId);
     content = !userId ? <Empty title="내 대시보드" text={backend.loading ? "계정을 확인하는 중입니다." : "로그인하면 등록한 아이디어와 평가를 볼 수 있습니다."} href="/auth/login?next=%2Fdashboard" action="로그인" /> : <>
       <Heading eyebrow="내 활동" title={backend.user?.displayName ?? "내 대시보드"} description="등록한 아이디어와 평가를 확인할 수 있습니다." />
+      <Link className="back" href="/profile/me">내 프로필 관리 <ArrowRight size={15} /></Link>
       <section className="live-discovery" aria-label="내 아이디어">
         <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
         {own.length ? <div className="card-grid">{own.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
@@ -1327,13 +1341,13 @@ export function ProofApp() {
         open={evaluation}
         onOpenChange={(open) => {
           setEvaluation(open);
-          if (!open) setDeepEvaluation(false);
+          if (!open) { setDeepEvaluation(false); setEditingReview(null); }
         }}
       >
         <DialogContent className="proof-dialog evaluation-dialog">
           <DialogHeader>
             <DialogTitle data-slot="dialog-title">
-              당신의 시선을 나눠주세요
+              {editingReview ? "내 평가 수정하기" : "당신의 시선을 나눠주세요"}
             </DialogTitle>
             <DialogDescription>
               {activeIdea?.title}
@@ -1376,8 +1390,9 @@ export function ProofApp() {
               if (isDatabaseIdea(activeIdea)) {
                 const {ideaId: _ideaId, ...payload} = review;
                 void _ideaId;
-                if (!await saveReview("POST", payload)) return;
+                if (!await saveReview(editingReview ? "PUT" : "POST", payload)) return;
                 setEvaluation(false);
+                setEditingReview(null);
                 setDeepEvaluation(false);
                 toast.success("평가를 저장했어요.");
                 void backend.reload();
@@ -1410,7 +1425,7 @@ export function ProofApp() {
               <div className="evaluation-options">
                 {needs.map((option) => (
                   <label key={option}>
-                    <input type="radio" name="needed" value={option} required />
+                    <input type="radio" name="needed" value={option} defaultChecked={editingReview?.needed===option} required />
                     <span>{option}</span>
                   </label>
                 ))}
@@ -1425,6 +1440,7 @@ export function ProofApp() {
                       type="radio"
                       name="purchase"
                       value={option}
+                      defaultChecked={editingReview?.purchase===option}
                       required
                     />
                     <span>{option}</span>
@@ -1437,6 +1453,7 @@ export function ProofApp() {
               <input
                 type="number"
                 name="price"
+                defaultValue={editingReview?.price}
                 min="0"
                 max="100000000"
                 step="1"
@@ -1462,6 +1479,7 @@ export function ProofApp() {
               좋은 점
               <textarea
                 name="good"
+                defaultValue={editingReview?.good}
                 required
                 minLength={deepEvaluation ? 50 : 10}
                 placeholder={
@@ -1475,6 +1493,7 @@ export function ProofApp() {
               개선할 점
               <textarea
                 name="improve"
+                defaultValue={editingReview?.improve}
                 required
                 minLength={deepEvaluation ? 50 : 10}
                 placeholder={

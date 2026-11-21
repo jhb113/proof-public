@@ -57,6 +57,8 @@ test("DB 편집·삭제와 로그아웃은 기존 proof-v1 원문을 변경하�
   await page.addInitScript(value=>{if(!localStorage.getItem("proof-v1")) localStorage.setItem("proof-v1",value);},original);
   await page.goto("/ideas/new");
   await page.getByLabel("아이디어 이름").fill(valid.title);
+  await page.getByLabel("한 줄 소개").fill("공유 공간을 위한 집중 도구");
+  await page.getByLabel("대상 사용자").fill("공유 공간에서 일하는 사람");
   await page.getByLabel("어떤 불편을 해결하나요?").fill(valid.problem);
   await page.getByLabel("어떻게 해결할 수 있나요?").fill(valid.solution);
   await page.getByRole("button",{name:"아이디어 공개하기"}).click();
@@ -64,6 +66,7 @@ test("DB 편집·삭제와 로그아웃은 기존 proof-v1 원문을 변경하�
   const id=state.ideas[0].id;
   await page.getByRole("link",{name:"아이디어 수정",exact:true}).click();
   await page.getByLabel("아이디어 이름").fill("수정된 함께 쓰는 집중 도구");
+  await page.getByLabel("변경 사유").fill("제목을 명확하게 다듬었습니다.");
   await page.getByRole("button",{name:"저장하기",exact:true}).click();
   await expect(page.getByRole("heading",{name:"수정된 함께 쓰는 집중 도구",exact:true})).toBeVisible();
   state.user={id:"22222222-2222-4222-8222-222222222222",displayName:"다른 사용자"};
@@ -74,7 +77,11 @@ test("DB 편집·삭제와 로그아웃은 기존 proof-v1 원문을 변경하�
   page.once("dialog",dialog=>void dialog.accept());
   await page.getByRole("button",{name:"삭제하기",exact:true}).click();
   await expect(page).toHaveURL(/\/ideas$/);
-  expect(state.ideas).toHaveLength(0);
+  expect(state.ideas[0].deletedAt).toBeTruthy();
+  await page.goto(`/ideas/${id}/edit`);
+  await page.getByRole("button",{name:"아이디어 복구"}).click();
+  await expect(page.getByRole("button",{name:"저장하기",exact:true})).toBeVisible();
+  expect(state.ideas[0].deletedAt).toBeUndefined();
   await page.getByRole("button",{name:"로그아웃",exact:true}).click();
   await expect(page.getByRole("link",{name:"로그인",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>localStorage.getItem("proof-v1"))).toBe(original);

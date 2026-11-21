@@ -30,12 +30,20 @@ export async function POST(request: NextRequest) {
   try {
     const {data:{user},error:authError} = await context.supabase.auth.getUser();
     if (authError || !user) return context.json({error:"로그인 후 아이디어를 등록할 수 있습니다."},401);
+    if (!user.email_confirmed_at) return context.json({error:"이메일 인증을 완료해주세요."},403);
     const validated = validateIdeaInput(await readBody(request));
     if (validated.error) return context.json({error:validated.error},400);
-    // No author_id in request payload or INSERT: DB default+trigger bind auth.uid().
-    const {data,error} = await context.supabase.from("ideas").insert(validated.data!).select(publicIdeaSelection).single();
+    const input = validated.data!;
+    if (!input.summary || !input.target_audience || !input.development_stage) return context.json({error:"한 줄 소개, 대상 사용자, 개발 단계를 입력해주세요."},400);
+    const key = request.headers.get("idempotency-key");
+    if (key && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) return context.json({error:"등록 요청 식별자를 확인해주세요."},400);
+    const {data:id,error:writeError} = await context.supabase.rpc("write_idea_v2",{target:null,expected_revision:null,
+      input:{...input, ...(key ? {client_request_id:key} : {})},change_kind:"minor",reason:"최초 등록"});
+    if (writeError || !id) return context.json({error:"아이디어를 저장하지 못했습니다. Phase 2 스키마와 입력을 확인해주세요."},writeError?.code==="42501" ? 403 : writeError?.code==="22023" ? 400 : 503);
+    const {data,error} = await context.supabase.from("ideas").select(publicIdeaSelection).eq("id",id).single();
     if (error || !data) return context.json({error:"아이디어를 저장하지 못했습니다. DB 연결과 접근 권한을 확인해주세요."},error?.code==="42501" ? 403 : 503);
     if (data.author_id !== user.id) return context.json({error:"작성자 검증에 실패했습니다."},403);
-    return context.json({idea:toIdea(data)},201);
+    const [idea] = await withReviewMetrics(context,[toIdea(data)]);
+    return context.json({idea},201);
   } catch {return context.json({error:"아이디어 등록 요청을 처리할 수 없습니다."},400);}
 }

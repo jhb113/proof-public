@@ -173,6 +173,8 @@ test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/ideas/new");
   await page.getByLabel("아이디어 이름").fill("테스트용 소음 없는 집중 도구");
+  await page.getByLabel("한 줄 소개").fill("소리 없이 집중 시간을 확인하는 도구");
+  await page.getByLabel("대상 사용자").fill("공유 오피스에서 집중하는 사람");
   await page
     .getByLabel("어떤 불편을 해결하나요?")
     .fill("공유 오피스에서 알림 소리 때문에 집중하기 어렵습니다.");

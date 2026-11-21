@@ -12,6 +12,5 @@ export async function GET(request: NextRequest) {
   return context.json({
     reviews: data.map(row => ({ideaId: "db-" + row.idea_id, good: row.good})),
     helpful,
-    reputation: data.length * 10 + helpful * 5,
   });
 }

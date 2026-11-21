@@ -16,14 +16,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { evaluators, ideas, type Idea } from "@/lib/mock";
 import { getIdeaConditions } from "@/lib/idea-validation";
-import type { IdeaSample } from "@/lib/ideas/types";
+import type { DatabaseIdea } from "@/lib/ideas/types";
 
 import { tierFor, seededReview } from "@/lib/reputation";
 
 import type { IdeaReview } from "@/lib/ideas/reviews";
 type Props = {
-  idea: Idea & { deepReviews: number; sample?: IdeaSample };
-  reviews: IdeaReview[];
+  idea: Idea & { deepReviews: number } & Partial<DatabaseIdea>;
+  reviews: (IdeaReview & { canEdit?:boolean; canDelete?:boolean; editCount?:number })[];
   evaluationDisabled?: boolean;
   transitionsDisabled?: boolean;
   demoMetrics?: boolean;
@@ -32,6 +32,8 @@ type Props = {
   applied: boolean;
   onLike: () => void;
   onHelpful: (key: string) => void;
+  onEditReview?: (review: IdeaReview) => void;
+  onDeleteReview?: () => void;
   onEvaluate: () => void;
   onApply: () => void;
   onFindInvestor: () => void;
@@ -52,6 +54,8 @@ export function IdeaDetail({
   applied,
   onLike,
   onHelpful,
+  onEditReview,
+  onDeleteReview,
   onEvaluate,
   onApply,
   onFindInvestor,
@@ -86,7 +90,7 @@ export function IdeaDetail({
           </span>}
         </div>
         <h1>{i.title}</h1>
-        {i.sample ? <p>{i.sample.summary}</p> : !story && <p>{i.description}</p>}
+        {(i.summary || i.sample?.summary) ? <p>{i.summary || i.sample?.summary}</p> : !story && <p>{i.description}</p>}
         <div className="idea-byline">
           <span className="avatar">{i.creator.slice(0, 2)}</span>
           <b>{i.creator}</b>
@@ -132,7 +136,7 @@ export function IdeaDetail({
         <div className="idea-story-column">
           <figure className="idea-concept">
             <Image
-              src={i.image}
+              src={i.mediaUrls?.[0] || i.image}
               alt={i.title + " 사용 환경 컨셉 이미지"}
               width={1200}
               height={700}
@@ -143,13 +147,19 @@ export function IdeaDetail({
               }}
             />
             <figcaption>
-              {i.sample ? "사용 상황을 보여주는 참고 이미지입니다. 실제 제작 결과물 사진은 아닙니다." : "아이디어의 사용 환경을 보여주는 컨셉 이미지입니다."}
+              {i.sample ? "사용 상황을 보여주는 참고 이미지입니다. 실제 제작 결과물 사진은 아닙니다." : i.mediaUrls?.length ? "작성자가 첨부한 이미지입니다." : "아이디어의 사용 환경을 보여주는 컨셉 이미지입니다."}
             </figcaption>
           </figure>
           <section className="idea-about">
             <h2>어떤 아이디어인가요?</h2>
             {story ? <dl className="editorial-story"><dt>해결하려는 문제</dt><dd>{story.problem}</dd><dt>제안하는 해결 방법</dt><dd>{story.solution}</dd></dl> : <p>{i.description}</p>}
-            {i.sample && <dl className="editorial-story"><dt>대상 사용자</dt><dd>{i.sample.targetAudience}</dd><dt>개발 단계</dt><dd>{i.sample.developmentStage}</dd></dl>}
+            {(i.targetAudience || i.sample?.targetAudience || i.developmentStage || i.sample?.developmentStage) && <dl className="editorial-story">
+              {(i.targetAudience || i.sample?.targetAudience) && <><dt>대상 사용자</dt><dd>{i.targetAudience || i.sample?.targetAudience}</dd></>}
+              {(i.developmentStage || i.sample?.developmentStage) && <><dt>개발 단계 · 작성자 자가 신고</dt><dd>{i.developmentStage || i.sample?.developmentStage}</dd></>}
+            </dl>}
+            {i.details && <p className="whitespace-pre-wrap">{i.details}</p>}
+            {i.evidenceUrl?.startsWith("https://") && <p><a className="underline" href={i.evidenceUrl} target="_blank" rel="noopener noreferrer">작성자가 첨부한 참고 자료</a></p>}
+            {i.mediaUrls?.slice(1).map((url,n) => <Image key={url} src={url} alt={`추가 첨부 이미지 ${n+1}`} width={900} height={600} unoptimized />)}
             <div className="idea-question">
               <MessageCircle size={19} />
               <p>
@@ -194,6 +204,11 @@ export function IdeaDetail({
                   <ThumbsUp size={14} /> 도움이 됐어요 {r.helpfulCount ?? 0}
                 </button>
                 {(r.mine ?? !r.id) && <small className="self-helpful-note">내 평가에는 Helpful을 누를 수 없어요.</small>}
+                {r.mine && <div className="flex flex-wrap gap-2 mt-3">
+                  {r.canEdit && <Button type="button" variant="outline" size="sm" onClick={() => onEditReview?.(r)}>평가 수정</Button>}
+                  {r.canDelete && <Button type="button" variant="outline" size="sm" onClick={onDeleteReview}>평가 삭제</Button>}
+                  {!!r.editCount && <span className="muted">수정 {r.editCount}회</span>}
+                </div>}
               </article>
             ))}
             {hasSeedReviews &&

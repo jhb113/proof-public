@@ -11,6 +11,6 @@ export async function GET(request: NextRequest) {
     const {data:profile,error:profileError} = await context.supabase.from("profiles").select("display_name").eq("id",user.id).maybeSingle();
     if (profileError) return context.json({configured:true,user:null,error:"계정 프로필을 조회할 수 없습니다. DB 마이그레이션과 권한을 확인해주세요."},503);
     if (!profile) return context.json({configured:true,user:null,error:"계정 프로필이 아직 준비되지 않았습니다. 가입 시 프로필 생성 설정을 확인해주세요."},409);
-    return context.json({configured: true,user:{id:user.id,email:user.email,displayName:profile.display_name}});
+    return context.json({configured: true,user:{id:user.id,email:user.email,displayName:profile.display_name,emailConfirmed:!!user.email_confirmed_at}});
   } catch {return context.json({configured:true,user:null,error:"인증 서버에 연결할 수 없습니다."},503);}
 }

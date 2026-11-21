@@ -16,7 +16,9 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
   if (!context) return unavailable();
   const {data, error} = await context.supabase.rpc("idea_review_summary", {target_idea: ideaId});
   if (error) return context.json({error: "평가를 불러오지 못했습니다. DB 연결과 마이그레이션을 확인해주세요."}, 503);
-  return context.json({reviews: data.map(({helpful_count, ...review}) => ({...review, helpfulCount: helpful_count, ideaId:id}))});
+  return context.json({reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,...review}) => ({
+    ...review, helpfulCount:helpful_count,ideaId:id,updatedAt:updated_at,editCount:edit_count,editableUntil:editable_until,canEdit:can_edit,canDelete:can_delete,
+  }))});
 }
 
 async function mutate(request: NextRequest, {params}: RouteContext) {
@@ -30,18 +32,42 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
   const {supabase, json} = context;
   const {data: {user}, error: authError} = await supabase.auth.getUser();
   if (authError || !user) return json({error: "로그인 후 참여할 수 있습니다."}, 401);
-  const body = await readBody(request).catch(() => null);
-  if (request.method === "POST") {
+  if (!user.email_confirmed_at) return json({error:"이메일 인증을 완료해주세요."},403);
+  const body = request.method === "DELETE" ? null : await readBody(request).catch(() => null);
+  if (request.method === "POST" || request.method === "PUT") {
     const review = parseReview(body);
     if (!review) return json({error: "평가 항목과 의견의 길이를 확인해주세요."}, 400);
     const {data: idea, error: lookupError} = await supabase.from("ideas").select("author_id").eq("id", ideaId).eq("visibility", "published").maybeSingle();
     if (lookupError) return json({error: "아이디어를 조회하지 못했습니다."}, 503);
     if (!idea) return json({error: "공개 아이디어를 찾을 수 없습니다."}, 404);
     if (idea.author_id === user.id) return json({error: "자신의 아이디어는 평가할 수 없습니다."}, 403);
+    const sample = await supabase.from("idea_samples").select("allow_reviews").eq("idea_id",ideaId).maybeSingle();
+    if (sample.error) return json({error:"샘플 평가 정책을 확인하지 못했습니다."},503);
+    if (sample.data?.allow_reviews === false) return json({error:"샘플 프로젝트는 평가가 보류되어 있습니다."},403);
+    if (request.method === "PUT") {
+      const {data:active,error:activeError} = await supabase.from("ideas").select("current_version").eq("id",ideaId).maybeSingle();
+      if (activeError || !active?.current_version) return json({error:"현재 버전을 확인할 수 없습니다."},503);
+      const {data,error}=await supabase.from("idea_reviews").update(review).eq("idea_id",ideaId).eq("idea_version",active.current_version)
+        .eq("author_id",user.id).is("deleted_at",null).select("id").maybeSingle();
+      if (error) return json({error:error.code==="P0001"?"작성 후 30일 이내 최대 3회까지 수정할 수 있습니다.":"평가를 수정하지 못했습니다."},error.code==="P0001"?409:error.code==="42501"?403:503);
+      if (!data) return json({error:"수정할 내 평가를 찾을 수 없습니다."},404);
+      return json({saved:true});
+    }
     const {error} = await supabase.from("idea_reviews").insert({idea_id: ideaId, ...review});
     if (error?.code === "23505") return json({error: "이미 평가한 아이디어입니다."}, 409);
     if (error) return json({error: "평가를 저장하지 못했습니다."}, error.code === "42501" ? 403 : 503);
     return json({saved: true}, 201);
+  }
+  if (request.method === "DELETE") {
+    const {data:own,error:lookupError}=await supabase.from("idea_reviews").select("id").eq("idea_id",ideaId)
+      .eq("author_id",user.id).is("deleted_at",null).order("idea_version",{ascending:false}).limit(1).maybeSingle();
+    if (lookupError) return json({error:"내 평가를 조회하지 못했습니다."},503);
+    if (!own) return json({error:"삭제할 내 평가를 찾을 수 없습니다."},404);
+    const {data,error}=await supabase.from("idea_reviews").update({deleted_at:new Date().toISOString()})
+      .eq("id",own.id).eq("author_id",user.id).is("deleted_at",null).select("id").maybeSingle();
+    if (error) return json({error:"평가를 삭제하지 못했습니다."},error.code==="42501"?403:503);
+    if (!data) return json({error:"삭제할 내 평가를 찾을 수 없습니다."},404);
+    return json({saved:true});
   }
   if (!body || typeof body !== "object" || !("reviewId" in body) || !("marked" in body) ||
       Object.keys(body).length !== 2 || typeof body.reviewId !== "string" || !uuid.test(body.reviewId) || typeof body.marked !== "boolean") {
@@ -60,3 +86,5 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
 
 export const POST = mutate;
 export const PATCH = mutate;
+export const PUT = mutate;
+export const DELETE = mutate;
