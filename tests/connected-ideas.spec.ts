@@ -46,6 +46,9 @@ test("실제 Supabase A/B: 초안·공개·평가·Helpful·삭제 복구",async
     await expect(page.getByText(edited.good,{exact:true})).toBeVisible();
     await page.reload();
     await expect(page.getByText(edited.good,{exact:true})).toBeVisible();
+    expect((await b.request.post("/api/auth/logout",{headers,data:{}})).status()).toBe(200);
+    expect((await b.request.post("/api/auth/login",{headers,data:{email:emailB,password:passwordB}})).status()).toBe(200);
+    expect((await (await b.request.get(reviews)).json()).reviews[0]).toMatchObject({good:edited.good,mine:true,editCount:1});
     expect((await b.request.delete(reviews,{headers})).status()).toBe(200);
     expect((await (await anon.request.get(reviews)).json()).reviews).toEqual([]);
     expect((await (await anon.request.get(path)).json()).idea.evaluations).toBe(0);

@@ -17,6 +17,11 @@ alter table public.idea_reviews
 alter table public.idea_reviews
   add constraint idea_reviews_one_per_version unique (idea_id, idea_version, author_id);
 
+-- Production can use column-scoped SELECT grants. Invoker metrics and owner
+-- lookups must also be able to read the new lifecycle columns.
+grant select (idea_version, updated_at, edit_count, deleted_at)
+  on public.idea_reviews to anon, authenticated;
+
 create index idea_reviews_current_active_idx
   on public.idea_reviews (idea_id, idea_version, created_at desc)
   where deleted_at is null;
