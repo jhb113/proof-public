@@ -28,8 +28,16 @@ export async function POST(request: NextRequest) {
     if (password.length < 8 || password.length > 72 || password !== body.confirmPassword) return context.json({ error: "8~72자의 새 비밀번호와 확인 값이 일치해야 합니다." }, 400);
     const { error } = await context.supabase.auth.updateUser({ password });
     if (error) return context.json({ error: "비밀번호를 변경하지 못했습니다. 기존과 다른 안전한 비밀번호를 입력하거나 새 링크를 요청해주세요." }, 400);
-    await context.supabase.auth.signOut({ scope: "local" });
+    try {
+      const { error: logoutError } = await context.supabase.auth.signOut({ scope: "local" });
+      if (logoutError) console.warn("[auth-recovery] session revocation failed", { status: logoutError.status ?? 0 });
+    } catch { console.warn("[auth-recovery] session revocation transport failed"); }
     const response = context.json({ ok: true });
+    // A successful password update remains successful even if remote logout
+    // fails. Always remove the browser's session and recovery cookies.
+    for (const cookie of request.cookies.getAll()) {
+      if (/^sb-.+-auth-token(?:\.\d+)?$/.test(cookie.name)) response.cookies.set(cookie.name, "", { ...recoveryCookieOptions, maxAge: 0 });
+    }
     response.cookies.set(recoveryCookie, "", { ...recoveryCookieOptions, maxAge: 0 });
     return response;
   } catch { return context.json({ error: "변경 요청을 처리할 수 없습니다. 잠시 후 다시 시도해주세요." }, 400); }

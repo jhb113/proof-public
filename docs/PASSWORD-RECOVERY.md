@@ -32,8 +32,8 @@ PKCE 검증자는 요청 브라우저의 HttpOnly 쿠키에 보관된다. 다른
 ## 2026-11-21 검증 기록
 
 - `npm run build`, `npm run typecheck`, `npm run lint`: 통과.
-- 격리된 Auth/실제 SDK 서버 통합 검사: 4개 시나리오 통과.
+- 격리된 Auth/실제 SDK 서버 통합 검사: 4개 시나리오 통과. 로그아웃 HTTP 503 장애 모드에서도 같은 4개 시나리오 통과.
 - Production 빌드의 공개 계정·IDEA·평가·Helpful·거래 상태·복구 Playwright: 18 통과, 1 건너뜀(연결 미설정 환경 전용).
-- 전체 테스트를 모드 구분 없이 실행한 초기 검사와 개발 서버의 Mock 전체 검사는 실패했다. 공개용/데모용 전제가 다르고 개발 서버 검사에서 화면 반복 로딩이 발생했다. 이를 전체 E2E 통과로 보고하지 않는다. 이번 변경의 공개 서비스 관련 검사는 안정된 Production 빌드에서 재실행해 통과했다. 기존 Mock 상거래 UI 전체는 이번 배포의 통과 근거에 포함하지 않는다.
+- 모드를 섞은 초기 전체 검사 및 Turbopack 개발 서버 검사에는 실패가 있었다. 공개 서비스는 Production 빌드에서 위 18개 검사를 재실행했다. 기존 Mock 기능은 `NEXT_PUBLIC_PROOF_DEMO=1 next dev --webpack --port 3019` 서버와 `PROOF_TEST_DEMO=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:3019 npx playwright test tests/commerce-discovery.spec.ts tests/investors.spec.ts tests/marketplace.spec.ts tests/marketplace-state.spec.ts tests/proof.spec.ts tests/reputation.spec.ts --workers=1`로 분리해 **21개 모두 통과**했다. 모바일·평가·Helpful·리워드 후원·Marketplace·투자 관심 흐름을 포함한다.
 - 실제 Supabase 사전 조회: 활성 IDEA 11, 활성 평가 1, Helpful 1, 계정 4. 데이터 변경 SQL 없음.
 - 기존 일반 회원의 비밀번호 변경 및 수신함 접근은 자동 검사에서 수행하지 않았다.

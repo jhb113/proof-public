@@ -29,7 +29,7 @@ const auth = createServer(async (req, res) => {
     if (req.method === 'PUT') { password = body.password; updates++; user.updated_at = new Date().toISOString(); }
     return reply(200, user);
   }
-  if (url.pathname.endsWith('/logout')) return reply(200, {});
+  if (url.pathname.endsWith('/logout')) return process.env.PROOF_TEST_LOGOUT_FAILURE === '1' ? reply(503, { msg: 'Fixture logout unavailable' }) : reply(200, {});
   return reply(404, {});
 });
 auth.listen(54329, '127.0.0.1'); await once(auth, 'listening');

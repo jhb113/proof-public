@@ -16,6 +16,11 @@ export async function POST(request: NextRequest) {
   redirectTo.searchParams.set("next", "/auth/reset-password");
   // Auth handles delivery limits. Do not reveal whether an address exists, is
   // rate limited, or is rejected by the mail provider.
-  try { await context.supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectTo.toString() }); } catch { /* Same response for every address. */ }
+  try {
+    const { error } = await context.supabase.auth.resetPasswordForEmail(email, { redirectTo: redirectTo.toString() });
+    // Operational diagnostics without email, tokens, redirect queries or provider
+    // messages. Keep client responses identical to prevent account enumeration.
+    if (error) console.warn("[auth-recovery] delivery request failed", { status: error.status ?? 0 });
+  } catch { console.warn("[auth-recovery] delivery transport failed"); }
   return context.json({ ok: true, message: "가입된 이메일이라면 재설정 안내가 발송됩니다. 잠시 후 스팸함도 확인해주세요." });
 }
