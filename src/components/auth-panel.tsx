@@ -192,6 +192,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
                   ? "이메일로 로그인"
                   : "이메일로 회원가입"}
             </Button>
+            {mode === "login" && <Link href="/auth/forgot-password">비밀번호 찾기</Link>}
             <p className="auth-privacy">계정 정보는 아이디어 작성자 확인과 활동 기록에만 사용됩니다.</p>
             <p className="auth-alternate">
               {mode === "login" ? "처음 오셨나요?" : "이미 계정이 있나요?"}{" "}
