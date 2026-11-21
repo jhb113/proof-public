@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { issueRecovery, validRecovery, recoveryLifetime, issueRecoveryWait, recoveryWait } from "../src/lib/auth/recovery";
+import { issueRecovery, validRecovery, recoveryLifetime, issueRecoveryWait, recoveryWait, issuePkce, readPkce, recoveryPause } from "../src/lib/auth/recovery";
 import { installBackendFixture } from "./helpers/backend-fixture";
 
 test("복구 증명은 만료·변조·다른 계정·다른 세션을 거부한다", () => {
@@ -17,7 +17,24 @@ test("복구 증명은 만료·변조·다른 계정·다른 세션을 거부한
     expect(recoveryWait(wait, now)).toBe(60);
     expect(recoveryWait(wait + "x", now)).toBe(0);
     expect(recoveryWait(wait, now + 60000)).toBe(0);
+    const state = [{ name: "sb-test-auth-token-flow-test_flow-code-verifier", value: "test-only-verifier" }];
+    const signed = issuePkce("test_flow",state,now);
+    expect(readPkce(signed,"test_flow",now)).toEqual(state);
+    expect(readPkce(signed,"other_flow",now)).toEqual([]);
+    expect(readPkce(signed + "x","test_flow",now)).toEqual([]);
+    expect(readPkce(signed,"test_flow",now+3600000)).toEqual([]);
   } finally { if (previous === undefined) delete process.env.PROOF_RECOVERY_SECRET; else process.env.PROOF_RECOVERY_SECRET = previous; }
+});
+
+test("프로젝트 전체 일시정지는 설정 시각에 만료되고 잘못된 값은 차단한다", () => {
+  const previous = process.env.PROOF_RECOVERY_PAUSED_UNTIL;
+  try {
+    process.env.PROOF_RECOVERY_PAUSED_UNTIL = "2026-11-21T14:22:00Z";
+    expect(recoveryPause(Date.parse("2026-11-21T14:21:00Z"))).toBe(60);
+    expect(recoveryPause(Date.parse("2026-11-21T14:22:00Z"))).toBe(0);
+    process.env.PROOF_RECOVERY_PAUSED_UNTIL = "invalid";
+    expect(recoveryPause()).toBe(3600);
+  } finally { if (previous === undefined) delete process.env.PROOF_RECOVERY_PAUSED_UNTIL; else process.env.PROOF_RECOVERY_PAUSED_UNTIL = previous; }
 });
 
 test("로그인에서 비밀번호 찾기 및 가입 여부를 숨기는 요청 안내 (UI fixture)", async ({ page }) => {
@@ -84,4 +101,24 @@ test("발송 거부는 성공으로 표시하지 않고 재요청 대기를 유�
   await expect(page.getByRole("button", { name: /다시 요청까지/ })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole("button", { name: /다시 요청까지/ })).toBeDisabled();
+});
+
+test("이전 접수 안내는 다음 제한 오류가 발생하면 사라진다 (UI fixture)", async ({ page }) => {
+  await installBackendFixture(page, null);
+  await page.clock.install();
+  let requests = 0;
+  await page.route("**/api/auth/forgot-password", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { retryAfterSeconds: 0 } });
+    requests++;
+    return requests === 1 ? route.fulfill({ status: 202, json: { delivery: "unconfirmed", retryAfterSeconds: 1, message: "메일 발송 여부는 확인되지 않았습니다." } }) : route.fulfill({ status: 429, json: { error: "메일 서비스 요청이 제한됐습니다.", retryAfterSeconds: 60 } });
+  });
+  await page.goto("/auth/forgot-password");
+  await page.getByLabel("이메일", { exact: true }).fill("fixture@example.com");
+  await page.getByRole("button", { name: "재설정 메일 요청" }).click();
+  await expect(page.getByText("메일 발송 여부는 확인되지 않았습니다.",{exact:true})).toBeVisible();
+  await page.clock.runFor(1500);
+  await page.getByRole("button", { name: "재설정 메일 요청" }).click();
+  await expect(page.locator(".backend-error")).toContainText("제한");
+  await expect(page.getByText("메일 발송 여부는 확인되지 않았습니다.",{exact:true})).toHaveCount(0);
+  await expect(page.locator(".backend-success")).toHaveCount(0);
 });

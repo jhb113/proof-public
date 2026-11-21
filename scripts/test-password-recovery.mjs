@@ -49,7 +49,7 @@ try {
   const missing = await post('/api/auth/reset-password', { password: 'fixture-new-password', confirmPassword: 'fixture-new-password' }); assert.equal(missing.status(), 401);
   console.log('PASS: no recovery session cannot change a password');
   const known = await post('/api/auth/forgot-password', { email: user.email }); const knownBody = await known.json(); acceptedDelivery = delivery;
-  assert.equal(known.status(), 200);
+  assert.equal(known.status(), 202);
   const anonymous = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin } });
   const unknown = await anonymous.post('/api/auth/forgot-password', { data: { email: 'unknown@example.com' } }); assert.deepEqual(await unknown.json(), knownBody); await anonymous.dispose();
   assert.equal(new URL(acceptedDelivery.redirect).origin, origin);
@@ -60,15 +60,28 @@ try {
   const state = await client.storageState(); const pkceBefore = state.cookies.filter(cookie => cookie.name !== 'proof-recovery-wait');
   await client.dispose(); client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin }, storageState: { ...state, cookies: pkceBefore } });
   refuseDelivery = 429;
-  const refused = await post('/api/auth/forgot-password', { email: user.email }); assert.equal(refused.status(), 429); assert.equal(refused.headers()['retry-after'], '3600'); assert.equal((await refused.json()).ok, undefined);
-  assert.deepEqual((await client.storageState()).cookies.filter(cookie => cookie.name !== 'proof-recovery-wait'), pkceBefore);
-  assert.equal((await (await client.get('/api/auth/forgot-password')).json()).retryAfterSeconds, 3600);
-  await client.dispose(); client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin }, storageState: { ...state, cookies: pkceBefore } });
+  const refused = await post('/api/auth/forgot-password', { email: user.email }); assert.equal(refused.status(), 202); assert.deepEqual(await refused.json(), knownBody);
+  for (const cookie of pkceBefore) assert.deepEqual((await client.storageState()).cookies.find(value => value.name === cookie.name), cookie);
+  assert.ok((await (await client.get('/api/auth/forgot-password')).json()).retryAfterSeconds > 0);
+  const afterRefusal = await client.storageState();
+  await client.dispose(); client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin }, storageState: { ...afterRefusal, cookies: afterRefusal.cookies.filter(cookie => cookie.name !== 'proof-recovery-wait') } });
   refuseDelivery = 503;
-  const unavailable = await post('/api/auth/forgot-password', { email: user.email }); assert.equal(unavailable.status(), 503); assert.equal((await unavailable.json()).ok, undefined);
-  assert.deepEqual((await client.storageState()).cookies.filter(cookie => cookie.name !== 'proof-recovery-wait'), pkceBefore);
+  const unavailable = await post('/api/auth/forgot-password', { email: user.email }); assert.equal(unavailable.status(), 202); assert.deepEqual(await unavailable.json(), knownBody);
+  for (const cookie of pkceBefore) assert.deepEqual((await client.storageState()).cookies.find(value => value.name === cookie.name), cookie);
+  for (let retry=0; retry<5; retry++) {
+    const previousState = await client.storageState(); await client.dispose();
+    client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin }, storageState: { ...previousState, cookies: previousState.cookies.filter(cookie => cookie.name !== 'proof-recovery-wait') } });
+    assert.equal((await post('/api/auth/forgot-password', { email: user.email })).status(), 202);
+  }
+  console.log('PASS: repeated failed requests cannot evict the first link verifier; success/rejection responses remain identical');
+  const capState = await client.storageState(); await client.dispose();
+  client = await request.newContext({ baseURL: origin, extraHTTPHeaders: { origin }, storageState: { ...capState, cookies: capState.cookies.filter(cookie => cookie.name !== 'proof-recovery-wait') } });
+  const beforeCap = recoveryRequests;
+  assert.equal((await post('/api/auth/forgot-password', { email: user.email })).status(), 429);
+  assert.equal(recoveryRequests,beforeCap);
+  assert.ok((await (await client.get('/api/auth/forgot-password')).json()).retryAfterSeconds > 3500);
   refuseDelivery = 0;
-  console.log('PASS: local cooldown skips mail; upstream 429 is reported without replacing existing PKCE cookies');
+  console.log('PASS: local cooldown skips mail; per-address failure is not presented as delivery success');
   const callback = new URL(acceptedDelivery.redirect); callback.searchParams.set('code', 'valid-fixture-code');
   const result = await client.get(callback.toString(), { maxRedirects: 0 }); assert.equal(result.status(), 307); assert.equal(result.headers().location, origin + '/auth/reset-password');
   assert.equal((await client.get('/api/auth/reset-password')).status(), 200);
