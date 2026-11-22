@@ -2,8 +2,23 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { readBytes, requestOrigin } from "@/lib/server/http";
 import { requestClient, unavailable } from "@/lib/supabase/server";
+import { maxIdeaImages, storageImagePath } from "@/lib/ideas/rich-content";
 
 const maxBytes = 4 * 1024 * 1024;
+
+export async function GET(request: NextRequest) {
+  const context = requestClient(request);
+  if (!context) return unavailable();
+  const requested = request.nextUrl.searchParams.getAll("path");
+  const paths = [...new Set(requested)];
+  if (!requested.length || requested.length > maxIdeaImages || paths.length !== requested.length || paths.some(path => !storageImagePath.test(path)))
+    return context.json({error:"이미지 경로를 확인해주세요."},400);
+  const {data,error} = await context.supabase.storage.from("idea-media").createSignedUrls(paths,120);
+  if (error) return context.json({error:"조회할 수 없는 이미지가 포함되어 있습니다."},403);
+  const urls = Object.fromEntries((data ?? []).flatMap(item => item.signedUrl ? [[item.path,item.signedUrl]] : []));
+  if (Object.keys(urls).length !== paths.length) return context.json({error:"조회할 수 없는 이미지가 포함되어 있습니다."},403);
+  return context.json({urls});
+}
 
 export async function POST(request: NextRequest) {
   const context = requestClient(request);
@@ -24,5 +39,7 @@ export async function POST(request: NextRequest) {
   const path = user.id + "/" + randomUUID() + "." + extension;
   const {error} = await context.supabase.storage.from("idea-media").upload(path, bytes, {contentType:type!,upsert:false});
   if (error) return context.json({error:"이미지를 저장할 수 없습니다. Storage 설정을 확인해주세요."},503);
-  return context.json({path},201);
+  const {data:signed,error:signError} = await context.supabase.storage.from("idea-media").createSignedUrl(path,120);
+  if (signError || !signed?.signedUrl) return context.json({error:"이미지는 저장됐지만 미리보기 URL을 만들지 못했습니다.",path},503);
+  return context.json({path,url:signed.signedUrl},201);
 }
