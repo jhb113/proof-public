@@ -8,7 +8,9 @@ const evaluation={needed:"필요함",purchase:"구매/사용할 생각 있음",p
 
 test("실제 Supabase A/B: 초안·공개·평가·Helpful·삭제 복구",async({browser,baseURL})=>{
   test.skip(!enabled,"이메일 확인을 마친 전용 A/B 계정과 명시적 실행 플래그가 필요합니다.");
-  const a=await browser.newContext({baseURL}),b=await browser.newContext({baseURL}),anon=await browser.newContext({baseURL});
+  const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const contextOptions={baseURL,...(bypass ? {extraHTTPHeaders:{"x-vercel-protection-bypass":bypass,"x-vercel-set-bypass-cookie":"true"}} : {})};
+  const a=await browser.newContext(contextOptions),b=await browser.newContext(contextOptions),anon=await browser.newContext(contextOptions);
   const headers={Origin:new URL(baseURL!).origin};
   let path:string|undefined;
   try {

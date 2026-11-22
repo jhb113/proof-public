@@ -7,7 +7,9 @@ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 
 test("실제 Supabase 편집기: JSON·Storage·초안 RLS·교체·이력·평가 보존",async({browser,baseURL})=>{
   test.skip(!enabled,"인증된 전용 A/B와 명시적 연결 테스트 플래그가 필요합니다.");
-  const a=await browser.newContext({baseURL}),b=await browser.newContext({baseURL}),anon=await browser.newContext({baseURL});
+  const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const contextOptions={baseURL,...(bypass ? {extraHTTPHeaders:{"x-vercel-protection-bypass":bypass,"x-vercel-set-bypass-cookie":"true"}} : {})};
+  const a=await browser.newContext(contextOptions),b=await browser.newContext(contextOptions),anon=await browser.newContext(contextOptions);
   const headers={Origin:new URL(baseURL!).origin};
   let ideaId:string|undefined,reviewId:string|undefined;
   try {
