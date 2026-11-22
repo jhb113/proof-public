@@ -17,6 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { evaluators, ideas, type Idea } from "@/lib/mock";
 import { getIdeaConditions } from "@/lib/idea-validation";
 import type { DatabaseIdea } from "@/lib/ideas/types";
+import { RichIdeaContent } from "@/components/rich-idea-content";
 
 import { tierFor, seededReview } from "@/lib/reputation";
 
@@ -136,7 +137,7 @@ export function IdeaDetail({
         <div className="idea-story-column">
           <figure className="idea-concept">
             <Image
-              src={i.mediaUrls?.[0] || i.image}
+              src={(i.coverPath ? i.mediaUrlsByPath?.[i.coverPath] : undefined) || (!i.richContent ? i.mediaUrls?.[0] : undefined) || i.image}
               alt={i.title + " 사용 환경 컨셉 이미지"}
               width={1200}
               height={700}
@@ -157,9 +158,9 @@ export function IdeaDetail({
               {(i.targetAudience || i.sample?.targetAudience) && <><dt>대상 사용자</dt><dd>{i.targetAudience || i.sample?.targetAudience}</dd></>}
               {(i.developmentStage || i.sample?.developmentStage) && <><dt>개발 단계 · 작성자 자가 신고</dt><dd>{i.developmentStage || i.sample?.developmentStage}</dd></>}
             </dl>}
-            {i.details && <p className="whitespace-pre-wrap">{i.details}</p>}
+            {i.richContent ? <RichIdeaContent content={i.richContent} imageUrls={i.mediaUrlsByPath}/> : i.details && <p className="whitespace-pre-wrap">{i.details}</p>}
             {i.evidenceUrl?.startsWith("https://") && <p><a className="underline" href={i.evidenceUrl} target="_blank" rel="noopener noreferrer">작성자가 첨부한 참고 자료</a></p>}
-            {i.mediaUrls?.slice(1).map((url,n) => <Image key={url} src={url} alt={`추가 첨부 이미지 ${n+1}`} width={900} height={600} unoptimized />)}
+            {!i.richContent && i.mediaUrls?.slice(1).map((url,n) => <Image key={url} src={url} alt={`추가 첨부 이미지 ${n+1}`} width={900} height={600} unoptimized />)}
             <div className="idea-question">
               <MessageCircle size={19} />
               <p>

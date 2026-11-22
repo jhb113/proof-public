@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Active across Home, IDEA, FUNDING, Marketplace, Investor Connect, accounts, dashboard, and shared overlays. Based on existing route and component behavior plus desktop/mobile browser captures.
+Active, updated 2026-11-21. Covers Home, IDEA, FUNDING, Marketplace, Investor Connect, accounts, dashboard, and shared overlays. Evidence includes production main `1a37a15`, the existing IDEA form/detail/API, `PROOF-POLICIES.md` §3, and desktop/mobile browser tests.
 
 ## Brand
 
@@ -32,6 +32,8 @@ Ink `#20271f`, subdued copy `#535c52`, rule `#d9dfd4`, warm surface `#f5f6f0`, a
 
 Reuse buttons, progress, tabs and dialogs with shared tokens. Use IDEA comparison rows, FUNDING image cards and reward selectors, Marketplace sale summaries, and Investor Connect business briefs. Use outlined or text controls for secondary actions and plain numeric metrics for comparison.
 
+IDEA free-form writing uses a document canvas with a wrapped formatting toolbar, the same `.rich-document` typography as the published story, and an independent cover image panel. Selecting an image reveals its replacement, movement, alignment, size, alternative text and caption controls. Uploads show preview/progress/retry. Autosave status distinguishes account storage from browser-only fallback. Restoring a previous draft is an explicit action, especially when its base revision differs.
+
 ## Accessibility
 
 Use visible keyboard focus, descriptive search labels, pressed states for category and like controls, and an expanded state for the mobile menu. Respect reduced motion.
@@ -39,6 +41,8 @@ Use visible keyboard focus, descriptive search labels, pressed states for catego
 ## Responsive behavior
 
 Stack the home feature and supporting projects on narrow screens. Keep the category rail scrollable and the metric rows readable. Present detail in one column with mobile jump links for rewards and evaluation. Use safe-area padding in fixed controls.
+
+At 390px, the editor toolbar wraps and selected image controls use a bottom inspector. Image percentage widths and alignment remain visible; tables scroll within the document instead of widening the page. The cover panel never removes a body image.
 
 ## Interaction states
 
@@ -50,7 +54,7 @@ Use short Korean text describing the next action. Public discovery displays publ
 
 ## Implementation constraints
 
-Use current Next.js components and locally available project photos. Hold API, database, data ownership, and Mock payment contracts fixed. Compare at 1440px and 390px and run existing E2E tests.
+Use current Next.js components and locally available project photos. Preserve data ownership, revision/review validity rules and Mock payment boundaries. The rich editor adds nullable JSON content and a cover path through an additive migration; legacy clients may omit both fields. Store Storage paths, never temporary signed URLs, in content or drafts. Compare at 1440px and 390px and run existing E2E tests.
 
 ## Open questions
 

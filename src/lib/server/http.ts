@@ -15,8 +15,8 @@ export function rejectCrossOrigin(request: NextRequest) {
   if (request.method !== "DELETE" && !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return noStore(NextResponse.json({error: "JSON 요청이 필요합니다."},{status:415}));
   return null;
 }
-export async function readBody(request: NextRequest): Promise<unknown> {
-  return JSON.parse((await readBytes(request, 65536)).toString("utf8"));
+export async function readBody(request: NextRequest, limit = 65536): Promise<unknown> {
+  return JSON.parse((await readBytes(request, limit)).toString("utf8"));
 }
 
 export async function readBytes(request: NextRequest, limit: number) {

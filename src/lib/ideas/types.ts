@@ -1,12 +1,16 @@
 import type { Idea } from "@/lib/mock";
+import type { RichDocument } from "@/lib/ideas/rich-content";
+import { maxIdeaImages, richMediaPaths, storageImagePath, validateRichContent } from "@/lib/ideas/rich-content";
 
 export type AuthUser = { id: string; email?: string; displayName: string; emailConfirmed?: boolean };
 export type SessionResponse = { configured: boolean; user: AuthUser | null; error?: string };
 export type IdeaInput = { title: string; problem: string; solution: string; category: string; visibility: "published" | "draft";
-  summary?: string; target_audience?: string; development_stage?: string; details?: string | null; evidence_url?: string | null; media_paths?: string[] };
+  summary?: string; target_audience?: string; development_stage?: string; details?: string | null; evidence_url?: string | null; media_paths?: string[];
+  content?: RichDocument | null; cover_path?: string | null };
 export type IdeaSample = { slug: string; summary: string; targetAudience: string; developmentStage: string; allowReviews: boolean };
 export type DatabaseIdea = Idea & { source: "database"; authorId: string; problem: string; solution: string; visibility: "published" | "draft"; updatedAt: string; sample?: IdeaSample;
-  summary?: string; targetAudience?: string; developmentStage?: string; details?: string; evidenceUrl?: string; mediaPaths?: string[]; mediaUrls?: string[]; revision?: number; version?: number; deletedAt?: string; canRestore?:boolean };
+  summary?: string; targetAudience?: string; developmentStage?: string; details?: string; evidenceUrl?: string; mediaPaths?: string[]; mediaUrls?: string[];
+  richContent?: RichDocument; coverPath?: string; mediaUrlsByPath?: Record<string,string>; revision?: number; version?: number; deletedAt?: string; canRestore?:boolean };
 export const developmentStages = ["아이디어 구상", "설계·디자인", "프로토타입 제작", "MVP·베타 테스트", "제품·서비스 출시"] as const;
 export const ideaCategories = ["생산성", "테크·가전", "홈리빙", "라이프스타일", "친환경", "푸드"] as const;
 export const databaseIdeaId = (id: string) => /^db-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.slice(3) : null;
@@ -15,7 +19,7 @@ export const safeNextPath = (value: unknown) => typeof value === "string" && val
 export function validateIdeaInput(value: unknown): {data: IdeaInput; error?: never} | {error: string; data?: never} {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {error: "아이디어 정보를 확인해주세요."};
   const input = value as Record<string, unknown>;
-  const allowed = ["title", "problem", "solution", "category", "visibility", "summary", "target_audience", "development_stage", "details", "evidence_url", "media_paths"];
+  const allowed = ["title", "problem", "solution", "category", "visibility", "summary", "target_audience", "development_stage", "details", "evidence_url", "media_paths", "content", "cover_path"];
   if (Object.keys(input).some(key => !allowed.includes(key))) return {error: "작성자나 서버 관리 필드는 변경할 수 없습니다."};
   const text = (key: string) => typeof input[key] === "string" ? input[key].trim() : "";
   const data = {title: text("title"), problem: text("problem"), solution: text("solution"), category: text("category"), visibility: input.visibility ?? "published"};
@@ -47,9 +51,26 @@ export function validateIdeaInput(value: unknown): {data: IdeaInput; error?: nev
   }
   if ("media_paths" in input) {
     const paths = input.media_paths;
-    if (!Array.isArray(paths) || paths.length > 4 || paths.some(path => typeof path !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(path)))
+    if (!Array.isArray(paths) || paths.length > maxIdeaImages || new Set(paths).size !== paths.length || paths.some(path => typeof path !== "string" || !storageImagePath.test(path)))
       return {error: "첨부 이미지 정보를 확인해주세요."};
     extra.media_paths = paths;
   }
+  if ("content" in input) {
+    if (input.content === null) extra.content = null;
+    else {
+      const content = validateRichContent(input.content);
+      if (content.error || !content.data) return {error:content.error ?? "상세 본문을 확인해주세요."};
+      extra.content = content.data;
+    }
+  }
+  if ("cover_path" in input) {
+    if (input.cover_path !== null && (typeof input.cover_path !== "string" || !storageImagePath.test(input.cover_path)))
+      return {error:"대표 이미지 정보를 확인해주세요."};
+    extra.cover_path = input.cover_path as string | null;
+  }
+  const mediaPaths = extra.media_paths;
+  const referenced = [...richMediaPaths(extra.content), ...(extra.cover_path ? [extra.cover_path] : [])];
+  if (referenced.length && (!mediaPaths || referenced.some(path => !mediaPaths.includes(path))))
+    return {error:"본문과 대표 이미지가 첨부 이미지 목록에 포함되어야 합니다."};
   return {data: {...data, visibility: data.visibility, ...extra}};
 }

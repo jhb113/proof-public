@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import { RichIdeaContent } from "@/components/rich-idea-content";
+import { legacyRichContent, richMediaPaths, richPlainText, validateRichContent, withRichImageIds, type RichDocument } from "@/lib/ideas/rich-content";
 import { ArrowLeft, ArrowRight, Database, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
@@ -16,6 +20,8 @@ import {
 
 type IdeaResult = { idea?: DatabaseIdea; error?: string; ok?: boolean; pending?: boolean };
 type HistoryItem = {revision:number;version:number;decision:string;reason:string;change_kind:string;created_at:string};
+type EditorDraft = {payload:Record<string,unknown>;baseRevision:number|null;updatedAt:string};
+const IdeaRichEditor = dynamic(()=>import("@/components/idea-rich-editor").then(module=>module.IdeaRichEditor),{ssr:false,loading:()=> <p role="status">편집기를 준비하고 있습니다.</p>});
 
 async function responseBody(response: Response): Promise<IdeaResult> {
   return ((await response.json().catch(() => null)) as IdeaResult | null) ?? {};
@@ -53,6 +59,107 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   const editing = Boolean(idea);
   const ownsIdea = Boolean(user && idea && user.id === idea.authorId);
   const nextPath = editing ? `/ideas/${idea!.id}/edit` : "/ideas/new";
+  const formRef = useRef<HTMLFormElement>(null);
+  const submitted = useRef(false);
+  const draftWrites = useRef<Promise<void>>(Promise.resolve());
+  const [content,setContent] = useState<RichDocument>(()=>idea?.richContent ? withRichImageIds(idea.richContent) : legacyRichContent(idea?.details,idea?.mediaPaths?.slice(1)));
+  const [coverPath,setCoverPath] = useState<string|null>(()=>idea?.richContent ? idea.coverPath ?? null : idea?.coverPath ?? idea?.mediaPaths?.[0] ?? null);
+  const [imageUrls,setImageUrls] = useState<Record<string,string>>(()=>idea?.mediaUrlsByPath ?? Object.fromEntries((idea?.mediaPaths ?? []).map((path,index)=>[path,idea?.mediaUrls?.[index] ?? ""])));
+  const [uploading,setUploading] = useState(false);
+  const [coverProgress,setCoverProgress] = useState<number|null>(null);
+  const [coverFile,setCoverFile] = useState<File|null>(null);
+  const [coverError,setCoverError] = useState("");
+  const [dirty,setDirty] = useState(0);
+  const [draftStatus,setDraftStatus] = useState("");
+  const [savedDraft,setSavedDraft] = useState<EditorDraft|null>(null);
+  const draftKey = idea?.id ?? "new";
+  const localKey = user ? `proof-editor-v1:${user.id}:${draftKey}` : "";
+  const capture = useCallback(()=>{
+    if (!formRef.current) return null;
+    const values = Object.fromEntries([...new FormData(formRef.current)].filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
+    return {...values,content,cover_path:coverPath,media_paths:[...new Set([...richMediaPaths(content),...(coverPath ? [coverPath] : [])])],details:richPlainText(content).slice(0,8000)};
+  },[content,coverPath]);
+  useEffect(()=>{
+    if (!localKey || loading || (editing && !ownsIdea)) return;
+    let active=true;
+    let local:EditorDraft|null=null;
+    try { const raw=localStorage.getItem(localKey); if(raw)local=JSON.parse(raw); } catch { /* Server draft remains available. */ }
+    fetch(`/api/ideas/editor-draft?key=${encodeURIComponent(draftKey)}`,{cache:"no-store"}).then(async response=>{
+      if(!response.ok)throw Error();
+      const result=await response.json();const remote=result.draft as EditorDraft|null;
+      const latest=remote && (!local || remote.updatedAt>local.updatedAt) ? remote : local;
+      if(active && latest?.payload)setSavedDraft(latest);
+    }).catch(()=>{if(active && local)setSavedDraft(local);});
+    return()=>{active=false;};
+  },[localKey,loading,editing,ownsIdea,draftKey]);
+  useEffect(()=>{
+    if (!dirty || !localKey || loading || submitted.current || (editing && !ownsIdea)) return;
+    const timer=window.setTimeout(async()=>{
+      const payload=capture();if(!payload)return;
+      const draft:EditorDraft={payload,baseRevision:idea?.revision ?? null,updatedAt:new Date().toISOString()};
+      let localSaved=false;
+      try {localStorage.setItem(localKey,JSON.stringify(draft));localSaved=true;}catch{ /* Quota or private mode. */ }
+      setDraftStatus(localSaved ? "이 브라우저에 임시 저장했습니다. 계정에 저장 중…" : "계정에 임시 저장 중…");
+      // Serialize writes so a slow older snapshot cannot overwrite newer input.
+      draftWrites.current=draftWrites.current.catch(()=>{}).then(async()=>{
+        if(submitted.current)return;
+        try {
+          const response=await fetch("/api/ideas/editor-draft",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:draftKey,payload,baseRevision:draft.baseRevision})});
+          if(!response.ok)throw Error();
+          setDraftStatus("내 계정에 자동 임시 저장했습니다. 공개된 내용은 바뀌지 않습니다.");
+        }catch{setDraftStatus(localSaved ? "브라우저에만 임시 저장했습니다. 서버 연결을 확인해주세요." : "임시 저장하지 못했습니다. 페이지를 닫기 전 직접 저장해주세요.");}
+      });
+    },1500);
+    return()=>window.clearTimeout(timer);
+  },[dirty,localKey,loading,editing,ownsIdea,capture,draftKey,idea?.revision]);
+  const currentPaths=[...new Set([...richMediaPaths(content),...(coverPath ? [coverPath] : [])])];
+  const pathsKey=currentPaths.join(",");
+  useEffect(()=>{
+    if(!pathsKey || !user)return;
+    let active=true;
+    const refresh=async()=>{
+      try {const query=new URLSearchParams();pathsKey.split(",").forEach(path=>query.append("path",path));
+        const response=await fetch(`/api/ideas/media?${query}`,{cache:"no-store"});
+        const result=await response.json();if(active && response.ok && result.urls)setImageUrls(previous=>({...previous,...result.urls}));
+      }catch{ /* Existing previews remain visible. */ }
+    };
+    void refresh();const timer=window.setInterval(()=>void refresh(),90000);
+    return()=>{active=false;window.clearInterval(timer);};
+  },[pathsKey,user]);
+
+  function restoreDraft() {
+    if(!savedDraft?.payload || !formRef.current)return;
+    const payload=savedDraft.payload;
+    for(const [name,value] of Object.entries(payload)) {
+      const input=formRef.current.elements.namedItem(name);
+      if(typeof value==="string" && (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement))input.value=value;
+    }
+    const document=validateRichContent(payload.content);
+    if(document.data)setContent(withRichImageIds(document.data));
+    setCoverPath(typeof payload.cover_path==="string" ? payload.cover_path : null);
+    setVisibility(payload.visibility==="draft" ? "draft" : "published");
+    setSavedDraft(null);setDirty(count=>count+1);setDraftStatus("임시 저장본을 불러왔습니다. 저장하기 전 내용을 확인해주세요.");
+  }
+  async function uploadImage(file:File,onProgress:(percent:number)=>void):Promise<{path:string;url:string}> {
+    if(file.size>4*1024*1024 || !["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("JPEG·PNG·WebP, 파일당 4MB 이하만 사용할 수 있습니다.");
+    return new Promise((resolve,reject)=>{
+      const request=new XMLHttpRequest();request.open("POST","/api/ideas/media");request.setRequestHeader("Content-Type",file.type);
+      request.timeout=90000;request.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.round(event.loaded/event.total*100));};
+      request.onerror=()=>reject(Error("네트워크 연결을 확인하고 다시 시도해주세요."));request.ontimeout=()=>reject(Error("업로드 시간이 초과됐습니다. 다시 시도해주세요."));
+      request.onload=()=>{
+        try {const result=JSON.parse(request.responseText);if(request.status<200||request.status>=300||!result.path||!result.url)throw Error(result.error ?? "이미지를 저장하지 못했습니다.");
+          setImageUrls(previous=>({...previous,[result.path]:result.url}));resolve(result);
+        }catch(reason){reject(reason instanceof Error ? reason : Error("이미지 응답을 확인할 수 없습니다."));}
+      };request.send(file);
+    });
+  }
+  async function uploadCover(file:File) {
+    setCoverFile(file);setCoverError("");setCoverProgress(0);
+    try {if(currentPaths.length>=24 && !coverPath)throw Error("이미지는 대표 이미지와 본문을 합쳐 24개까지 저장할 수 있습니다.");
+      const result=await uploadImage(file,setCoverProgress);setCoverPath(result.path);setCoverFile(null);setDirty(count=>count+1);
+    }catch(reason){setCoverError(reason instanceof Error ? reason.message : "대표 이미지를 업로드하지 못했습니다.");}
+    finally{setCoverProgress(null);}
+  }
 
   if (loading) {
     return (
@@ -137,7 +244,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       summary: String(form.get("summary") ?? ""),
       target_audience: String(form.get("target_audience") ?? ""),
       development_stage: String(form.get("development_stage") ?? ""),
-      details: String(form.get("details") ?? ""),
+      details: richPlainText(content).slice(0,8000),
+      content,
+      cover_path:coverPath,
+      media_paths:currentPaths,
       evidence_url: String(form.get("evidence_url") ?? ""),
     };
     const validation = validateIdeaInput(candidate);
@@ -146,23 +256,16 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       return;
     }
     setSubmitting(true);
+    submitted.current=true;
     try {
-      const paths = form.get("replace_media") ? [] : [...(idea?.mediaPaths ?? [])];
-      const files = form.getAll("media").filter((file): file is File => file instanceof File && file.size > 0);
-      if (paths.length + files.length > 4 || files.some(file => file.size > 4*1024*1024)) throw new Error("이미지는 4MB 이하로 최대 4개까지 첨부할 수 있습니다.");
-      for (const file of files) {
-        const upload = await fetch("/api/ideas/media",{method:"POST",headers:{"Content-Type":file.type},body:file});
-        const result = await upload.json();
-        if (!upload.ok || !result.path) throw new Error(result.error ?? "이미지를 업로드하지 못했습니다.");
-        paths.push(result.path);
-      }
+      await draftWrites.current;
       const response = await fetch(
         editing ? `/api/ideas/${idea!.id}` : "/api/ideas",
         {
           method: editing ? "PATCH" : "POST",
           headers: {"Content-Type":"application/json", ...(editing ? {} : {"Idempotency-Key":createKey.current ??= crypto.randomUUID()})},
           credentials: "same-origin",
-          body: JSON.stringify({...validation.data,media_paths:paths,...(editing ? {
+          body: JSON.stringify({...validation.data,...(editing ? {
             revision:idea?.revision ?? 1, changeKind:String(form.get("changeKind")), reason:String(form.get("reason")),
           } : {})}),
         },
@@ -171,14 +274,19 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       if (!response.ok || !result.idea) {
         throw new Error(result.error || "아이디어를 저장할 수 없습니다.");
       }
-      await reload();
+      submitted.current=true;
+      try{localStorage.removeItem(localKey);}catch{}
+      await fetch(`/api/ideas/editor-draft?key=${encodeURIComponent(draftKey)}`,{method:"DELETE"}).catch(()=>null);
       if (result.pending) {
         setPending(true);
         return;
       }
+      await reload();
       router.push(`/ideas/${result.idea.id}`);
       router.refresh();
     } catch (reason) {
+      submitted.current=false;
+      setDirty(count=>count+1);
       setError(
         reason instanceof Error ? reason.message : "아이디어를 저장할 수 없습니다.",
       );
@@ -234,7 +342,9 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             : "로그인한 계정이 작성자로 기록되고 다른 브라우저에서도 공개됩니다."}
         </p>
       </div>
-      <form className="panel form database-idea-form" onSubmit={submit} aria-busy={submitting || deleting}>
+      {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "최신 공개본과 다른 수정 번호입니다. 불러온 뒤 내용을 비교해주세요." : "직접 불러오기 전에는 현재 본문을 바꾸지 않습니다."}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
+      <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 내 계정에 자동 임시 저장됩니다. 공개하려면 저장 버튼을 눌러주세요."}</p>
+      <form ref={formRef} className="panel form database-idea-form" onSubmit={submit} onChange={()=>setDirty(count=>count+1)} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
@@ -280,10 +390,19 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="핵심 기능과 기존 방식과의 차이를 설명해주세요." />
             <small>완성된 제품이 아니어도 괜찮아요. 검증하고 싶은 가설을 중심으로 작성해주세요.</small>
           </label>
-          <label>자유 상세 설명<textarea name="details" maxLength={8000} defaultValue={idea?.details} /></label>
+          <div><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
+            <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
+          </div>
           <label>참고 자료 및 증빙 링크<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
-          <label>대표 이미지 및 첨부 이미지<input type="file" name="media" multiple accept="image/jpeg,image/png,image/webp" /><small>첫 이미지가 대표 이미지입니다. JPEG, PNG, WebP · 4MB 이하 · 최대 4개</small></label>
-          {!!idea?.mediaPaths?.length && <label className="check-label"><input type="checkbox" name="replace_media" />기존 첨부 전체 교체 또는 제거</label>}
+          <section aria-label="대표 이미지 설정"><h3>대표 이미지</h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p>
+            {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized style={{maxHeight:240,width:"auto",maxWidth:"100%",objectFit:"contain"}}/>}
+            <label>대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
+            {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
+            {richMediaPaths(content).length>0 && <label>본문 이미지에서 대표 선택<select value={coverPath ?? ""} onChange={event=>{setCoverPath(event.target.value || null);setDirty(count=>count+1);}}><option value="">별도 대표 이미지 또는 없음</option>{richMediaPaths(content).map((path,index)=><option key={path} value={path}>본문 이미지 {index+1}</option>)}</select></label>}
+            {coverProgress!==null && <p role="status">대표 이미지 업로드 {coverProgress}%</p>}
+            {coverError && <p role="alert">{coverError} {coverFile && <Button type="button" variant="outline" onClick={()=>void uploadCover(coverFile)}>대표 이미지 다시 업로드</Button>}</p>}
+            <small>대표·본문을 합쳐 {currentPaths.length}/24개 · 파일당 4MB · JPEG, PNG, WebP</small>
+          </section>
         </section>
 
         <section className="database-form-section database-publish-section" aria-labelledby="idea-publish-heading">
@@ -319,7 +438,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             setPreview({title:String(data.get("title") ?? ""),summary:String(data.get("summary") ?? ""),
               problem:String(data.get("problem") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
           }}>작성 중 미리보기</Button>
-          <Button type="submit" disabled={submitting || deleting}>
+          <Button type="submit" disabled={submitting || deleting || uploading || coverProgress!==null || pending}>
             {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
             {!submitting && <ArrowRight />}
           </Button>
@@ -339,6 +458,8 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       {preview && <section className="panel backend-state" aria-label="작성 중 미리보기">
         <h2>{preview.title || "제목 없음"}</h2><p>{preview.summary}</p>
         <dl className="editorial-story"><dt>문제</dt><dd>{preview.problem}</dd><dt>해결 방법</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
+        {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지" width={900} height={600} unoptimized/>}
+        <RichIdeaContent content={content} imageUrls={imageUrls}/>
         <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>
       </section>}
       {idea && <section className="panel backend-state" aria-label="변경 이력">

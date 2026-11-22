@@ -3,6 +3,7 @@ import { requestClient, unavailable } from "@/lib/supabase/server";
 import { rejectCrossOrigin, readBody } from "@/lib/server/http";
 import { databaseIdeaId, validateIdeaInput } from "@/lib/ideas/types";
 import { toIdea, publicIdeaSelection, withReviewMetrics } from "@/lib/ideas/adapter";
+import type { Json } from "@/lib/supabase/database.types";
 
 type RouteContext = {params: Promise<{id:string}>};
 export async function GET(request:NextRequest, route: RouteContext) {
@@ -38,7 +39,7 @@ async function mutate(request: NextRequest, route: RouteContext, operation: "edi
       if (error) return context.json({error:error.code==="22023" ? "7일 복구 기간이 지났습니다." : "삭제 상태를 변경할 수 없습니다."},error.code==="42501" ? 403 : error.code==="22023" ? 409 : 503);
       return context.json({ok:true});
     }
-    const body = await readBody(request);
+    const body = await readBody(request, 400 * 1024);
     if (!body || typeof body !== "object" || Array.isArray(body)) return context.json({error:"수정 정보를 확인해주세요."},400);
     const {revision,changeKind,reason,...input} = body as Record<string,unknown>;
     if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision<1 ||
@@ -46,7 +47,7 @@ async function mutate(request: NextRequest, route: RouteContext, operation: "edi
       typeof reason !== "string" || reason.trim().length < 3 || reason.trim().length > 400) return context.json({error:"변경 유형과 사유를 확인해주세요."},400);
     const validated = validateIdeaInput(input);
     if (validated.error) return context.json({error:validated.error},400);
-    const {error:writeError} = await context.supabase.rpc("write_idea_v2",{target:id,expected_revision:revision,input:validated.data!,change_kind:changeKind,reason:reason.trim()});
+    const {error:writeError} = await context.supabase.rpc("write_idea_v2",{target:id,expected_revision:revision,input:validated.data! as unknown as Json,change_kind:changeKind,reason:reason.trim()});
     if (writeError) {
       if (writeError.code==="40001") return context.json({error:"다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해주세요."},409);
       if (writeError.code==="22023") return context.json({error:"공개된 문제·해결 방법·분야·대상의 변경은 심사 대기로 제출해주세요."},400);
