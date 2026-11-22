@@ -40,11 +40,11 @@ test.describe("공개 DB 화면", () => {
     expect(await page.evaluate(() => localStorage.getItem("proof-v1"))).toBe(original);
   });
 
-  test("공개 DB 샘플은 회원 글과 구분되고 평가가 보류된다", async ({ page }) => {
+  test("공개 DB 샘플은 체험 평가를 안내하고 평가 버튼을 제공한다", async ({ page }) => {
     await installBackendFixture(page, null);
     const sample = {...baseIdea,id:"db-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",title:"정리하기 쉬운 샘플 가방",
       evaluations:0, sample:{slug:"sample-bag",summary:"필요한 물건을 한눈에 찾는 가방입니다.",
-      targetAudience:"여러 도구를 챙기는 사용자",developmentStage:"설계·디자인",allowReviews:false}};
+      targetAudience:"여러 도구를 챙기는 사용자",developmentStage:"설계·디자인",allowReviews:true}};
     await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[sample,baseIdea],recentReviewIds:[]}}));
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.goto("/");
@@ -59,7 +59,8 @@ test.describe("공개 DB 화면", () => {
     await page.reload();
     await expect(page.getByText(sample.sample.targetAudience)).toBeVisible();
     await expect(page.getByText(sample.sample.developmentStage)).toBeVisible();
-    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeDisabled();
+    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeEnabled();
+    await expect(page.getByText(/체험 평가 · 이 프로젝트의 평가와 Helpful/)).toBeVisible();
     await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
   });
 

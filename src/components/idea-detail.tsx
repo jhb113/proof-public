@@ -375,7 +375,7 @@ export function IdeaDetail({
               </p>
             </div>
           </div></> : <p className="info-note">검증 배지와 Funding Score는 준비 중입니다.</p>}
-          {i.sample?.allowReviews === false && <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p>}
+          {i.sample?.allowReviews === false ? <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p> : i.sample ? <p className="info-note">체험 평가 · 이 프로젝트의 평가와 Helpful은 샘플 화면에 표시되며, 정식 평가 활동과 REP·MP 보상에는 반영되지 않습니다.</p> : null}
           <Button
             className="full"
             onClick={onEvaluate}
