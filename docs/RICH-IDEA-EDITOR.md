@@ -38,6 +38,7 @@ SQL 실패는 트랜잭션 전체 롤백이다. 커밋 후 문제가 생기면 *
 
 - 타입 검사·lint·build 통과. 격리 DB 마이그레이션 및 pgTAP 18/18 통과.
 - UI fixture는 실제 Supabase 검증과 구분한다. 순서 저장·식별자가 없던 기존 이미지의 단일 교체·독립 cover·자동 임시 저장 복원·서식·모바일 크기/재시도를 포함해 전체 24개 통과, 연결 전용 1개 건너뜀이다.
-- 실제 DB/Storage A/B 검사는 Vercel Preview `https://proof-git-codex-proof-rich-editor-jhb113.vercel.app`에서 통과했다. Preview 보호에는 만료되는 Vercel 공유 URL을 사용했으며 토큰을 코드·로그·문서에 저장하지 않았다. Production 앱 배포와 최종 공개 URL 검증은 별도로 기록한다.
+- 실제 DB/Storage A/B 검사는 Vercel Preview `https://proof-git-codex-proof-rich-editor-jhb113.vercel.app`에서 2/2 통과했다. Preview 보호에는 만료되는 Vercel 공유 URL을 사용했으며 토큰을 코드·로그·문서에 저장하지 않았다.
+- PR #7 main merge `367a52b`의 Vercel Production `dpl_A27HYgAoXF5k5NYpLYykuyvGcmn1`은 `https://proof-ruddy.vercel.app`에서 Ready다. 공개 Production에서 리치 편집기·Storage·draft RLS·평가 보존 연결 시나리오 1/1이 통과했고, 사후 활성 테스트 데이터 0건과 error/fatal runtime log 0건을 확인했다.
 - 지원하지 않는 기능: 임의 HTML/임베드/영상 업로드, 실시간 공동 편집, 서버 이미지 재압축, 자동 파일 GC. 네트워크로 전송되지 못한 파일 자체는 새로고침 후 다시 선택해야 한다.
 - 기본 SMTP/비밀번호 복구, 모든 결제·금전 보상은 이번 편집기와 분리해 기존 설정/Mock 동작을 유지한다.

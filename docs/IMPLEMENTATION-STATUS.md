@@ -15,7 +15,8 @@
 - 2026-11-22 11:14 KST 새 운영 백업의 실제 복원/보존 비교를 통과했다. 최신 격리 클론에서 원자 SQL의 기존 7개 테이블 행 지문 보존과 마이그레이션 기록을 확인했고, 직접 RPC·draft RLS 검사 18/18이 통과했다.
 - 로컬 Production 빌드에서 리치 편집기와 기존 핵심 회귀 Playwright는 24개 통과/연결 전용 1개 건너뜀이다. 데스크톱과 390px 모바일 캡처를 확인했다.
 - 운영 DB에 additive migration `20261121141706`을 원자 적용했고 기존 7개 테이블 행 지문이 모두 유지됐다. PR #7 Preview에서 전용 A/B·실제 Storage·초안 RLS·공개·타인 차단·평가/Helpful·재로그인·이미지 교체·버전/평가 보존 연결 테스트 2/2가 통과했다.
-- 사후 활성 테스트 IDEA/평가와 editor draft는 0건이다. 기존 활성 IDEA 12·유효 평가 1·Helpful 1·샘플 10·회원 4가 유지됐다. 테스트 이력은 삭제/버전 정책에 따라 소프트 삭제로 보존되며 공개되지 않는다. Production 앱 배포 결과는 아직 이 기록으로 완료 처리하지 않는다.
+- 사후 활성 테스트 IDEA/평가와 editor draft는 0건이다. 기존 활성 IDEA 12·유효 평가 1·Helpful 1·샘플 10·회원 4가 유지됐다. 테스트 이력은 삭제/버전 정책에 따라 소프트 삭제로 보존되며 공개되지 않는다.
+- PR #7을 main `367a52b`로 병합했고 Vercel Production `dpl_A27HYgAoXF5k5NYpLYykuyvGcmn1`이 `https://proof-ruddy.vercel.app`에서 Ready다. 공개 Production에서 리치 편집기 실제 연결 시나리오 1/1이 통과했고 배포 후 error/fatal runtime log는 0건이다.
 - 전체 단계/보존/롤백/파일 정리 경계와 검증 범위: [RICH-IDEA-EDITOR.md](./RICH-IDEA-EDITOR.md).
 
 ### 비밀번호 복구 추가
