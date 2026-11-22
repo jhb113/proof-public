@@ -6,20 +6,28 @@ const basics={title:"리치 편집기 전용 연결 검증",problem:"글과 이�
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z4nUAAAAASUVORK5CYII=","base64");
 
 test("실제 Supabase 편집기: JSON·Storage·초안 RLS·교체·이력·평가 보존",async({browser,baseURL})=>{
+  test.setTimeout(90_000);
   test.skip(!enabled,"인증된 전용 A/B와 명시적 연결 테스트 플래그가 필요합니다.");
   const bypass=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   const contextOptions={baseURL,...(bypass ? {extraHTTPHeaders:{"x-vercel-protection-bypass":bypass,"x-vercel-set-bypass-cookie":"true"}} : {})};
   const a=await browser.newContext(contextOptions),b=await browser.newContext(contextOptions),anon=await browser.newContext(contextOptions);
+  const share=process.env.VERCEL_SHARE_BYPASS_SECRET;
+  if(share) for(const context of [a,b,anon]) expect((await context.request.get(`/?_vercel_share=${encodeURIComponent(share)}`)).status()).toBe(200);
   const headers={Origin:new URL(baseURL!).origin};
   let ideaId:string|undefined,reviewId:string|undefined;
   try {
-    for(const [context,label] of [[a,"A"],[b,"B"]] as const)expect((await context.request.post("/api/auth/login",{headers,data:{email:process.env[`PROOF_TEST_USER_${label}_EMAIL`],password:process.env[`PROOF_TEST_USER_${label}_PASSWORD`]}})).status()).toBe(200);
+    for(const [context,label] of [[a,"A"],[b,"B"]] as const) {
+      const response=await context.request.post("/api/auth/login",{headers,data:{email:process.env[`PROOF_TEST_USER_${label}_EMAIL`],password:process.env[`PROOF_TEST_USER_${label}_PASSWORD`]}});
+      const result=await response.json().catch(()=>({error:"응답 본문 없음"}));
+      const reason=typeof result.error==="string" ? result.error : result.error?.code ?? result.code ?? "구조화 오류";
+      expect(response.status(),`${label} 로그인: ${reason}`).toBe(200);
+    }
     const uploads:string[]=[];
     for(let n=0;n<4;n++) {
       const response=await a.request.post("/api/ideas/media",{headers:{...headers,"Content-Type":"image/png"},data:png});
       expect(response.status()).toBe(201);const result=await response.json();expect(result.url).toMatch(/^https:\/\//);uploads.push(result.path);
     }
-    const content:RichDocument={type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"이미지 앞의 설명"}]},{type:"image",attrs:{path:uploads[0],id:"first",alt:"첫 이미지",caption:"개념 이미지",width:75,align:"left"}},{type:"paragraph",content:[{type:"text",text:"두 이미지 사이의 설명",marks:[{type:"bold"}]}]},{type:"image",attrs:{path:uploads[1],id:"second",alt:"두 번째 이미지",width:100,align:"center"}}]};
+    const content:RichDocument={type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"이미지 앞의 설명"}]},{type:"image",attrs:{path:uploads[0],id:"first",alt:"첫 이미지",caption:"개념 이미지",width:75,align:"left"}},{type:"paragraph",content:[{type:"text",text:"두 이미지 사이의 설명",marks:[{type:"bold"}]}]},{type:"image",attrs:{path:uploads[1],id:"second",alt:"두 번째 이미지",caption:"",width:100,align:"center"}}]};
     let payload={...basics,visibility:"draft",content,cover_path:uploads[2],media_paths:uploads.slice(0,3)};
     const created=await a.request.post("/api/ideas",{headers:{...headers,"Idempotency-Key":crypto.randomUUID()},data:payload});expect(created.status()).toBe(201);
     let idea=(await created.json()).idea;ideaId=idea.id;const path=`/api/ideas/${ideaId}`;

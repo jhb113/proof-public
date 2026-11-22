@@ -29,8 +29,8 @@ IDEA 저장은 기존 `write_idea_v2`의 인증·작성자 잠금·expected_revi
 1. 현재 Production main과 실제 DB 구조/계수 확인.
 2. 전체 DB 일관 백업 `coverage/proof-operations/backups/20261122-111444` 생성. 동일 PostgreSQL 17.11의 no-network 로컬 환경에서 실제 복원 후 행/권한/RLS 비교 통과. 복원 DB `proof_restore_833175686a7b`는 후속 검사 기준으로 보존했다.
 3. 원본 복원 DB를 보존하고 새 클론에 SQL 적용. 직접 RPC/RLS 18개 검사 통과. 운영용 원자 SQL(신규 이력 기록+7개 원본 테이블 지문 검사, SHA-256 `A0D68827C3479B31C08BAE06B8AC0571AB9AFF0FE556F90BF9505B14D9B1EADF`)도 별도 새 클론에서 통과.
-4. 앱 Preview 검증 후 additive SQL을 단일 트랜잭션으로 적용한다. 기존 프로필·Auth·IDEA·샘플·평가·Helpful·버전 스냅샷의 값이 달라지면 예외와 전체 롤백. 기존 SQL을 재실행하거나 테이블을 초기화하지 않는다.
-5. 변경 전 앱의 조회/쓰기 호환 확인 후 앱 배포, 전용 A/B 테스트와 원본 보존 확인.
+4. additive SQL을 단일 트랜잭션으로 운영 DB에 적용했다. 기존 프로필·Auth·IDEA·샘플·평가·Helpful·버전 스냅샷 지문이 달라지면 예외와 전체 롤백하는 조건으로 커밋됐으며 migration 이력과 사후 권한을 확인했다. 기존 SQL 재실행이나 테이블 초기화는 하지 않았다.
+5. PR #7 Preview에서 전용 A/B 계정으로 실제 Storage 업로드 4개, 초안/공개 접근, 계정 draft, 재로그인, 평가/Helpful, 이미지 한 장·cover 교체, current version/평가 유지, 공개 페이지 새로고침을 검증했다. 연결 테스트 2/2 통과 후 활성 테스트 IDEA/평가와 draft는 0건으로 정리했다.
 
 SQL 실패는 트랜잭션 전체 롤백이다. 커밋 후 문제가 생기면 **컬럼/테이블/파일을 DROP하지 않고** 이전 정상 앱으로 되돌린다. nullable 컬럼과 확장된 제약은 구버전 입력을 허용한다. 새 리치 문서의 전체 내용은 JSON으로 보존되지만 구버전 앱은 텍스트/갤러리로만 표시하며 리치 문서 편집에 제약이 있을 수 있다. 데이터 보존과 기능 동등 롤백을 구분한다. DB 전체 복원은 후속 정상 사용자 쓰기를 잃을 수 있으므로 자동 복원하지 않는다.
 
@@ -38,6 +38,6 @@ SQL 실패는 트랜잭션 전체 롤백이다. 커밋 후 문제가 생기면 *
 
 - 타입 검사·lint·build 통과. 격리 DB 마이그레이션 및 pgTAP 18/18 통과.
 - UI fixture는 실제 Supabase 검증과 구분한다. 순서 저장·식별자가 없던 기존 이미지의 단일 교체·독립 cover·자동 임시 저장 복원·서식·모바일 크기/재시도를 포함해 전체 24개 통과, 연결 전용 1개 건너뜀이다.
-- 실제 DB/Storage A/B 검사, 최종 UI 결과·Preview/Production URL은 검증 후 기록한다. 현재 이 문서의 사전 결과만으로 운영 적용을 완료 처리하지 않는다.
+- 실제 DB/Storage A/B 검사는 Vercel Preview `https://proof-git-codex-proof-rich-editor-jhb113.vercel.app`에서 통과했다. Preview 보호에는 만료되는 Vercel 공유 URL을 사용했으며 토큰을 코드·로그·문서에 저장하지 않았다. Production 앱 배포와 최종 공개 URL 검증은 별도로 기록한다.
 - 지원하지 않는 기능: 임의 HTML/임베드/영상 업로드, 실시간 공동 편집, 서버 이미지 재압축, 자동 파일 GC. 네트워크로 전송되지 못한 파일 자체는 새로고침 후 다시 선택해야 한다.
 - 기본 SMTP/비밀번호 복구, 모든 결제·금전 보상은 이번 편집기와 분리해 기존 설정/Mock 동작을 유지한다.
