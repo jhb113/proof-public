@@ -16,7 +16,17 @@ Gemini와 OpenAI 모두 구조화 출력을 제공한다. Gemini에는 개발용
 - [Gemini 구조화 출력](https://ai.google.dev/gemini-api/docs/structured-output)
 - [OpenAI API 가격](https://developers.openai.com/api/docs/pricing) 및 [데이터 제어](https://developers.openai.com/api/docs/guides/your-data)
 
-Vercel 환경 설정에 세 항목을 서버 전용으로 설정한다. `PROOF_QUALITY_GEMINI_KEY`는 Gemini API 키, `PROOF_QUALITY_GEMINI_MODEL`은 해당 계정에서 사용 가능한 구조화 출력 지원 모델 ID, `PROOF_QUALITY_SUPABASE_SECRET`은 연결된 Supabase 프로젝트의 서버용 secret key다. 키를 채팅이나 Git에 입력하지 않는다. 계정 식별자·이메일·쿠키를 제공자 요청에 포함하지 않는다. 공개 IDEA의 제목·문제·해결 요약과 평가 텍스트를 채점 입력으로 사용한다.
+가상 진단은 `PROOF_QUALITY_GEMINI_KEY`와 `PROOF_QUALITY_GEMINI_MODEL`만 사용한다. 실제 텍스트 전송은 Preview에서 비활성화된다. 운영 적용 시 서버 전용 Gemini 키·모델과 `PROOF_QUALITY_SUPABASE_SECRET`을 Production에 설정하고, 팀이 Gemini 프로젝트의 유료 표준 데이터 조건을 확인한 뒤 `PROOF_QUALITY_ALLOW_LIVE_TEXT=1`로 전송을 활성화한다. 운영 비밀키는 Preview에 등록하지 않는다. 공급자 입력은 공개 IDEA의 제목·문제·해결 요약과 평가 텍스트다. 계정 식별자·이메일·쿠키를 별도 필드로 보내지 않는다.
+
+## 2026-11-26 검증
+
+- Vercel의 현재 범위는 Gemini 키·모델 Preview 전용, Supabase Secret Production 전용이다. 값 조회나 로컬 다운로드 없이 환경 범위를 확인했다. Production은 PR #9 병합본 `47806fc`로 Ready다.
+- 테스트는 앱과 같은 Gemini 요청/검증 함수를 사용한다. 전용 진단 브랜치의 Preview 빌드에서 가상 텍스트만 사용했다. 설정 모델 `gemini-3.8-flash`는 두 번의 빌드에서 HTTP 503을 반환했다(438ms, 869ms). 동일 키의 비교 모델 `gemini-3.1-flash-lite`도 503(1,206ms)이었다. 정상 구조화 응답과 토큰 사용량이 없어 한국어 품질 및 일관성은 미검증 상태다.
+- 3.8 Flash 표준 유료 요금은 2026년 말까지 입력 100만 토큰당 USD 0.75, 출력과 사고 토큰 합계 100만 토큰당 USD 3.75다. 예를 들어 입력 500·출력과 사고 합계 500토큰의 가상 요청은 약 USD 0.00225다. 실제 청구액과 Preview 키의 티어는 미확인이다. 무료 서비스에서는 입력·출력이 제품 개선과 인력 검토에 쓰일 수 있다. [가격](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) · [데이터 조건](https://aistudio.google.com/docs/terms#unpaid-services)
+- 빌드·TypeScript·lint와 로컬 테스트 3건이 통과했다. 로컬 테스트에서 429, 타임아웃, 깨진 JSON 및 다음 호출 정상 처리를 모의 검증했다.
+- 11월 26일 00:39 KST 운영 덤프를 네트워크가 차단된 PostgreSQL 17에 복원했다. 초기 스키마 비교에서 `proof_private` 소유자 권한의 명시값과 묵시값 표현 차이를 확인했다. 동일 권한임을 확인하고 격리 복원본의 표현을 맞춘 뒤 행·지문·확장·RLS·정책·권한·제약·함수·DB 소유자·스키마 10개 항목을 대조했다.
+- 격리 복제본에서 오류를 주입해 마이그레이션을 전체 롤백했고, 정상 실행에서는 프로필/Auth 각 4, IDEA 19, 샘플 10, 평가 8, Helpful 1(삭제 이력 포함)과 기존 행 지문 및 Storage 메타데이터가 보존됐다. SQL 13건 통과. PostgreSQL 덤프는 Storage 바이너리의 백업으로 간주하지 않는다.
+- 실제 채점 성공 후 최신 데이터 스냅샷을 기준으로 운영 적용 가능성을 재점검한다. 사용자 데이터 전송 조건과 Production 환경 설정을 확인하고, 전용 테스트 계정과 IDEA로 원격 분석 영속성과 권한을 검증한다. PR #10은 초안 상태이며 신규 운영 DB 변경은 없다.
 
 ## 검증과 적용 상태
 
