@@ -22,6 +22,7 @@ import { RichIdeaContent } from "@/components/rich-idea-content";
 import { tierFor, seededReview } from "@/lib/reputation";
 
 import type { IdeaReview } from "@/lib/ideas/reviews";
+import { highQualityThreshold, qualityCriteria, qualityRubric } from "@/lib/ideas/review-quality";
 type Props = {
   idea: Idea & { deepReviews: number } & Partial<DatabaseIdea>;
   reviews: (IdeaReview & { canEdit?:boolean; canDelete?:boolean; editCount?:number })[];
@@ -35,6 +36,8 @@ type Props = {
   onHelpful: (key: string) => void;
   onEditReview?: (review: IdeaReview) => void;
   onDeleteReview?: () => void;
+  onRetryReviewQuality?: (reviewId: string) => void;
+  onRefreshReviews?: () => void;
   onEvaluate: () => void;
   onApply: () => void;
   onFindInvestor: () => void;
@@ -57,6 +60,8 @@ export function IdeaDetail({
   onHelpful,
   onEditReview,
   onDeleteReview,
+  onRetryReviewQuality,
+  onRefreshReviews,
   onEvaluate,
   onApply,
   onFindInvestor,
@@ -200,6 +205,23 @@ export function IdeaDetail({
                   <dt>개선할 점</dt>
                   <dd>{r.improve}</dd>
                 </dl>
+                {r.quality?.status === "completed" && r.quality.total !== null && (
+                  <details>
+                    <summary>AI 평가 품질 {r.quality.total}/100 · {r.quality.total >= highQualityThreshold ? "고품질" : "점수 근거 보기"}</summary>
+                    <ul>{qualityCriteria.map(key => <li key={key}>{qualityRubric[key].label} {r.quality?.[key]}/{qualityRubric[key].max}</li>)}</ul>
+                    <p>{r.quality.explanation}</p>
+                    <small>AI가 분석한 참고 점수입니다.</small>
+                  </details>
+                )}
+                {r.mine && r.quality && r.quality.status !== "completed" && (
+                  <div>
+                    <p>{!r.qualityAvailable ? "AI 품질 분석 준비 중" : (r.quality.attempts ?? 0) >= 5 ? "자동 시도 한도에 도달했습니다." : r.quality.status === "failed" ? "AI 품질 분석에 실패했습니다. 잠시 후 다시 시도해주세요." : "AI 품질 분석 대기 중"}</p>
+                    {r.qualityAvailable && <Button type="button" variant="outline" onClick={onRefreshReviews}>분석 상태 새로고침</Button>}
+                    {r.qualityAvailable && r.id && (r.quality.attempts ?? 0) < 5 && (
+                      <Button type="button" variant="outline" onClick={() => onRetryReviewQuality?.(r.id!)}>분석 다시 요청</Button>
+                    )}
+                  </div>
+                )}
                 <button className="helpful" disabled={!r.id || r.mine} aria-pressed={r.marked ?? false}
                   onClick={() => { if (r.id) onHelpful(r.id); }}>
                   <ThumbsUp size={14} /> 도움이 됐어요 {r.helpfulCount ?? 0}

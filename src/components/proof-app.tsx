@@ -804,6 +804,12 @@ export function ProofApp() {
       <>
       {isDatabaseIdea(i) && <div className="database-detail-note info-note"><div><b>{i.visibility === "draft" ? "작성자 전용 초안" : "공개 DB 아이디어"}</b><p>공개 아이디어의 평가와 Helpful은 계정에 연결되어 저장됩니다.</p>{i.authorId === backend.user?.id && <p>자신의 아이디어는 평가할 수 없습니다.</p>}{currentReviews?.error && <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></>}</div>{backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={`/ideas/${i.id}/edit`}>아이디어 수정</Link></Button>}</div>}
       <IdeaDetail
+        onRefreshReviews={() => setReviewRevision(value => value + 1)}
+        onRetryReviewQuality={reviewId => {
+          void saveReview("POST", {retryQuality: reviewId}).then(saved => {
+            if (saved) toast.info("분석을 요청했어요. 잠시 뒤 상태를 새로고침해주세요.");
+          });
+        }}
         idea={i}
         reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
         evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || i.sample?.allowReviews === false || !currentReviews || !!currentReviews.error)}
