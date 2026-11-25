@@ -20,6 +20,23 @@ Gemini와 OpenAI 모두 구조화 출력을 제공한다. Gemini에는 개발용
 
 ## 2026-11-26 검증
 
+### Preview 모델 변경 후 재검증
+
+전용 진단 Preview의 [첫 실행](https://vercel.com/jhb113/proof/Dt7vVmkdvNmKrrrfd1eAi2r2Zyxp)과 [제한 재시도](https://vercel.com/jhb113/proof/5126E7ns6v6cubF4Aa2nZkHxsfaJ)에서 Vercel 환경값 `gemini-3.5-flash-lite`를 확인했다. Gemini 모델 조회는 두 번 모두 HTTP 200이며 정확한 모델 ID와 `generateContent` 지원을 반환했다. [Google 모델 문서](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite)
+
+| 구체적 비판 실행 | 구체성 /25 | 논리 /30 | 도움 /35 | 관련성 /10 | 총점 | 응답 시간 | 입력 / 출력 / 총 토큰 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 첫 실행 1 | 22 | 27 | 32 | 10 | 91 | 1,366ms | 325 / 131 / 456 |
+| 첫 실행 2 | 22 | 27 | 32 | 10 | 91 | 1,130ms | 325 / 155 / 480 |
+| 재시도 실행 1 | 23 | 28 | 32 | 10 | 93 | 1,685ms | 325 / 126 / 451 |
+| 재시도 실행 2 | 22 | 27 | 32 | 10 | 91 | 1,141ms | 325 / 160 / 485 |
+
+네 성공 응답은 같은 스키마 검사와 한국어 확인을 통과했다. 설명은 표시등 타이머의 오인 가능성, 제한된 구역에서의 시범 도입과 시간 설정 비교를 근거로 들었다. 사고 토큰은 별도 값이 없었다. 표준 유료 요율로 성공 요청의 추정 비용은 건당 USD 0.00041–0.00050이다. [모델 가격](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing)
+
+생성 API 12회 중 성공 4회, HTTP 503 `UNAVAILABLE` 8회다. 비식별 오류 분류는 제공자 용량 부족이다. 비판은 4/6 성공, 근거 없는 칭찬은 0/6 성공했다. 재시도 빌드에서는 503에 한해 1.5초 후 한 번 더 호출했다. 두 Preview 모두 전체 합격 기준 미달로 진단 빌드가 실패했고, 칭찬 점수 및 두 유형 비교는 미검증이다. 가상 텍스트만 사용했으며 Supabase는 호출하지 않았다. PR 병합과 운영 DB 연동은 보류 상태다.
+
+### 이전 모델과 DB 리허설
+
 - Vercel의 현재 범위는 Gemini 키·모델 Preview 전용, Supabase Secret Production 전용이다. 값 조회나 로컬 다운로드 없이 환경 범위를 확인했다. Production은 PR #9 병합본 `47806fc`로 Ready다.
 - 테스트는 앱과 같은 Gemini 요청/검증 함수를 사용한다. 전용 진단 브랜치의 Preview 빌드에서 가상 텍스트만 사용했다. 설정 모델 `gemini-3.8-flash`는 두 번의 빌드에서 HTTP 503을 반환했다(438ms, 869ms). 동일 키의 비교 모델 `gemini-3.1-flash-lite`도 503(1,206ms)이었다. 정상 구조화 응답과 토큰 사용량이 없어 한국어 품질 및 일관성은 미검증 상태다.
 - 3.8 Flash 표준 유료 요금은 2026년 말까지 입력 100만 토큰당 USD 0.75, 출력과 사고 토큰 합계 100만 토큰당 USD 3.75다. 예를 들어 입력 500·출력과 사고 합계 500토큰의 가상 요청은 약 USD 0.00225다. 실제 청구액과 Preview 키의 티어는 미확인이다. 무료 서비스에서는 입력·출력이 제품 개선과 인력 검토에 쓰일 수 있다. [가격](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) · [데이터 조건](https://aistudio.google.com/docs/terms#unpaid-services)
