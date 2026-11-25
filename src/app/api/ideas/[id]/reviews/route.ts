@@ -4,7 +4,7 @@ import { databaseIdeaId } from "@/lib/ideas/types";
 import { parseReview } from "@/lib/ideas/reviews";
 import { readBody, rejectCrossOrigin } from "@/lib/server/http";
 import { noStore, requestClient, unavailable } from "@/lib/supabase/server";
-import { qualityConfigured, scheduleReviewQuality } from "@/lib/server/review-quality";
+import { qualityConfigured, scheduleReviewQuality, scheduleSubmittedReviewQuality } from "@/lib/server/review-quality";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -74,13 +74,13 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
         .eq("author_id",user.id).is("deleted_at",null).select("id,edit_count").maybeSingle();
       if (error) return json({error:error.code==="P0001"?"작성 후 30일 이내 최대 3회까지 수정할 수 있습니다.":"평가를 수정하지 못했습니다."},error.code==="P0001"?409:error.code==="42501"?403:503);
       if (!data) return json({error:"수정할 내 평가를 찾을 수 없습니다."},404);
-      if (!sample.data) scheduleReviewQuality(ideaId, data.id, user.id, data.edit_count);
+      if (!sample.data) scheduleSubmittedReviewQuality(ideaId, data.id, user.id, data.edit_count);
       return json({saved:true});
     }
     const {data, error} = await supabase.from("idea_reviews").insert({idea_id: ideaId, ...review}).select("id,edit_count").single();
     if (error?.code === "23505") return json({error: "이미 평가한 아이디어입니다."}, 409);
     if (error) return json({error: "평가를 저장하지 못했습니다."}, error.code === "42501" ? 403 : 503);
-    if (data && !sample.data) scheduleReviewQuality(ideaId, data.id, user.id, data.edit_count);
+    if (data && !sample.data) scheduleSubmittedReviewQuality(ideaId, data.id, user.id, data.edit_count);
     return json({saved: true}, 201);
   }
   if (request.method === "DELETE") {

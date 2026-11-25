@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(24);
+select plan(29);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data,created_at,updated_at)
 values
@@ -17,7 +17,8 @@ select set_config('request.jwt.claim.sub','62222222-2222-4222-8222-222222222222'
 insert into public.idea_reviews(idea_id,needed,purchase,price,good,improve,deep)
 values (current_setting('test.idea')::uuid,'필요함','가격에 따라 고려',0,'사용 맥락과 제약이 명확하게 설명됐습니다.','검증 대상을 한 가지로 좁혀보면 좋겠습니다.',false);
 select set_config('test.review',(select id::text from public.idea_reviews where idea_id=current_setting('test.idea')::uuid),true);
-select is((select status from public.idea_review_quality where review_id=current_setting('test.review')::uuid),'pending','review and job committed together');
+select is((select count(*) from public.idea_review_quality where review_id=current_setting('test.review')::uuid),0::bigint,'unauthorized pending job is hidden from members');
+select ok(not has_function_privilege('authenticated','public.authorize_review_quality(uuid,uuid,uuid,smallint)','EXECUTE'),'member cannot authorize dispatch');
 select ok(not has_function_privilege('authenticated','public.finish_review_quality(uuid,integer,smallint,uuid,jsonb,text,text,integer,integer)','EXECUTE'),'member cannot set result');
 select ok(not has_column_privilege('authenticated','public.idea_review_quality','claim_token','SELECT'),'lease token is private');
 
@@ -31,6 +32,12 @@ select set_config('request.jwt.claim.sub','',true);
 select is((select count(*) from public.idea_review_quality where review_id=current_setting('test.review')::uuid),0::bigint,'pending status private');
 
 set local role service_role;
+select is((select status from public.idea_review_quality where review_id=current_setting('test.review')::uuid),'pending','review and unauthorized job committed together');
+select is((select count(*) from public.claim_review_quality()),0::bigint,'activation and a scheduled tick cannot claim backlog');
+select is((select count(*) from public.claim_review_quality(current_setting('test.idea')::uuid,
+  current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',0::smallint)),0::bigint,'manual retry cannot authorize backlog');
+select ok(public.authorize_review_quality(current_setting('test.idea')::uuid,current_setting('test.review')::uuid,
+  '62222222-2222-4222-8222-222222222222',0::smallint),'server can authorize fresh revision');
 select set_config('test.token',claim_token::text,true) from public.claim_review_quality(current_setting('test.idea')::uuid,
   current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',0::smallint);
 select is((select count(*) from public.claim_review_quality(current_setting('test.idea')::uuid,
@@ -52,10 +59,11 @@ select is((select total::integer from public.idea_review_quality where review_id
 set local role authenticated;
 select set_config('request.jwt.claim.sub','62222222-2222-4222-8222-222222222222',true);
 update public.idea_reviews set good='수정된 평가의 구체적인 관찰 결과를 정리했습니다.' where id=current_setting('test.review')::uuid;
-select is((select string_agg(edit_count||':'||status, ',') from public.idea_review_quality
-  where review_id=current_setting('test.review')::uuid),'1:pending','edit preserves history and hides superseded score');
+select is((select count(*) from public.idea_review_quality where review_id=current_setting('test.review')::uuid),0::bigint,'edit hides superseded score and requires fresh authorization');
 
 set local role service_role;
+select public.authorize_review_quality(current_setting('test.idea')::uuid,current_setting('test.review')::uuid,
+  '62222222-2222-4222-8222-222222222222',1::smallint);
 update public.idea_review_quality_dispatch set next_at=now();
 select set_config('test.old_lease',claim_token::text,true) from public.claim_review_quality();
 update public.idea_review_quality set retry_at=now()-interval '1 second' where review_id=current_setting('test.review')::uuid and edit_count=1;

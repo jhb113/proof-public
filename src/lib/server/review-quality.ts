@@ -22,13 +22,17 @@ export function qualityConfigured() {
 
 type ClaimTarget = {target_idea:string;target_review:string;reviewer:string;target_edit:number};
 
-export async function runReviewQuality(target?: ClaimTarget) {
-  const config = qualityConfig();
-  if (!config) return "disabled";
-  const supabase = createClient<Database>(config.url, config.secret, {
+function workerClient(config: NonNullable<ReturnType<typeof qualityConfig>>) {
+  return createClient<Database>(config.url, config.secret, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(6500) }) },
   });
+}
+
+export async function runReviewQuality(target?: ClaimTarget) {
+  const config = qualityConfig();
+  if (!config) return "disabled";
+  const supabase = workerClient(config);
   const claim = await supabase.rpc("claim_review_quality", target ?? {});
   if (claim.error) throw new Error("claim failed");
   const job = claim.data?.[0];
@@ -49,14 +53,28 @@ export async function runReviewQuality(target?: ClaimTarget) {
   return finished.data ? "processed" : "lease_discarded";
 }
 
-export function scheduleReviewQuality(ideaId: string, reviewId: string, userId: string, editCount: number) {
-  if (!qualityConfigured()) return false;
+function scheduleQuality(target: ClaimTarget, authorizeFreshRevision: boolean) {
+  const config = qualityConfig();
+  if (!config) return false;
   after(async () => {
     try {
-      await runReviewQuality({target_idea:ideaId,target_review:reviewId,reviewer:userId,target_edit:editCount});
+      if (authorizeFreshRevision) {
+        const authorized = await workerClient(config).rpc("authorize_review_quality", target);
+        if (authorized.error) throw new Error("authorization failed");
+        if (!authorized.data) return;
+      }
+      await runReviewQuality(target);
     } catch {
       console.warn("[review-quality] analysis job could not be persisted");
     }
   });
   return true;
+}
+
+export function scheduleReviewQuality(ideaId: string, reviewId: string, userId: string, editCount: number) {
+  return scheduleQuality({target_idea:ideaId,target_review:reviewId,reviewer:userId,target_edit:editCount}, false);
+}
+
+export function scheduleSubmittedReviewQuality(ideaId: string, reviewId: string, userId: string, editCount: number) {
+  return scheduleQuality({target_idea:ideaId,target_review:reviewId,reviewer:userId,target_edit:editCount}, true);
 }

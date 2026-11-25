@@ -9,6 +9,7 @@ create table public.idea_review_quality (
   claim_token uuid,
   retry_at timestamptz not null default now(),
   attempts integer not null default 0 check (attempts between 0 and 5),
+  dispatch_authorized_at timestamptz,
   failure_code text check (failure_code in ('capacity','rate_limit','auth','schema','timeout','transport','upstream','request','lease_expired')),
   failure_http_status integer check (failure_http_status between 400 and 599),
   failed_at timestamptz,
@@ -47,6 +48,7 @@ create policy read_current_review_quality on public.idea_review_quality
       and r.edit_count = idea_review_quality.edit_count
       and r.deleted_at is null and i.deleted_at is null and i.visibility = 'published'
       and i.current_version = r.idea_version
+      and idea_review_quality.dispatch_authorized_at is not null
       and (idea_review_quality.status = 'completed' or r.author_id = (select auth.uid()))
   ));
 
@@ -67,6 +69,25 @@ revoke all on function proof_private.enqueue_review_quality() from public, anon,
 create trigger enqueue_review_quality after insert or update on public.idea_reviews
   for each row execute function proof_private.enqueue_review_quality();
 
+-- The server calls this only for the revision returned by a fresh, enabled
+-- submission. A later worker tick or manual retry never grants authorization.
+create function public.authorize_review_quality(target_idea uuid, target_review uuid, reviewer uuid, target_edit smallint)
+returns boolean language plpgsql security invoker set search_path = '' as $$
+begin
+  update public.idea_review_quality q set dispatch_authorized_at=clock_timestamp()
+  from public.idea_reviews r join public.ideas i on i.id=r.idea_id
+  where q.review_id=target_review and q.idea_id=target_idea and q.edit_count=target_edit
+    and q.dispatch_authorized_at is null and q.status='pending' and q.attempts=0
+    and r.id=q.review_id and r.author_id=reviewer and r.edit_count=q.edit_count and r.idea_version=q.idea_version
+    and i.id=q.idea_id and i.current_version=r.idea_version and i.visibility='published'
+    and r.deleted_at is null and i.deleted_at is null
+    and not exists (select 1 from public.idea_samples s where s.idea_id=i.id);
+  return found;
+end;
+$$;
+revoke all on function public.authorize_review_quality(uuid,uuid,uuid,smallint) from public,anon,authenticated;
+grant execute on function public.authorize_review_quality(uuid,uuid,uuid,smallint) to service_role;
+
 -- All entry points share one pacing row across serverless invocations.
 create table public.idea_review_quality_dispatch (
   singleton boolean primary key default true check (singleton),
@@ -78,7 +99,7 @@ alter table public.idea_review_quality_dispatch force row level security;
 revoke all on public.idea_review_quality_dispatch from public, anon, authenticated, service_role;
 grant select,update on public.idea_review_quality_dispatch to service_role;
 create index idea_review_quality_due_idx on public.idea_review_quality (retry_at, review_id)
-  where status in ('pending','running','failed');
+  where dispatch_authorized_at is not null and status in ('pending','running','failed');
 
 create function public.claim_review_quality(target_idea uuid default null, target_review uuid default null,
   reviewer uuid default null, target_edit smallint default null)
@@ -99,7 +120,7 @@ begin
   select q.* into job from public.idea_review_quality q
   join public.idea_reviews r on r.id=q.review_id and r.idea_version=q.idea_version and r.edit_count=q.edit_count
   join public.ideas i on i.id=r.idea_id and i.current_version=r.idea_version
-  where q.status in ('pending','failed','running') and q.retry_at<=now() and q.attempts<5
+  where q.dispatch_authorized_at is not null and q.status in ('pending','failed','running') and q.retry_at<=now() and q.attempts<5
     and r.deleted_at is null and i.deleted_at is null and i.visibility='published'
     and not exists (select 1 from public.idea_samples s where s.idea_id=i.id)
     and (target_review is null or (r.id=target_review and i.id=target_idea and r.author_id=reviewer and r.edit_count=target_edit))
@@ -150,7 +171,7 @@ begin
       model=case when result is not null then model_name end,
       completed_at=case when result is not null then now() end
   where q.review_id=target_review and q.idea_version=target_version and q.edit_count=target_edit
-    and q.status='running' and q.claim_token=lease and q.retry_at>now();
+    and q.dispatch_authorized_at is not null and q.status='running' and q.claim_token=lease and q.retry_at>now();
   if not found then return false; end if;
   if result is null and failure in ('capacity','rate_limit','auth') then
     update public.idea_review_quality_dispatch
@@ -170,7 +191,7 @@ begin
     operator_requeues=q.operator_requeues+1, last_requeued_at=now()
   from public.idea_reviews r join public.ideas i on i.id=r.idea_id
   where q.review_id=target_review and q.idea_version=target_version and q.edit_count=target_edit
-    and q.status='blocked' and r.id=q.review_id and r.idea_version=q.idea_version and r.edit_count=q.edit_count
+    and q.dispatch_authorized_at is not null and q.status='blocked' and r.id=q.review_id and r.idea_version=q.idea_version and r.edit_count=q.edit_count
     and i.current_version=r.idea_version and i.visibility='published' and r.deleted_at is null and i.deleted_at is null
     and not exists (select 1 from public.idea_samples s where s.idea_id=i.id);
   return found;
