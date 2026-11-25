@@ -1,4 +1,5 @@
 import { parseQualityResult, qualityCriteria, qualityRubric } from "./review-quality";
+import { parseQualityRetryAfter } from "./quality-retry";
 
 type ReviewText = { title: string; problem: string; solution: string; good: string; improve: string };
 type GeminiOptions = { model: string; apiKey: string; timeoutMs?: number; request?: typeof fetch };
@@ -42,8 +43,12 @@ export async function requestGeminiQuality(input: ReviewText, options: GeminiOpt
         generationConfig: { responseMimeType: "application/json", responseJsonSchema, maxOutputTokens: 2048 },
       }),
     });
-    if (!response.ok) return { ok: false as const, reason: "http", status: response.status, elapsedMs: report() };
-    const body = await response.json();
+    if (!response.ok) return { ok: false as const, reason: "http", status: response.status,
+      retryAfter: parseQualityRetryAfter(response.headers.get("Retry-After")), elapsedMs: report() };
+    const body = await response.json().catch(error => {
+      if (signal.aborted) throw error;
+      return null;
+    });
     const candidate = body?.candidates?.[0];
     const parts = candidate?.content?.parts;
     let result = null;

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(24);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data,created_at,updated_at)
 values
@@ -18,7 +18,7 @@ insert into public.idea_reviews(idea_id,needed,purchase,price,good,improve,deep)
 values (current_setting('test.idea')::uuid,'필요함','가격에 따라 고려',0,'사용 맥락과 제약이 명확하게 설명됐습니다.','검증 대상을 한 가지로 좁혀보면 좋겠습니다.',false);
 select set_config('test.review',(select id::text from public.idea_reviews where idea_id=current_setting('test.idea')::uuid),true);
 select is((select status from public.idea_review_quality where review_id=current_setting('test.review')::uuid),'pending','review and job committed together');
-select ok(not has_function_privilege('authenticated','public.finish_review_quality(uuid,integer,smallint,uuid,jsonb,text)','EXECUTE'),'member cannot set result');
+select ok(not has_function_privilege('authenticated','public.finish_review_quality(uuid,integer,smallint,uuid,jsonb,text,text,integer,integer)','EXECUTE'),'member cannot set result');
 select ok(not has_column_privilege('authenticated','public.idea_review_quality','claim_token','SELECT'),'lease token is private');
 
 insert into public.idea_reviews(idea_id,needed,purchase,price,good,improve,deep)
@@ -35,11 +35,15 @@ select set_config('test.token',claim_token::text,true) from public.claim_review_
   current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',0::smallint);
 select is((select count(*) from public.claim_review_quality(current_setting('test.idea')::uuid,
   current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',0::smallint)),0::bigint,'second worker cannot claim a live lease');
-select ok(public.finish_review_quality(current_setting('test.review')::uuid,1,0::smallint,current_setting('test.token')::uuid,null,'fixture'),'provider failure persists');
+select ok(public.finish_review_quality(current_setting('test.review')::uuid,1,0::smallint,current_setting('test.token')::uuid,null,'fixture','capacity',503,120),'provider failure persists');
 select is((select status from public.idea_review_quality where review_id=current_setting('test.review')::uuid),'failed','failed result retained for retry');
+select is((select failure_code from public.idea_review_quality where review_id=current_setting('test.review')::uuid),'capacity','503 category retained');
+select ok((select next_at >= now()+interval '119 seconds' from public.idea_review_quality_dispatch),'capacity cooldown shared by workers');
+select is((select count(*) from public.claim_review_quality()),0::bigint,'scheduled worker respects global cooldown');
+update public.idea_review_quality_dispatch set next_at=now();
+select is((select count(*) from public.claim_review_quality()),0::bigint,'scheduled worker respects individual retry time');
 update public.idea_review_quality set retry_at=now() where review_id=current_setting('test.review')::uuid;
-select set_config('test.token',claim_token::text,true) from public.claim_review_quality(current_setting('test.idea')::uuid,
-  current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',0::smallint);
+select set_config('test.token',claim_token::text,true) from public.claim_review_quality();
 select ok(public.finish_review_quality(current_setting('test.review')::uuid,1,0::smallint,current_setting('test.token')::uuid,
   '{"specificity":10,"reasoning":25,"usefulness":30,"relevance":10,"explanation":"테스트 채점 결과입니다."}','fixture'),'retry completes current version');
 
@@ -52,8 +56,29 @@ select is((select string_agg(edit_count||':'||status, ',') from public.idea_revi
   where review_id=current_setting('test.review')::uuid),'1:pending','edit preserves history and hides superseded score');
 
 set local role service_role;
-select set_config('test.token',claim_token::text,true) from public.claim_review_quality(current_setting('test.idea')::uuid,
-  current_setting('test.review')::uuid,'62222222-2222-4222-8222-222222222222',1::smallint);
+update public.idea_review_quality_dispatch set next_at=now();
+select set_config('test.old_lease',claim_token::text,true) from public.claim_review_quality();
+update public.idea_review_quality set retry_at=now()-interval '1 second' where review_id=current_setting('test.review')::uuid and edit_count=1;
+update public.idea_review_quality_dispatch set next_at=now();
+select set_config('test.token',claim_token::text,true) from public.claim_review_quality();
+select isnt(current_setting('test.token'),current_setting('test.old_lease'),'expired lease automatically replaced');
+select ok(not public.finish_review_quality(current_setting('test.review')::uuid,1,1::smallint,current_setting('test.old_lease')::uuid,null,'fixture'),'old lease cannot write');
+select ok(public.finish_review_quality(current_setting('test.review')::uuid,1,1::smallint,current_setting('test.token')::uuid,null,'fixture','schema',null,60),'invalid JSON retained as terminal');
+select is((select status from public.idea_review_quality where review_id=current_setting('test.review')::uuid and edit_count=1),'blocked','schema error blocks instead of scoring');
+reset role;
+select ok(not has_schema_privilege('service_role','proof_private','USAGE') and not has_function_privilege('service_role','proof_private.requeue_review_quality(uuid,integer,smallint)','EXECUTE'),'worker cannot reset exhausted attempts');
+select ok(proof_private.requeue_review_quality(current_setting('test.review')::uuid,1,1::smallint),'operator can reopen blocked current revision');
+set local role service_role;
+update public.idea_review_quality_dispatch set next_at=now();
+select set_config('test.token',claim_token::text,true) from public.claim_review_quality();
+update public.idea_review_quality set retry_at=now()-interval '1 second',attempts=5 where review_id=current_setting('test.review')::uuid and edit_count=1;
+update public.idea_review_quality_dispatch set next_at=now();
+select count(*) from public.claim_review_quality();
+select is((select failure_code from public.idea_review_quality where review_id=current_setting('test.review')::uuid and edit_count=1),'lease_expired','crashed fifth attempt becomes operator-visible');
+reset role;
+select proof_private.requeue_review_quality(current_setting('test.review')::uuid,1,1::smallint);
+set local role service_role;
+select set_config('test.token',claim_token::text,true) from public.claim_review_quality();
 set local role authenticated;
 update public.idea_reviews set deleted_at=now() where id=current_setting('test.review')::uuid;
 select is((select count(*) from public.idea_review_quality where review_id=current_setting('test.review')::uuid),0::bigint,'deleted review scores inaccessible');

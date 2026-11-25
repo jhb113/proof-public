@@ -12,7 +12,7 @@ export type QualityResult = Record<Criterion, number> & { explanation: string };
 export type ReviewQuality = {
   review_id: string;
   edit_count: number;
-  status: "pending" | "running" | "failed" | "completed";
+  status: "pending" | "running" | "failed" | "blocked" | "completed";
   total: number | null;
   attempts?: number | null;
 } & { [K in keyof QualityResult]: QualityResult[K] | null };

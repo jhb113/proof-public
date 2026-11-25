@@ -215,9 +215,9 @@ export function IdeaDetail({
                 )}
                 {r.mine && r.quality && r.quality.status !== "completed" && (
                   <div>
-                    <p>{!r.qualityAvailable ? "AI 품질 분석 준비 중" : (r.quality.attempts ?? 0) >= 5 ? "자동 시도 한도에 도달했습니다." : r.quality.status === "failed" ? "AI 품질 분석에 실패했습니다. 잠시 후 다시 시도해주세요." : "AI 품질 분석 대기 중"}</p>
+                    <p>{!r.qualityAvailable ? "AI 품질 분석 준비 중" : r.quality.status === "blocked" ? "AI 분석에 운영자 확인이 필요합니다." : r.quality.status === "failed" ? "AI 분석을 자동으로 다시 시도할 예정입니다." : "AI 품질 분석 대기 중"}</p>
                     {r.qualityAvailable && <Button type="button" variant="outline" onClick={onRefreshReviews}>분석 상태 새로고침</Button>}
-                    {r.qualityAvailable && r.id && (r.quality.attempts ?? 0) < 5 && (
+                    {r.qualityAvailable && r.id && r.quality.status === "pending" && (
                       <Button type="button" variant="outline" onClick={() => onRetryReviewQuality?.(r.id!)}>분석 다시 요청</Button>
                     )}
                   </div>

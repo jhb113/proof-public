@@ -23,8 +23,8 @@ export type Database = {public: {Tables: {
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: Record<string,never>; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
-  claim_review_quality: {Args:{target_idea:string;target_review:string;reviewer:string;target_edit:number};Returns:{idea_version:number;edit_count:number;claim_token:string;title:string;problem:string;solution:string;good:string;improve:string}[]};
-  finish_review_quality: {Args:{target_review:string;target_version:number;target_edit:number;lease:string;result:Json;model_name:string};Returns:boolean};
+  claim_review_quality: {Args:{target_idea?:string;target_review?:string;reviewer?:string;target_edit?:number};Returns:{review_id:string;idea_version:number;edit_count:number;claim_token:string;attempts:number;title:string;problem:string;solution:string;good:string;improve:string}[]};
+  finish_review_quality: {Args:{target_review:string;target_version:number;target_edit:number;lease:string;result:Json;model_name:string;failure?:string;http_status?:number|null;delay_seconds?:number};Returns:boolean};
   idea_review_metrics: {Args: {target_ideas: string[]}; Returns: {idea_id:string; evaluations:number; positive_votes:number; purchase_votes:number; deep_reviews:number}[]};
   my_review_activity: {Args: Record<string, never>; Returns: {idea_id:string; good:string; helpful_count:number}[]};
   write_idea_v2: {Args:{target:string|null;expected_revision:number|null;input:Json;change_kind:string;reason:string};Returns:string};

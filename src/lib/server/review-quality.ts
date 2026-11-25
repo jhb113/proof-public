@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { after } from "next/server";
+import { classifyQualityFailure, qualityRetryDelay } from "@/lib/ideas/quality-retry";
 import { requestGeminiQuality } from "@/lib/ideas/gemini-quality";
 import { supabaseConfig } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
@@ -19,30 +20,40 @@ export function qualityConfigured() {
   return Boolean(qualityConfig());
 }
 
-export function scheduleReviewQuality(ideaId: string, reviewId: string, userId: string, editCount: number) {
-  const config = qualityConfig();
-  if (!config) return false;
+type ClaimTarget = {target_idea:string;target_review:string;reviewer:string;target_edit:number};
 
+export async function runReviewQuality(target?: ClaimTarget) {
+  const config = qualityConfig();
+  if (!config) return "disabled";
+  const supabase = createClient<Database>(config.url, config.secret, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(6500) }) },
+  });
+  const claim = await supabase.rpc("claim_review_quality", target ?? {});
+  if (claim.error) throw new Error("claim failed");
+  const job = claim.data?.[0];
+  if (!job) return "idle";
+
+  const analysis = await requestGeminiQuality(job, config);
+  const failure = analysis.ok ? null : classifyQualityFailure(analysis.reason, analysis.status);
+  const finished = await supabase.rpc("finish_review_quality", {
+    target_review: job.review_id, target_version: job.idea_version, target_edit: job.edit_count,
+    lease: job.claim_token, result: analysis.ok ? analysis.result : null, model_name: config.model,
+    ...(failure && !analysis.ok ? {
+      failure,
+      http_status: analysis.status ?? null,
+      delay_seconds: qualityRetryDelay(failure, job.attempts, analysis.retryAfter ?? null),
+    } : {}),
+  });
+  if (finished.error) throw new Error("finish failed");
+  return finished.data ? "processed" : "lease_discarded";
+}
+
+export function scheduleReviewQuality(ideaId: string, reviewId: string, userId: string, editCount: number) {
+  if (!qualityConfigured()) return false;
   after(async () => {
     try {
-      const supabase = createClient<Database>(config.url, config.secret, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(6500) }) },
-      });
-      const claim = await supabase.rpc("claim_review_quality", {
-        target_idea: ideaId, target_review: reviewId, reviewer: userId, target_edit: editCount,
-      });
-      if (claim.error) throw new Error("claim failed");
-      const job = claim.data?.[0];
-      if (!job) return;
-
-      const analysis = await requestGeminiQuality(job, config);
-      const result = analysis.ok ? analysis.result : null;
-      const finished = await supabase.rpc("finish_review_quality", {
-        target_review: reviewId, target_version: job.idea_version, target_edit: job.edit_count,
-        lease: job.claim_token, result, model_name: config.model,
-      });
-      if (finished.error) throw new Error("finish failed");
+      await runReviewQuality({target_idea:ideaId,target_review:reviewId,reviewer:userId,target_edit:editCount});
     } catch {
       console.warn("[review-quality] analysis job could not be persisted");
     }
