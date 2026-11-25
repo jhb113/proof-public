@@ -48,17 +48,53 @@ test("가상 평가 Gemini 실호출", async () => {
   const model = process.env.PROOF_QUALITY_GEMINI_MODEL?.trim();
   const apiKey = process.env.PROOF_QUALITY_GEMINI_KEY?.trim();
   if (!model || !/^gemini-[a-z0-9.-]+$/.test(model) || !apiKey) throw Error("Gemini probe configuration missing or invalid");
-  console.info("Gemini probe model", model);
+  expect(model === "gemini-3.5-flash-lite", "Preview must use the newly configured model").toBe(true);
+  console.info("Gemini probe model gemini-3.5-flash-lite (from Preview environment)");
+
+  const failure = async (response: Response) => {
+    const body = await response.clone().json().catch(() => null);
+    const upstream = body?.error?.status;
+    const statusName = ["UNAVAILABLE", "RESOURCE_EXHAUSTED", "INVALID_ARGUMENT", "PERMISSION_DENIED", "NOT_FOUND", "UNAUTHENTICATED", "INTERNAL"].includes(upstream) ? upstream : null;
+    const message = typeof body?.error?.message === "string" ? body.error.message : "";
+    const reason = /high demand|overload|capacity/i.test(message) ? "provider capacity"
+      : /quota|rate limit/i.test(message) ? "quota or rate limit"
+      : /api key|credential/i.test(message) ? "credential validation"
+      : /not found|not supported/i.test(message) ? "model or API method unavailable"
+      : /region|location/i.test(message) ? "regional availability"
+      : /schema/i.test(message) ? "schema validation" : "no classified provider message";
+    return {http:response.status,statusName,reason};
+  };
+
+  const metadata = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, {
+    headers: {"x-goog-api-key":apiKey},
+    signal: AbortSignal.timeout(10_000),
+    redirect: "error",
+  }).catch(() => null);
+  if (metadata?.ok) {
+    const info = await metadata.json();
+    console.info("Gemini probe metadata", JSON.stringify({
+      http:metadata.status,
+      exactModel:info.name === `models/${model}`,
+      generateContent:Array.isArray(info.supportedGenerationMethods) && info.supportedGenerationMethods.includes("generateContent"),
+    }));
+  } else {
+    console.info("Gemini probe metadata", JSON.stringify(metadata ? await failure(metadata) : {reason:"transport or timeout"}));
+  }
 
   const results: {kind:string; total:number}[] = [];
   for (const [kind, fixture] of [["praise", praise], ["critical", critical], ["praise", praise], ["critical", critical]] as const) {
-    const outcome = await requestGeminiQuality(fixture, {model, apiKey});
+    const outcome = await requestGeminiQuality(fixture, {model, apiKey, request:async (url, init) => {
+      const response = await fetch(url, init);
+      if (!response.ok) console.info("Gemini probe HTTP error", JSON.stringify({kind,...await failure(response)}));
+      return response;
+    }});
     console.info("Gemini synthetic sample", JSON.stringify({kind,...outcome}));
-    if (!outcome.ok) throw Error("Gemini probe failed: " + outcome.reason);
+    if (!outcome.ok) continue;
     const {specificity,reasoning,usefulness,relevance,explanation} = outcome.result;
     expect(/[가-힣]/.test(explanation)).toBe(true);
     results.push({kind,total:specificity+reasoning+usefulness+relevance});
   }
+  expect(results).toHaveLength(4);
   const criticalScores = results.filter(item=>item.kind==="critical").map(item=>item.total);
   const praiseScores = results.filter(item=>item.kind==="praise").map(item=>item.total);
   expect(Math.min(...criticalScores)).toBeGreaterThan(Math.max(...praiseScores));
