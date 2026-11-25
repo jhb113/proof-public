@@ -82,18 +82,14 @@ test("가상 평가 Gemini 실호출", async () => {
   }
 
   const results: {kind:string; total:number}[] = [];
-  for (const [kind, fixture] of [["critical", critical], ["praise", praise], ["critical", critical], ["praise", praise]] as const) {
-    const run = () => requestGeminiQuality(fixture, {model, apiKey, request:async (url, init) => {
+  let attempted = 0;
+  for (const [kind, fixture] of [["praise", praise], ["critical", critical], ["critical", critical], ["praise", praise]] as const) {
+    if (attempted++ > 0) await new Promise(resolve => setTimeout(resolve, 4000));
+    const outcome = await requestGeminiQuality(fixture, {model, apiKey, request:async (url, init) => {
       const response = await fetch(url, init);
       if (!response.ok) console.info("Gemini probe HTTP error", JSON.stringify({kind,...await failure(response)}));
       return response;
     }});
-    let outcome = await run();
-    if (!outcome.ok && outcome.status === 503) {
-      console.info("Gemini probe retry", kind, outcome.elapsedMs);
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      outcome = await run();
-    }
     console.info("Gemini synthetic sample", JSON.stringify({kind,...outcome}));
     if (!outcome.ok) continue;
     const {specificity,reasoning,usefulness,relevance,explanation} = outcome.result;
