@@ -65,10 +65,12 @@ import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { AuthPanel } from "@/components/auth-panel";
 import { PasswordRecoveryPanel } from "@/components/password-recovery-panel";
 import { AccountProfile } from "@/components/account-profile";
+import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
+import type { RewardSummary } from "@/lib/rewards";
 import "./editorial.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 const demoMode = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_PROOF_DEMO === "1";
@@ -302,7 +304,7 @@ export function ProofApp() {
   const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; error?:string} | null>(null);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [reviewSaving, setReviewSaving] = useState(false);
-  const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; reputation:number; helpful:number; error?:string} | null>(null);
+  const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; rewards:RewardSummary|null; helpful:number; error?:string} | null>(null);
   const userId = backend.user?.id;
   useEffect(() => {
     if (!userId || path !== "/dashboard") return;
@@ -310,9 +312,9 @@ export function ProofApp() {
     void fetch("/api/auth/activity", {cache:"no-store", signal:abort.signal}).then(async response => {
       const body = await response.json();
       if (!response.ok || !Array.isArray(body.reviews)) throw new Error("계정 평가 활동을 불러오지 못했습니다.");
-      if (!abort.signal.aborted) setActivity({userId, reviews:body.reviews, reputation:body.reputation, helpful:body.helpful});
+      if (!abort.signal.aborted) setActivity({userId, reviews:body.reviews, rewards:body.rewards ?? null, helpful:body.helpful});
     }).catch(() => {
-      if (!abort.signal.aborted) setActivity({userId, reviews:[], reputation:0, helpful:0, error:"계정 평가 활동을 불러오지 못했습니다."});
+      if (!abort.signal.aborted) setActivity({userId, reviews:[], rewards:null, helpful:0, error:"계정 평가 활동을 불러오지 못했습니다."});
     });
     return () => abort.abort();
   }, [path, userId]);
@@ -1069,6 +1071,7 @@ export function ProofApp() {
     content = !userId ? <Empty title="내 대시보드" text={backend.loading ? "계정을 확인하는 중입니다." : "로그인하면 등록한 아이디어와 평가를 볼 수 있습니다."} href="/auth/login?next=%2Fdashboard" action="로그인" /> : <>
       <Heading eyebrow="내 활동" title={backend.user?.displayName ?? "내 대시보드"} description="등록한 아이디어와 평가를 확인할 수 있습니다." />
       <Link className="back" href="/profile/me">내 프로필 관리 <ArrowRight size={15} /></Link>
+      <RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} />
       <section className="live-discovery" aria-label="내 아이디어">
         <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
         {own.length ? <div className="card-grid">{own.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
@@ -1105,7 +1108,7 @@ export function ProofApp() {
         {userId && <section className="panel" aria-label="계정 평가 활동">
           <h2>계정 평가 활동</h2>
           {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
-            <p>{accountActivity.reputation} REP · {tierFor(accountActivity.reputation)} · Helpful {accountActivity.helpful}회</p>
+            <p>받은 Helpful {accountActivity.helpful}회</p>
             <p>작성한 평가 {accountActivity.reviews.length}건</p>
             {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>
               {allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}

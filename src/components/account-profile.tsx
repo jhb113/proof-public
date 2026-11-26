@@ -4,10 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
+import type { RewardSummary, RewardTier } from "@/lib/rewards";
 
-type ProfileData = {profile:{id:string; name:string; bio:string; avatar?:string; isPublic:boolean};
+type ProfileData = {profile:{id:string; name:string; bio:string; avatar?:string; isPublic:boolean; reputationTier:RewardTier|null};
   ideas:{id:string;title:string}[]; reviews:{id:string;idea_id:string;good:string}[];
-  owner:boolean; email?:string; confirmed?:boolean; deletion?:{status:string;requested_at:string} | null};
+  owner:boolean; email?:string; confirmed?:boolean; deletion?:{status:string;requested_at:string} | null; rewards?:RewardSummary|null};
 
 export function AccountProfile({id}:{id:string}) {
   const [data,setData]=useState<ProfileData|null>(null);
@@ -43,7 +45,9 @@ export function AccountProfile({id}:{id:string}) {
     <header className="backend-heading">
       {data.profile.avatar && <Image src={data.profile.avatar} alt="" width={96} height={96} unoptimized className="rounded-lg w-24 h-24" />}
       <h1>{data.profile.name}</h1><p>{data.profile.bio}</p>
+      {!data.owner && data.profile.reputationTier && <p>평가자 등급 · {data.profile.reputationTier}</p>}
     </header>
+    {data.owner && <RewardLedgerPanel rewards={data.rewards} />}
     {data.owner && <div className="panel form">
       <h2>프로필 수정</h2>
       <p>계정 이메일: {data.email} · {data.confirmed ? "인증 완료" : "인증 대기"}</p>
