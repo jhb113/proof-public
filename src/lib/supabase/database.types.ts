@@ -1,7 +1,8 @@
 import type { ReviewInput } from "@/lib/ideas/reviews";
+import type { ReviewQuality } from "@/lib/ideas/review-quality";
 import type { RichDocument } from "@/lib/ideas/rich-content";
 
-type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; deleted_at:string|null};
+type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
 type ReviewSummary = ReviewInput & {id: string; author: string; mine: boolean; helpful_count: number; marked: boolean; updated_at?:string; edit_count?:number; editable_until?:string; can_edit?:boolean; can_delete?:boolean};
 export type ProfileRow = {id: string; display_name: string; created_at: string; updated_at: string; bio?:string; avatar_path?:string|null; is_public?:boolean};
@@ -15,12 +16,16 @@ export type Database = {public: {Tables: {
   account_deletion_requests: {Row:{user_id:string;status:string;requested_at:string};Insert:never;Update:never;Relationships:[]};
   ideas: {Row: IdeaRow; Insert: IdeaWrite; Update: Partial<Omit<IdeaWrite,"legacy_source_id">>; Relationships: [{foreignKeyName: "ideas_author_id_fkey"; columns: ["author_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"]}]};
   idea_reviews: {Row: ReviewRow; Insert: ReviewInput & {idea_id: string}; Update: Partial<ReviewInput & {deleted_at:string}>; Relationships: []};
+  idea_review_quality: {Row: ReviewQuality & {idea_id:string;idea_version:number}; Insert: never; Update: never; Relationships: []};
   idea_review_helpful: {Row: HelpfulRow; Insert: Pick<HelpfulRow, "review_id">; Update: never; Relationships: []};
   idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
   idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string}; Insert: never; Update: never; Relationships: []};
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: Record<string,never>; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
+  authorize_review_quality: {Args:{target_idea:string;target_review:string;reviewer:string;target_edit:number};Returns:boolean};
+  claim_review_quality: {Args:{target_idea?:string;target_review?:string;reviewer?:string;target_edit?:number};Returns:{review_id:string;idea_version:number;edit_count:number;claim_token:string;attempts:number;title:string;problem:string;solution:string;good:string;improve:string}[]};
+  finish_review_quality: {Args:{target_review:string;target_version:number;target_edit:number;lease:string;result:Json;model_name:string;failure?:string;http_status?:number|null;delay_seconds?:number};Returns:boolean};
   idea_review_metrics: {Args: {target_ideas: string[]}; Returns: {idea_id:string; evaluations:number; positive_votes:number; purchase_votes:number; deep_reviews:number}[]};
   my_review_activity: {Args: Record<string, never>; Returns: {idea_id:string; good:string; helpful_count:number}[]};
   write_idea_v2: {Args:{target:string|null;expected_revision:number|null;input:Json;change_kind:string;reason:string};Returns:string};

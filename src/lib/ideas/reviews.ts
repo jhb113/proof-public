@@ -1,3 +1,5 @@
+import type { ReviewQuality } from "./review-quality";
+
 export const needs = ["필요함", "잘 모르겠음", "필요하지 않음"] as const;
 export const purchaseIntents = ["구매/사용할 생각 있음", "가격에 따라 고려", "사용하지 않을 것 같음"] as const;
 
@@ -18,6 +20,8 @@ export type IdeaReview = Omit<ReviewInput, "deep"> & {
   mine?: boolean;
   helpfulCount?: number;
   marked?: boolean;
+  quality?: ReviewQuality;
+  qualityAvailable?: boolean;
 };
 
 export function parseReview(input: unknown): ReviewInput | null {
