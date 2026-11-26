@@ -18,7 +18,8 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
   if (!context) return unavailable();
   const {data, error} = await context.supabase.rpc("idea_review_summary", {target_idea: ideaId});
   if (error) return context.json({error: "평가를 불러오지 못했습니다. DB 연결과 마이그레이션을 확인해주세요."}, 503);
-  const quality = data.length ? await context.supabase.from("idea_review_quality")
+  const showQuality = qualityConfigured();
+  const quality = showQuality && data.length ? await context.supabase.from("idea_review_quality")
     .select("review_id,edit_count,status,total,specificity,reasoning,usefulness,relevance,explanation,attempts")
     .eq("idea_id", ideaId) : null;
   const byReview = new Map((quality?.data ?? []).map(row => [row.review_id, row]));
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
     const analysis = byReview.get(review.id);
     return {
       ...review, helpfulCount:helpful_count,ideaId:id,updatedAt:updated_at,editCount:edit_count,editableUntil:editable_until,canEdit:can_edit,canDelete:can_delete,
-      ...(analysis && analysis.edit_count === edit_count ? { quality: analysis, qualityAvailable: review.mine && qualityConfigured() } : {}),
+      ...(analysis && analysis.edit_count === edit_count ? { quality: analysis, qualityAvailable: review.mine } : {}),
     };
   })});
 }
