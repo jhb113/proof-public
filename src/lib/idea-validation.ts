@@ -1,6 +1,6 @@
 import type { Idea } from "@/lib/mock";
 
-export const seededDeepReviews: Record<Idea["id"], number> = {
+export const seededDemoDeepReviews: Record<Idea["id"], number> = {
   "focus-timer": 18,
   "orbit-desk": 17,
   "quiet-keyboard": 9,
@@ -30,7 +30,7 @@ export type IdeaCondition = {
   remaining: number;
 };
 
-export function getIdeaConditions(idea: IdeaConditionInput): IdeaCondition[] {
+export function getDemoIdeaConditions(idea: IdeaConditionInput): IdeaCondition[] {
   const conditions: Omit<IdeaCondition, "complete" | "remaining">[] = [
     {
       key: "evaluations",
@@ -69,6 +69,6 @@ export function getIdeaConditions(idea: IdeaConditionInput): IdeaCondition[] {
   }));
 }
 
-export function isFundingEligible(idea: IdeaConditionInput): boolean {
-  return getIdeaConditions(idea).every((condition) => condition.complete);
+export function meetsDemoIdeaConditions(idea: IdeaConditionInput): boolean {
+  return getDemoIdeaConditions(idea).every((condition) => condition.complete);
 }

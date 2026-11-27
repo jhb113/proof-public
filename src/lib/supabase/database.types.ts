@@ -2,6 +2,7 @@ import type { ReviewInput } from "@/lib/ideas/reviews";
 import type { ReviewQuality } from "@/lib/ideas/review-quality";
 import type { RichDocument } from "@/lib/ideas/rich-content";
 import type { RewardSummary, RewardTier } from "@/lib/rewards";
+import type { CommunityValidation } from "@/lib/ideas/community-validation";
 
 type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
@@ -23,7 +24,7 @@ export type Database = {public: {Tables: {
   idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
   idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string}; Insert: never; Update: never; Relationships: []};
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
-}; Views: Record<string,never>; Functions: {
+}; Views: {idea_community_validation: {Row:CommunityValidation;Relationships:[]}}; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
   authorize_review_quality: {Args:{target_idea:string;target_review:string;reviewer:string;target_edit:number};Returns:boolean};
   claim_review_quality: {Args:{target_idea?:string;target_review?:string;reviewer?:string;target_edit?:number};Returns:{review_id:string;idea_version:number;edit_count:number;claim_token:string;attempts:number;title:string;problem:string;solution:string;good:string;improve:string}[]};
