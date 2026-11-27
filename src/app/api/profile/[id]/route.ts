@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { readBody, rejectCrossOrigin } from "@/lib/server/http";
+import { rewardTierFor } from "@/lib/rewards";
+import { readOwnRewards, readPublicRewardTier } from "@/lib/server/rewards";
 import { requestClient, unavailable } from "@/lib/supabase/server";
 
 type RouteContext = {params: Promise<{id:string}>};
@@ -17,10 +19,14 @@ export async function GET(request: NextRequest, route: RouteContext) {
   const {data,error} = await supabase.from("profiles").select("id,display_name,bio,avatar_path,is_public").eq("id",target).maybeSingle();
   if (error) return json({error:"프로필을 불러오지 못했습니다."},503);
   if (!data) return json({error:"공개 프로필을 찾을 수 없습니다."},404);
-  const [{data:ideas,error:ideaError},{data:reviews,error:reviewError}, avatar] = await Promise.all([
+  const owner = user?.id === target;
+  const [{data:ideas,error:ideaError},{data:reviews,error:reviewError}, avatar, rewards, publicTier, deletion] = await Promise.all([
     supabase.from("ideas").select("id,title").eq("author_id",target).eq("visibility","published").is("deleted_at",null).order("created_at",{ascending:false}).limit(30),
     supabase.from("idea_reviews").select("id,idea_id,idea_version,good").eq("author_id",target).is("deleted_at",null).order("created_at",{ascending:false}).limit(30),
     data.avatar_path ? supabase.storage.from("proof-avatars").createSignedUrl(data.avatar_path,120) : null,
+    owner ? readOwnRewards(supabase) : null,
+    owner ? null : readPublicRewardTier(supabase, target),
+    owner ? supabase.from("account_deletion_requests").select("status,requested_at").eq("user_id",target).maybeSingle() : null,
   ]);
   if (ideaError || reviewError) return json({error:"공개 활동을 불러오지 못했습니다."},503);
   const reviewIdeaIds = [...new Set(reviews.map(review=>review.idea_id))];
@@ -28,11 +34,10 @@ export async function GET(request: NextRequest, route: RouteContext) {
     .eq("visibility","published").is("deleted_at",null) : {data:[],error:null};
   if (visibleIdeas.error) return json({error:"공개 평가를 불러오지 못했습니다."},503);
   const visible = new Map(visibleIdeas.data.map(row=>[row.id,row.current_version]));
-  const owner = user?.id === target;
-  const deletion = owner ? await supabase.from("account_deletion_requests").select("status,requested_at").eq("user_id",target).maybeSingle() : null;
-  return json({profile:{id:target,name:data.display_name,bio:data.bio,avatar:avatar?.data?.signedUrl,isPublic:data.is_public},
+  const reputationTier = rewards ? rewardTierFor(rewards.rep) : publicTier;
+  return json({profile:{id:target,name:data.display_name,bio:data.bio,avatar:avatar?.data?.signedUrl,isPublic:data.is_public,reputationTier},
     ideas, reviews:reviews.filter(review=>visible.get(review.idea_id)===review.idea_version), owner,
-    ...(owner ? {email:user.email,confirmed:!!user.email_confirmed_at,deletion:deletion?.data ?? null} : {})});
+    ...(owner ? {email:user.email,confirmed:!!user.email_confirmed_at,deletion:deletion?.data ?? null,rewards} : {})});
 }
 
 export async function PATCH(request: NextRequest, route: RouteContext) {

@@ -1,6 +1,7 @@
 import type { ReviewInput } from "@/lib/ideas/reviews";
 import type { ReviewQuality } from "@/lib/ideas/review-quality";
 import type { RichDocument } from "@/lib/ideas/rich-content";
+import type { RewardSummary, RewardTier } from "@/lib/rewards";
 
 type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
@@ -13,6 +14,7 @@ type IdeaWrite = Pick<IdeaRow, "title" | "problem" | "solution" | "category"> & 
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
+  reward_rep_totals: {Row: {recipient_id:string;tier:RewardTier}; Insert:never; Update:never; Relationships:[]};
   account_deletion_requests: {Row:{user_id:string;status:string;requested_at:string};Insert:never;Update:never;Relationships:[]};
   ideas: {Row: IdeaRow; Insert: IdeaWrite; Update: Partial<Omit<IdeaWrite,"legacy_source_id">>; Relationships: [{foreignKeyName: "ideas_author_id_fkey"; columns: ["author_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"]}]};
   idea_reviews: {Row: ReviewRow; Insert: ReviewInput & {idea_id: string}; Update: Partial<ReviewInput & {deleted_at:string}>; Relationships: []};
@@ -28,6 +30,7 @@ export type Database = {public: {Tables: {
   finish_review_quality: {Args:{target_review:string;target_version:number;target_edit:number;lease:string;result:Json;model_name:string;failure?:string;http_status?:number|null;delay_seconds?:number};Returns:boolean};
   idea_review_metrics: {Args: {target_ideas: string[]}; Returns: {idea_id:string; evaluations:number; positive_votes:number; purchase_votes:number; deep_reviews:number}[]};
   my_review_activity: {Args: Record<string, never>; Returns: {idea_id:string; good:string; helpful_count:number}[]};
+  my_reward_summary: {Args: Record<string, never>; Returns: RewardSummary};
   write_idea_v2: {Args:{target:string|null;expected_revision:number|null;input:Json;change_kind:string;reason:string};Returns:string};
   idea_deletion_v2: {Args:{target:string;restore:boolean};Returns:undefined};
   request_account_deletion: {Args:Record<string,never>;Returns:string};
