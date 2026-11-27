@@ -28,7 +28,7 @@ export function RewardLedgerPanel({rewards, loading = false}: {rewards?: RewardS
             <p className="font-medium">{rewardNames[entry.kind]}</p>
             <time className="text-sm" dateTime={entry.created_at}>{timestamp.format(new Date(entry.created_at))}</time>
             {entry.reason && <p className="text-sm">{entry.reason}</p>}
-            {entry.state === "cap_pending" && <p className="text-sm">일일 한도 초과로 미적립 · 초과분 정책 미정 · 자동 지급·이월 없음</p>}
+            {entry.state === "cap_pending" && <p className="text-sm">일일 한도 초과로 미적립 · 이월 없음</p>}
           </div>
           <p className="text-sm sm:text-right">{delta.format(entry.rep_delta)} REP · {delta.format(entry.pending_mp_delta)} 잠정 MP</p>
         </li>)}
