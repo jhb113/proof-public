@@ -17,7 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { evaluators, ideas, type Idea } from "@/lib/mock";
 import { getDemoIdeaConditions } from "@/lib/idea-validation";
 import type { DatabaseIdea } from "@/lib/ideas/types";
-import type { CommunityValidation } from "@/lib/ideas/community-validation";
+import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { CommunityValidationPanel } from "@/components/community-validation-panel";
 import { RichIdeaContent } from "@/components/rich-idea-content";
 
@@ -30,6 +30,7 @@ type Props = {
   reviews: (IdeaReview & { canEdit?:boolean; canDelete?:boolean; editCount?:number })[];
   evaluationDisabled?: boolean;
   communityValidation?: CommunityValidation | null;
+  validationStatus?: CommunityValidationLookup;
   validationLoading?: boolean;
   demoMetrics?: boolean;
   liked: boolean;
@@ -55,6 +56,7 @@ export function IdeaDetail({
   reviews,
   evaluationDisabled,
   communityValidation,
+  validationStatus,
   validationLoading,
   demoMetrics = false,
   liked,
@@ -401,8 +403,9 @@ export function IdeaDetail({
               </p>
             </div>
           </div></> : i.visibility === "draft" ? <p className="info-note">공개 후 검증 지표를 확인할 수 있습니다.</p> :
-            i.sample && !communityValidation ? <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
-            <CommunityValidationPanel validation={communityValidation} loading={validationLoading} />}
+            i.sample && !communityValidation && validationStatus !== "unavailable" ?
+              <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
+              <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} />}
           {i.sample?.allowReviews === false ? <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p> : i.sample ? <p className="info-note">체험 평가 · 이 프로젝트의 평가와 Helpful은 샘플 화면에 표시되며, 정식 평가 활동과 REP·MP 보상에는 반영되지 않습니다.</p> : null}
           {!demoMetrics && i.visibility === "published" && !i.sample && <p className="info-note">운영 펀딩 신청이 열리면 검증 우수 배지와 별도로 운영자 심사를 거칩니다.</p>}
           <Button

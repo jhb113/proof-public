@@ -1,3 +1,5 @@
+export type CommunityValidationLookup = "available" | "not_found" | "unavailable";
+
 export type CommunityValidation = {
   idea_id: string;
   idea_version: number;

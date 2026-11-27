@@ -1,4 +1,4 @@
-import type { CommunityValidation } from "@/lib/ideas/community-validation";
+import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 
 const statusText: Record<CommunityValidation["status"], string> = {
   sample_excluded: "검증 대상 제외",
@@ -22,11 +22,14 @@ const reasonText: Record<CommunityValidation["reason"], string> = {
   issuance_disabled: "현재는 검증 지표를 제공하며 배지 발급은 준비 중입니다.",
 };
 
-export function CommunityValidationPanel({validation, loading}: {
+export function CommunityValidationPanel({validation, lookup, loading}: {
   validation?: CommunityValidation | null;
+  lookup?: CommunityValidationLookup;
   loading?: boolean;
 }) {
   if (loading) return <p className="info-note" role="status">검증 지표를 불러오는 중입니다.</p>;
+  if (lookup === "unavailable") return <p className="info-note" role="status">검증 지표를 불러오지 못했습니다.</p>;
+  if (lookup === "not_found") return <p className="info-note">표시할 검증 지표가 없습니다.</p>;
   if (!validation) return <p className="info-note">검증 지표를 확인할 수 없습니다.</p>;
   const {reviewers, scored_reviews, purchase_percent, quality_percent, status, reason, benefits_held} = validation;
 

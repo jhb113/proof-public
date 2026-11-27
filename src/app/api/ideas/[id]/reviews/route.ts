@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { databaseIdeaId } from "@/lib/ideas/types";
+import type { CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { parseReview } from "@/lib/ideas/reviews";
 import { readBody, rejectCrossOrigin } from "@/lib/server/http";
 import { noStore, requestClient, unavailable } from "@/lib/supabase/server";
@@ -16,19 +17,29 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
   if (!ideaId) return noStore(NextResponse.json({error: "아이디어를 찾을 수 없습니다."}, {status:404}));
   const context = requestClient(request);
   if (!context) return unavailable();
-  const [{data, error}, validation] = await Promise.all([
+  const [summary, validation] = await Promise.allSettled([
     context.supabase.rpc("idea_review_summary", {target_idea: ideaId}),
     context.supabase.from("idea_community_validation")
       .select("idea_id,idea_version,reviewers,scored_reviews,high_quality_reviews,positive_intent_reviews,purchase_percent,quality_percent,status,reason,badge_awarded,benefits_held,recheck_due_at")
       .eq("idea_id", ideaId).maybeSingle(),
   ]);
-  if (error) return context.json({error: "평가를 불러오지 못했습니다. DB 연결과 마이그레이션을 확인해주세요."}, 503);
+  if (summary.status === "rejected" || summary.value.error) {
+    return context.json({error: "평가를 불러오지 못했습니다. DB 연결과 마이그레이션을 확인해주세요."}, 503);
+  }
+  const {data} = summary.value;
+  const validationFailed = validation.status === "rejected" || Boolean(validation.value.error);
+  const metrics = validation.status === "fulfilled" && !validationFailed ? validation.value.data : null;
+  const validationStatus: CommunityValidationLookup = validationFailed ? "unavailable" : metrics ? "available" : "not_found";
+  if (validationFailed) {
+    const code = validation.status === "fulfilled" ? validation.value.error?.code : undefined;
+    console.warn("[community-validation] metrics lookup failed", code && /^[A-Z0-9]{1,16}$/.test(code) ? code : "unknown");
+  }
   const showQuality = qualityConfigured();
   const quality = showQuality && data.length ? await context.supabase.from("idea_review_quality")
     .select("review_id,edit_count,status,total,specificity,reasoning,usefulness,relevance,explanation,attempts")
     .eq("idea_id", ideaId) : null;
   const byReview = new Map((quality?.data ?? []).map(row => [row.review_id, row]));
-  return context.json({validation: validation.data ?? null, reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,...review}) => {
+  return context.json({validation: metrics, validationStatus, reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,...review}) => {
     const analysis = byReview.get(review.id);
     return {
       ...review, helpfulCount:helpful_count,ideaId:id,updatedAt:updated_at,editCount:edit_count,editableUntil:editable_until,canEdit:can_edit,canDelete:can_delete,

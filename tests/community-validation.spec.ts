@@ -99,4 +99,27 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     await expect(panel.getByText("15명", {exact:true})).toBeVisible();
     await expect(panel.getByText("품질 미판정", {exact:true})).toBeVisible();
   });
+
+  test("검증 지표 없음과 조회 실패를 구분하고 평가를 계속 표시", async ({page}) => {
+    await installBackendFixture(page);
+    let validationStatus = "not_found";
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true, ideas:[idea], recentReviewIds:[]}}));
+    await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{validation:null, validationStatus, reviews:[{
+      id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ideaId:idea.id, author:"테스트 평가자",
+      needed:"필요함", purchase:"가격에 따라 고려", price:0, good:"지표와 별개로 표시하는 평가입니다.",
+      improve:"평가를 계속 읽을 수 있습니다.", helpfulCount:2, mine:false,
+    }]}}));
+    await page.goto("/ideas/" + idea.id);
+    const panel = page.getByRole("complementary", {name:"커뮤니티 검증 지표"});
+    await expect(panel.getByText("표시할 검증 지표가 없습니다.", {exact:true})).toBeVisible();
+    await expect(page.getByText("지표와 별개로 표시하는 평가입니다.", {exact:true})).toBeVisible();
+    await expect(page.getByRole("button", {name:"아이디어 평가하기"})).toBeEnabled();
+
+    validationStatus = "unavailable";
+    await page.reload();
+    await expect(panel.getByText("검증 지표를 불러오지 못했습니다.", {exact:true})).toBeVisible();
+    await expect(panel.getByText("표시할 검증 지표가 없습니다.", {exact:true})).toHaveCount(0);
+    await expect(page.getByText("지표와 별개로 표시하는 평가입니다.", {exact:true})).toBeVisible();
+    await expect(page.getByRole("button", {name:"아이디어 평가하기"})).toBeEnabled();
+  });
 });

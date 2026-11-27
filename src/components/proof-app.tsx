@@ -68,7 +68,7 @@ import { AccountProfile } from "@/components/account-profile";
 import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
-import type { CommunityValidation } from "@/lib/ideas/community-validation";
+import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
 import type { RewardSummary } from "@/lib/rewards";
@@ -302,7 +302,7 @@ export function ProofApp() {
   const [mobile, setMobile] = useState(false);
   const [evaluation, setEvaluation] = useState(false);
   const [editingReview, setEditingReview] = useState<IdeaReview | null>(null);
-  const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; validation?:CommunityValidation|null; error?:string} | null>(null);
+  const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; validation?:CommunityValidation|null; validationStatus?:CommunityValidationLookup; error?:string} | null>(null);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [reviewSaving, setReviewSaving] = useState(false);
   const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; rewards:RewardSummary|null; helpful:number; error?:string} | null>(null);
@@ -330,9 +330,9 @@ export function ProofApp() {
     void fetch(reviewUrl, {cache:"no-store", signal:abort.signal}).then(async response => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error);
-      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:body.reviews, validation:body.validation});
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:body.reviews, validation:body.validation, validationStatus:body.validationStatus});
     }).catch(error => {
-      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:[], error:error.message || "평가를 불러오지 못했습니다."});
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:[], validationStatus:"unavailable", error:error.message || "평가를 불러오지 못했습니다."});
     });
     return () => abort.abort();
   }, [detailId, reviewKey, reviewUrl, backend.loading, reviewRevision]);
@@ -820,6 +820,7 @@ export function ProofApp() {
         reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
         evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || i.sample?.allowReviews === false || !currentReviews || !!currentReviews.error)}
         communityValidation={communityValidation}
+        validationStatus={currentReviews?.validationStatus}
         validationLoading={isDatabaseIdea(i) && !currentReviews}
         demoMetrics={demoMode && !isDatabaseIdea(i)}
         liked={store.likes.includes(i.id)}
