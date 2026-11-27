@@ -72,18 +72,18 @@ test("평가 Dialog 입력 검증, 취소, 조건부 구매 제출과 즉시 반
   await expect(score).toHaveAttribute("aria-valuenow", "90.99");
 });
 import {
-  getIdeaConditions,
-  isFundingEligible,
+  getDemoIdeaConditions,
+  meetsDemoIdeaConditions,
 } from "../src/lib/idea-validation";
 
-test("펀딩 자격은 네 조건의 경계값을 모두 충족해야 한다", () => {
+test("데모 검증 기준의 네 조건 경계값", () => {
   const passing = {
     evaluations: 100,
     positive: 70,
     purchase: 20,
     deepReviews: 15,
   };
-  expect(isFundingEligible(passing)).toBe(true);
+  expect(meetsDemoIdeaConditions(passing)).toBe(true);
   for (const key of [
     "evaluations",
     "positive",
@@ -91,8 +91,8 @@ test("펀딩 자격은 네 조건의 경계값을 모두 충족해야 한다", (
     "deepReviews",
   ] as const) {
     const failing = { ...passing, [key]: passing[key] - 1 };
-    expect(isFundingEligible(failing)).toBe(false);
-    expect(getIdeaConditions(failing).filter((c) => !c.complete)).toHaveLength(
+    expect(meetsDemoIdeaConditions(failing)).toBe(false);
+    expect(getDemoIdeaConditions(failing).filter((c) => !c.complete)).toHaveLength(
       1,
     );
   }
@@ -117,7 +117,9 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
   await expect(deep).toContainText("미달");
   await expect(
     page.getByRole("button", { name: "리워드 펀딩 시작하기" }),
-  ).toHaveCount(0);
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "리워드 펀딩 시작하기" }).click();
+  await expect(page.getByRole("button", {name:"펀딩 전환 신청 완료"})).toBeDisabled();
   await expect(
     page.getByRole("heading", { name: "사람들은 이렇게 평가했어요" }),
   ).toBeVisible();

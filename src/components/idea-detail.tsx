@@ -15,8 +15,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { evaluators, ideas, type Idea } from "@/lib/mock";
-import { getIdeaConditions } from "@/lib/idea-validation";
+import { getDemoIdeaConditions } from "@/lib/idea-validation";
 import type { DatabaseIdea } from "@/lib/ideas/types";
+import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
+import { CommunityValidationPanel } from "@/components/community-validation-panel";
 import { RichIdeaContent } from "@/components/rich-idea-content";
 
 import { tierFor, seededReview } from "@/lib/reputation";
@@ -27,7 +29,9 @@ type Props = {
   idea: Idea & { deepReviews: number } & Partial<DatabaseIdea>;
   reviews: (IdeaReview & { canEdit?:boolean; canDelete?:boolean; editCount?:number })[];
   evaluationDisabled?: boolean;
-  transitionsDisabled?: boolean;
+  communityValidation?: CommunityValidation | null;
+  validationStatus?: CommunityValidationLookup;
+  validationLoading?: boolean;
   demoMetrics?: boolean;
   liked: boolean;
   helpful: string[];
@@ -51,7 +55,9 @@ export function IdeaDetail({
   idea: i,
   reviews,
   evaluationDisabled,
-  transitionsDisabled,
+  communityValidation,
+  validationStatus,
+  validationLoading,
   demoMetrics = false,
   liked,
   helpful,
@@ -70,7 +76,7 @@ export function IdeaDetail({
   onBuild,
   onSell,
 }: Props) {
-  const conditions = getIdeaConditions(i);
+  const conditions = demoMetrics ? getDemoIdeaConditions(i) : [];
   const completed = conditions.filter((c) => c.complete).length;
   const remaining = conditions.filter((c) => !c.complete);
   const hasSeedReviews = demoMetrics && ideas.some((idea) => idea.id === i.id);
@@ -92,7 +98,7 @@ export function IdeaDetail({
             }
           >
             <ShieldCheck size={14} />
-            {i.eligible ? "Community Validated" : "커뮤니티 검증 중"}
+            {i.eligible ? "체험 검증 완료" : "체험 검증 중"}
           </span>}
         </div>
         <h1>{i.title}</h1>
@@ -104,7 +110,7 @@ export function IdeaDetail({
           {"source" in i && i.source === "database" ? null : <span>체험 프로젝트</span>}
         </div>
       </header>
-      <section className="idea-interest" aria-label="커뮤니티 관심 현황">
+      {(demoMetrics || i.sample) && <section className="idea-interest" aria-label={i.sample ? "체험 평가 현황" : "커뮤니티 관심 현황"}>
         {demoMetrics && <div>
           <span>
             <Heart size={15} /> 관심을 보인 사람
@@ -137,7 +143,7 @@ export function IdeaDetail({
           </strong>
           <p>출시되면 사용·구매하고 싶어요</p>
         </div>
-      </section>
+      </section>}
       <div className="idea-evidence-layout">
         <div className="idea-story-column">
           <figure className="idea-concept">
@@ -297,8 +303,8 @@ export function IdeaDetail({
           aria-labelledby="qualification-title"
         >
           <div className="qualification-header">
-            <span className="eyebrow">커뮤니티 검증</span>
-            <h2 id="qualification-title">{demoMetrics ? "펀딩까지 얼마나 남았을까요?" : "평가에 참여하기"}</h2>
+            <span className="eyebrow">{demoMetrics ? "데모 지표" : "커뮤니티 검증"}</span>
+            <h2 id="qualification-title">{demoMetrics ? "펀딩까지 얼마나 남았을까요?" : "커뮤니티 검증 지표"}</h2>
           </div>
           {demoMetrics ? <><div className="funding-score-detail">
             <div>
@@ -324,7 +330,7 @@ export function IdeaDetail({
             </div>
           </div>
           <div className="qualification-count">
-            <b>펀딩 자격 조건</b>
+            <b>데모 검증 기준</b>
             <span>{completed} / 4 달성</span>
           </div>
           <div className="qualification-conditions">
@@ -382,12 +388,12 @@ export function IdeaDetail({
             <div>
               <b>
                 {i.eligible
-                  ? "Community Validated"
+                  ? "체험 검증 완료"
                   : "다음 단계까지, 조금만 더"}
               </b>
               <p>
                 {i.eligible
-                  ? "네 가지 조건을 모두 충족했습니다. 직접 제작, 리워드 펀딩, 프로젝트 판매 중 다음 경로를 선택하세요."
+                  ? "데모 검증 기준을 충족했습니다. 직접 제작과 프로젝트 판매를 체험할 수 있습니다."
                   : remaining
                       .map(
                         (c) =>
@@ -396,8 +402,12 @@ export function IdeaDetail({
                       .join(" · ") + " 더 필요해요."}
               </p>
             </div>
-          </div></> : <p className="info-note">검증 배지와 Funding Score는 준비 중입니다.</p>}
+          </div></> : i.visibility === "draft" ? <p className="info-note">공개 후 검증 지표를 확인할 수 있습니다.</p> :
+            i.sample && !communityValidation && validationStatus !== "unavailable" ?
+              <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
+              <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} />}
           {i.sample?.allowReviews === false ? <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p> : i.sample ? <p className="info-note">체험 평가 · 이 프로젝트의 평가와 Helpful은 샘플 화면에 표시되며, 정식 평가 활동과 REP·MP 보상에는 반영되지 않습니다.</p> : null}
+          {!demoMetrics && i.visibility === "published" && !i.sample && <p className="info-note">운영 펀딩 신청이 열리면 검증 우수 배지와 별도로 운영자 심사를 거칩니다.</p>}
           <Button
             className="full"
             onClick={onEvaluate}
@@ -420,10 +430,8 @@ export function IdeaDetail({
             {i.likes}
             <MessageCircle size={16} /> 의견 {i.comments}
           </button>
-          {i.eligible && transitionsDisabled && <p className="muted">이 아이디어의 펀딩 전환은 준비 중입니다.</p>}
-          {i.eligible && !transitionsDisabled && (
             <div className="validated-paths">
-              <Button variant="outline" className="full" onClick={onBuild} disabled={building}>{building ? "직접 제작 계획 저장됨" : "직접 제작하기"}</Button>
+              {i.eligible && <Button variant="outline" className="full" onClick={onBuild} disabled={building}>{building ? "직접 제작 계획 저장됨" : "직접 제작하기"}</Button>}
               <Button
               variant="outline"
               className="full"
@@ -438,18 +446,17 @@ export function IdeaDetail({
                 </>
               )}
             </Button>
+            {i.eligible && <>
             <span title={sellDisabledReason} tabIndex={sellDisabledReason ? 0 : undefined}>
               <Button variant="outline" className="full" onClick={onSell} disabled={!!sellDisabledReason} aria-describedby={sellDisabledReason ? "sell-unavailable" : undefined}>프로젝트 판매하기 <ArrowRight size={16}/></Button>
             </span>
             {sellDisabledReason && <p id="sell-unavailable" className="prototype-note">{sellDisabledReason}</p>}
-            <Button variant="outline" className="full" onClick={onFindInvestor}>투자자 찾기 <ArrowRight size={16}/></Button></div>
-          )}
+            <Button variant="outline" className="full" onClick={onFindInvestor}>투자자 찾기 <ArrowRight size={16}/></Button></>}</div>
           <details className="qualification-explainer">
             <summary>점수와 자격 조건은 어떻게 계산하나요?</summary>
             <p>
-              Funding Score는 평가 수 30%, 구매 의향 40%, 긍정 평가 30%를 반영한
-              참고 점수예요. 펀딩 자격은 위 네 가지 조건을 모두 충족하면
-              얻습니다.
+              데모 Funding Score는 평가 수 30%, 구매 의향 40%, 긍정 평가 30%를 반영합니다.
+              데모 펀딩 신청은 검증 기준을 충족하기 전에도 할 수 있습니다.
             </p>
             <p>
               심층 평가는 좋은 점과 개선할 점을 각각 50자 이상 작성하고 심층
@@ -459,7 +466,7 @@ export function IdeaDetail({
           </details></>}
         </aside>
       </div>
-      <div className="idea-mobile-action"><a href="#idea-validation">{demoMetrics ? "검증과 평가 보기" : "평가 영역으로 이동"} <ArrowRight size={16} /></a></div>
+      <div className="idea-mobile-action"><a href="#idea-validation">검증과 평가 보기 <ArrowRight size={16} /></a></div>
     </div>
   );
 }

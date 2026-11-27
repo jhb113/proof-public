@@ -45,9 +45,9 @@ import {
 
 import { IdeaDetail } from "@/components/idea-detail";
 import {
-  getIdeaConditions,
-  isFundingEligible,
-  seededDeepReviews,
+  getDemoIdeaConditions,
+  meetsDemoIdeaConditions,
+  seededDemoDeepReviews,
 } from "@/lib/idea-validation";
 
 import { evaluationMetrics } from "@/lib/evaluation-metrics";
@@ -68,6 +68,7 @@ import { AccountProfile } from "@/components/account-profile";
 import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
+import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
 import type { RewardSummary } from "@/lib/rewards";
@@ -301,7 +302,7 @@ export function ProofApp() {
   const [mobile, setMobile] = useState(false);
   const [evaluation, setEvaluation] = useState(false);
   const [editingReview, setEditingReview] = useState<IdeaReview | null>(null);
-  const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; error?:string} | null>(null);
+  const [remoteReviews, setRemoteReviews] = useState<{key:string; reviews:IdeaReview[]; validation?:CommunityValidation|null; validationStatus?:CommunityValidationLookup; error?:string} | null>(null);
   const [reviewRevision, setReviewRevision] = useState(0);
   const [reviewSaving, setReviewSaving] = useState(false);
   const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; rewards:RewardSummary|null; helpful:number; error?:string} | null>(null);
@@ -329,9 +330,9 @@ export function ProofApp() {
     void fetch(reviewUrl, {cache:"no-store", signal:abort.signal}).then(async response => {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error);
-      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:body.reviews});
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:body.reviews, validation:body.validation, validationStatus:body.validationStatus});
     }).catch(error => {
-      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:[], error:error.message || "평가를 불러오지 못했습니다."});
+      if (!abort.signal.aborted) setRemoteReviews({key:reviewKey, reviews:[], validationStatus:"unavailable", error:error.message || "평가를 불러오지 못했습니다."});
     });
     return () => abort.abort();
   }, [detailId, reviewKey, reviewUrl, backend.loading, reviewRevision]);
@@ -414,7 +415,7 @@ export function ProofApp() {
       score,
     } = evaluationMetrics(i, added);
     const deepReviews =
-      (i.deepReviews ?? seededDeepReviews[i.id] ?? 0) +
+      (i.deepReviews ?? seededDemoDeepReviews[i.id] ?? 0) +
       added.filter((r) => r.deep).length;
     return {
       ...i,
@@ -423,7 +424,7 @@ export function ProofApp() {
       purchase,
       positive,
       score,
-      eligible: isFundingEligible({
+      eligible: meetsDemoIdeaConditions({
         evaluations: count,
         positive,
         purchase,
@@ -556,11 +557,11 @@ export function ProofApp() {
       .filter((i) => !i.eligible && i.score >= 70 && i.evaluations >= 80)
       .sort(
         (a, b) =>
-          getIdeaConditions(a).reduce(
+          getDemoIdeaConditions(a).reduce(
             (sum, c) => sum + c.remaining / c.target,
             0,
           ) -
-          getIdeaConditions(b).reduce(
+          getDemoIdeaConditions(b).reduce(
             (sum, c) => sum + c.remaining / c.target,
             0,
           ),
@@ -634,7 +635,7 @@ export function ProofApp() {
               <IdeaCard store={store} like={like} item={item} />
               <p className="readiness-note">
                 <ShieldCheck size={14} />
-                {getIdeaConditions(item)
+                {getDemoIdeaConditions(item)
                   .filter((c) => !c.complete)
                   .map(
                     (c) =>
@@ -802,6 +803,9 @@ export function ProofApp() {
   }
   else if (path.startsWith("/ideas/") && activeIdea) {
     const i = activeIdea;
+    const validation = currentReviews?.validation;
+    const communityValidation = isDatabaseIdea(i) && validation?.idea_id === databaseIdeaId(i.id)
+      && (i.version === undefined || validation.idea_version === i.version) ? validation : null;
     content = (
       <>
       {isDatabaseIdea(i) && <div className="database-detail-note info-note"><div><b>{i.visibility === "draft" ? "작성자 전용 초안" : "공개 DB 아이디어"}</b><p>공개 아이디어의 평가와 Helpful은 계정에 연결되어 저장됩니다.</p>{i.authorId === backend.user?.id && <p>자신의 아이디어는 평가할 수 없습니다.</p>}{currentReviews?.error && <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></>}</div>{backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={`/ideas/${i.id}/edit`}>아이디어 수정</Link></Button>}</div>}
@@ -815,7 +819,9 @@ export function ProofApp() {
         idea={i}
         reviews={isDatabaseIdea(i) ? currentReviews?.reviews ?? [] : store.reviews.filter((r) => r.ideaId === i.id)}
         evaluationDisabled={isDatabaseIdea(i) && (i.visibility === "draft" || i.authorId === backend.user?.id || i.sample?.allowReviews === false || !currentReviews || !!currentReviews.error)}
-        transitionsDisabled={isDatabaseIdea(i)}
+        communityValidation={communityValidation}
+        validationStatus={currentReviews?.validationStatus}
+        validationLoading={isDatabaseIdea(i) && !currentReviews}
         demoMetrics={demoMode && !isDatabaseIdea(i)}
         liked={store.likes.includes(i.id)}
         helpful={store.helpful}
@@ -861,7 +867,7 @@ export function ProofApp() {
         }}
         onApply={() => {
           if (isDatabaseIdea(i)) { toast.error("DB 아이디어의 펀딩 전환은 다음 단계에서 연결합니다."); return; }
-          if (!i.eligible || store.applications.includes(i.id)) return;
+          if (store.applications.includes(i.id)) return;
           update({ ...store, applications: [...store.applications, i.id] });
           toast.success(
             "펀딩 전환 신청이 접수됐어요. 대시보드에서 확인하세요.",
