@@ -63,8 +63,9 @@ test("평가 Dialog 입력 검증, 취소, 조건부 구매 제출과 즉시 반
   await page.getByRole("button", { name: "평가 제출하기" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(score).toHaveAttribute("aria-valuenow", "90.99");
-  await expect(page.locator(".idea-interest")).toContainText("287");
-  await expect(page.locator(".purchase-stat")).toContainText("83.71");
+  const qualification = page.getByRole("complementary", {name:"펀딩까지 얼마나 남았을까요?"});
+  await expect(qualification.locator(".qualification-condition").filter({hasText:"평가자"})).toContainText("287명");
+  await expect(qualification.locator(".qualification-condition").filter({hasText:"구매 의향"})).toContainText("83.71%");
   await expect(page.locator(".evidence-review").first()).toContainText(
     "가격에 따라 고려",
   );
@@ -121,7 +122,7 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
   await page.getByRole("button", { name: "리워드 펀딩 시작하기" }).click();
   await expect(page.getByRole("button", {name:"펀딩 전환 신청 완료"})).toBeDisabled();
   await expect(
-    page.getByRole("heading", { name: "사람들은 이렇게 평가했어요" }),
+    page.getByRole("heading", { name: "커뮤니티 평가 및 피드백" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "아이디어 평가하기" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -251,10 +252,10 @@ test("펀딩 리워드 선택, 참여와 직접 신청", async ({ page }) => {
 
 test("필터, Helpful, 자격 신청, 페이지와 반응형", async ({ page }) => {
   await page.goto("/ideas");
-  await page.getByPlaceholder("관심 있는 아이디어 검색").fill("없는결과123");
+  await page.getByRole("textbox", {name:"아이디어 검색", exact:true}).fill("없는결과123");
   await expect(page.getByText("검색 결과가 없어요")).toBeVisible();
   await page.getByRole("button", { name: "필터 초기화" }).click();
-  await expect(page.locator(".project-card")).toHaveCount(13);
+  await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(13);
   await page.goto("/ideas/focus-timer");
   await page.getByRole("button", { name: "도움이 됐어요 24" }).click();
   await expect(

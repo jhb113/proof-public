@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+import { installBackendFixture } from "./helpers/backend-fixture";
+
+test("Stitch shared navigation stays reachable at supported widths", async ({page}) => {
+  test.skip(process.env.PROOF_TEST_DEMO === "1", "공개 DB 화면 전용입니다.");
+  await installBackendFixture(page);
+  for (const width of [1440, 1024, 390, 360]) {
+    await page.setViewportSize({width, height:900});
+    await page.goto("/ideas");
+    const navigation = page.getByRole("navigation", {name:width < 768 ? "하단 메뉴" : "주 메뉴"});
+    await expect(navigation.getByRole("link", {name:"IDEAS", exact:true})).toHaveAttribute("aria-current", "location");
+    await expect(page.getByRole("link", {name:"아이디어 올리기"})).toHaveAttribute("href", "/ideas/new");
+    await expect(page.getByRole("region", {name:"등록 아이디어"})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  const menu = page.getByRole("button", {name:"메뉴 열기"});
+  await menu.click();
+  const desktopNavigation = page.getByRole("navigation", {name:"주 메뉴"});
+  const marketplace = desktopNavigation.getByRole("link", {name:"MARKETPLACE"});
+  await expect(marketplace).toBeVisible();
+  await marketplace.focus();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(desktopNavigation).not.toBeVisible();
+
+  const mobileNavigation = page.getByRole("navigation", {name:"하단 메뉴"});
+  await mobileNavigation.getByRole("link", {name:"MARKET"}).click();
+  await expect(page).toHaveURL(/\/marketplace$/);
+  await expect(mobileNavigation.getByRole("link", {name:"MARKET"})).toHaveAttribute("aria-current", "location");
+});
