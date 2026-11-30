@@ -8,8 +8,8 @@ test("모바일 홈 검색과 카테고리에서 IDEA 상세·평가로 이동",
   await page.getByRole("textbox", { name: "아이디어 검색" }).fill("모듈형 데스크");
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page).toHaveURL(/\/ideas\?q=/);
-  await expect(page.locator(".editorial-idea-list article")).toHaveCount(1);
-  await page.locator(".editorial-idea-list h3").click();
+  await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
+  await page.locator("[data-stitch-idea-card]").getByRole("heading").click();
   await page.getByRole("link", { name: "검증과 평가 보기" }).click();
   await expect(page.getByRole("button", { name: "아이디어 평가하기" })).toBeVisible();
   await page.goto("/");

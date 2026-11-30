@@ -65,6 +65,7 @@ test("프로필과 대시보드에 잠정 원장·미적립·미제공 상태 �
   }}));
   for (const path of ["/profile/me", "/dashboard"]) {
     await page.goto(path);
+    if (path === "/dashboard") await page.getByRole("tab", {name:"REP · MP 내역"}).click();
     const section = page.getByRole("region", {name:"REP·MP 보상"});
     await expect(section.getByText("Newcomer · 38 REP", {exact:true})).toBeVisible();
     await expect(section.getByText("37 MP", {exact:true})).toBeVisible();
@@ -90,7 +91,9 @@ test("공개 프로필은 등급만 표시하고 원장 미연결 상태에서�
 
   await page.route("**/api/auth/activity", route => route.fulfill({json:{helpful:6, reviews:[], rewards:null}}));
   await page.goto("/dashboard");
+  await page.getByRole("tab", {name:"REP · MP 내역"}).click();
   await expect(page.getByText("보상 내역을 불러올 수 없습니다.", {exact:true})).toBeVisible();
+  await page.getByRole("tab", {name:"내가 평가한 프로젝트"}).click();
   await expect(page.getByText("작성한 평가 0건 · 받은 Helpful 6회", {exact:true})).toBeVisible();
   await expect(page.getByText("0 MP", {exact:true})).toHaveCount(0);
 });

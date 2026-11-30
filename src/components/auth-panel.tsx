@@ -7,6 +7,7 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { safeNextPath } from "@/lib/ideas/types";
+import "./stitch-account.css";
 
 type AuthResult = {
   ok?: boolean;
@@ -98,7 +99,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
   const alternateHref = `/auth/${alternate}?next=${encodeURIComponent(nextPath)}`;
 
   return (
-    <div className="backend-shell auth-shell">
+    <div className="backend-shell auth-shell stitch-auth-page">
       <aside className="auth-intro">
         <div className="backend-heading">
           <span className="eyebrow">PROOF ACCOUNT</span>

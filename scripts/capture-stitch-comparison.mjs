@@ -9,9 +9,14 @@ const applicationOrigin = new URL(baseURL).origin;
 assert.match(applicationOrigin,/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/,"Screenshot fixture requires a local Proof server");
 const referenceDir = resolve(process.env.STITCH_QA_REFERENCE ?? "../stitch-reference/stitch_proof_ui_ux_redesign");
 const outputDir = resolve(process.env.STITCH_QA_OUTPUT ?? "../stitch-qa");
+const remaining = process.argv.includes("--remaining");
+const selectedScreens = new Set((process.env.STITCH_QA_SCREENS ?? "").split(",").filter(Boolean));
+const loggedOutRoutes = new Set(["login", "signup", "recovery", "reset"]);
+const demoURL = process.env.STITCH_QA_DEMO_URL ?? "http://127.0.0.1:3067";
+assert.match(new URL(demoURL).origin,/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/,"Screenshot demo requires a local Proof server");
 const referenceOnly = process.argv.includes("--reference-only");
 const sizes = [{width:1440,height:1000}, {width:1024,height:900}, {width:390,height:844}, {width:360,height:780}];
-const templates = new Set(["c._idea", "idea_2", "idea_1", "idea_3"]);
+const templates = new Set(["c._idea", "idea_2", "idea_1", "idea_3", "_1", "_4", "rep_mp", "_3", "funding_1", "funding_2", "funding_3", "marketplace_1", "marketplace_2", "investors_1", "investors_2"]);
 const allowedReferenceHosts = new Set(["cdn.tailwindcss.com", "fonts.googleapis.com", "fonts.gstatic.com", "lh3.googleusercontent.com"]);
 const fixtures = [
   ["모듈형 포커스 데스크 램프 & 이잉크 타이머", "김도윤", "테크·가전", "photo-1497215728101-856f4ea42174.jpg", 16, 81],
@@ -42,7 +47,7 @@ const referenceImagePaths = {
   "브루잉 커피 저울":fixtures[4].image,
 };
 const comparisonImages = new Set([avatar,...Object.values(referenceImagePaths)]);
-const viewer = {id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", displayName:"테스트 사용자", emailConfirmed:true};
+const viewer = {id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", displayName:"테스트 사용자", email:"fixture@example.com", emailConfirmed:true};
 const reviews = [
   {id:"11111111-1111-4111-8111-111111111111",author:"이서윤",good:"직관적인 아날로그 다이얼이 좋습니다. 책상 위에 두었을 때 집중에 도움이 될 것 같아요.",
     improve:"램프를 모니터 옆에 둘 수 있도록 높이 조절 옵션도 살펴봐 주세요.",needed:"필요함",purchase:"구매/사용할 생각 있음",price:89000,helpfulCount:4},
@@ -60,12 +65,15 @@ function validation(idea) {
   };
 }
 
-async function fixtureRoute(route) {
+async function fixtureRoute(route, screen) {
   const url = new URL(route.request().url());
   const path = url.pathname.split("/").filter(Boolean);
-  if (url.origin !== applicationOrigin) return route.abort();
-  if (url.pathname === "/api/auth/session") return route.fulfill({json:{configured:true,user:viewer}});
-  if (url.pathname === "/api/ideas") return route.fulfill({json:{configured:true,ideas:fixtures,recentReviewIds:[first.id,fixtures[1].id]}});
+  if (![applicationOrigin, new URL(demoURL).origin].includes(url.origin)) return route.abort();
+  if (url.pathname === "/api/auth/session") return route.fulfill({json:{configured:true,user:loggedOutRoutes.has(screen) ? null : viewer}});
+  if (url.pathname === "/api/auth/activity") return route.fulfill({json:{reviews:[],helpful:2,rewards:{rep:25,pending_mp:32,available_mp:0,entries:[]}}});
+  if (url.pathname === "/api/profile/me") return route.fulfill({json:{profile:{id:viewer.id,name:viewer.displayName,bio:"테스트용 공개 프로필",isPublic:true,reputationTier:"Newcomer"},owner:true,email:viewer.email,confirmed:true,ideas:[],reviews:[],rewards:null}});
+  if (url.pathname === "/api/ideas/editor-draft") return route.fulfill({json:{draft:null}});
+  if (url.pathname === "/api/ideas") return route.fulfill({json:{configured:true,ideas:screen === "dashboard" ? [...fixtures, {...fixtures[1], id:"db-cccccccc-cccc-4ccc-8ccc-000000000006", authorId:viewer.id}, {...fixtures[2], id:"db-cccccccc-cccc-4ccc-8ccc-000000000007", authorId:viewer.id, visibility:"draft"}] : fixtures,recentReviewIds:[first.id,fixtures[1].id]}});
   if (path[1] === "ideas" && path[2]) {
     const idea = fixtures.find(item => item.id === path[2]);
     if (!idea) return route.fulfill({status:404,json:{error:"IDEA 없음"}});
@@ -74,7 +82,7 @@ async function fixtureRoute(route) {
     }});
     return route.fulfill({json:{idea}});
   }
-  return route.continue();
+  return route.fulfill({status:404,json:{error:"테스트용 응답이 없습니다."}});
 }
 
 const references = createServer(async (request, response) => {
@@ -131,46 +139,69 @@ let browser;
 const findings = [];
 try {
   browser = await chromium.launch({channel:"chrome"});
-  for (const viewport of sizes) {
+  const captures = sizes.map(async viewport => {
     const narrow=viewport.width<768;
-    for(const [name,folder,path] of [
+    const screens = remaining ? [
+      ["writer",narrow?"_4":"_1","/ideas/new"],
+      ["dashboard",narrow?"_3":"rep_mp","/dashboard"],
+      ["funding",narrow?"funding_3":"funding_1","/funding",true],
+      ["funding-detail","funding_2","/funding/orbit-desk",true],
+      ["marketplace",narrow?"marketplace_2":"marketplace_1","/marketplace",true],
+      ["investors",narrow?"investors_2":"investors_1","/investors",true],
+      ["home",null,"/"],
+      ["profile",null,"/profile/me"],
+      ["login",null,"/auth/login"],
+      ["signup",null,"/auth/signup"],
+      ["recovery",null,"/auth/forgot-password"],
+      ["reset",null,"/auth/reset-password"],
+      ["not-found",null,"/없는-페이지"],
+      ["public-funding",null,"/funding"],
+      ["marketplace-detail",null,"/marketplace/focus-timer",true],
+      ["investor-detail",null,"/investors/orbit-desk",true],
+    ] : [
       ["ideas",narrow?"idea_2":"c._idea","/ideas"],
       ["detail",narrow?"idea_3":"idea_1","/ideas/"+first.id],
-    ]) {
+    ];
+    for(const [name,folder,path,demo] of screens) {
+      if (selectedScreens.size && !selectedScreens.has(name)) continue;
       const prefix = name+"-"+viewport.width;
-      const refPage = await browser.newPage({viewport});
-      await refPage.route("**/*", route => {
-        const url = new URL(route.request().url());
-        return url.origin === referenceOrigin || allowedReferenceHosts.has(url.host) ? route.continue() : route.abort();
-      });
-      await loadVisual(refPage,referenceOrigin+"/"+folder+"/code.html");
-      await refPage.locator("main").waitFor({state:"visible",timeout:10000});
-      const reference = await imageHealth(refPage);
-      assert.equal(await refPage.locator("body").evaluate(element=>getComputedStyle(element).backgroundColor),
-        "rgb(255, 251, 249)", "Reference Tailwind stylesheet must render");
-      const original = await refPage.screenshot({path:resolve(outputDir,prefix+"-stitch.png"),fullPage:true,animations:"disabled"});
-      let geometry;
-      if(!referenceOnly && reference.missingImages){
-        await refPage.evaluate(async({paths,avatar})=>{
-          for(const image of document.images){
-            if(image.complete && !image.naturalWidth){
-              image.removeAttribute("srcset");
-              image.src=paths[image.alt] ?? avatar;
+      let reference, original, geometry;
+      if(folder) {
+        const refPage = await browser.newPage({viewport});
+        await refPage.route("**/*", route => {
+          const url = new URL(route.request().url());
+          return url.origin === referenceOrigin || allowedReferenceHosts.has(url.host) ? route.continue() : route.abort();
+        });
+        await loadVisual(refPage,referenceOrigin+"/"+folder+"/code.html");
+        await refPage.locator("main").waitFor({state:"visible",timeout:10000});
+        reference = await imageHealth(refPage);
+        assert.equal(await refPage.locator("body").evaluate(element=>getComputedStyle(element).backgroundColor),
+          "rgb(255, 251, 249)", "Reference Tailwind stylesheet must render");
+        original = await refPage.screenshot({path:resolve(outputDir,prefix+"-stitch.png"),fullPage:true,animations:"disabled"});
+        if(!remaining && !referenceOnly && reference.missingImages){
+          await refPage.evaluate(async({paths,avatar})=>{
+            for(const image of document.images){
+              if(image.complete && !image.naturalWidth){
+                image.removeAttribute("srcset");
+                image.src=paths[image.alt] ?? avatar;
+              }
             }
-          }
-          await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
-        },{paths:referenceImagePaths,avatar});
-        geometry=await refPage.screenshot({path:resolve(outputDir,prefix+"-stitch-layout.png"),fullPage:true,animations:"disabled"});
+            await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
+          },{paths:referenceImagePaths,avatar});
+          geometry=await refPage.screenshot({path:resolve(outputDir,prefix+"-stitch-layout.png"),fullPage:true,animations:"disabled"});
+        }
+        await refPage.close();
       }
-      await refPage.close();
       const finding = {screen:name,width:viewport.width,reference};
       findings.push(finding);
       if(referenceOnly) continue;
 
       const page = await browser.newPage({viewport});
-      await page.route("**/api/**", fixtureRoute);
-      await loadVisual(page,baseURL+path);
-      await page.getByRole("heading",{name:first.title,exact:true}).first().waitFor({state:"visible",timeout:20000});
+      await page.route("**/api/**", route => fixtureRoute(route,name));
+      await loadVisual(page,(demo ? demoURL : baseURL)+path);
+      await page.locator("#proof-main :is(h1,h2)").first().waitFor({state:"visible",timeout:20000});
+      if(!remaining) await page.getByRole("heading",{name:first.title,exact:true}).first().waitFor({state:"visible",timeout:20000});
+      if(demo) await page.addStyleTag({content:"nextjs-portal{display:none}"});
       await page.evaluate(async()=> {
         await document.fonts.ready;
         await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
@@ -178,7 +209,7 @@ try {
       const implementation = await imageHealth(page);
       Object.assign(finding,{implementation});
       const actual = await page.screenshot({path:resolve(outputDir,prefix+"-proof.png"),fullPage:true,animations:"disabled"});
-      await pairedScreenshot(browser,original,actual,viewport.width,resolve(outputDir,prefix+"-compare.png"));
+      if(original) await pairedScreenshot(browser,original,actual,viewport.width,resolve(outputDir,prefix+"-compare.png"));
       if(geometry) await pairedScreenshot(browser,geometry,actual,viewport.width,resolve(outputDir,prefix+"-layout-compare.png"),true);
 
       if (name === "detail") {
@@ -194,10 +225,14 @@ try {
       }
       await page.close();
     }
-  }
+  });
+  const completed = await Promise.allSettled(captures);
+  const failed = completed.find(result => result.status === "rejected");
+  if (failed) throw failed.reason;
 } finally {
   await browser?.close();
   references.close();
+  findings.sort((a,b) => b.width-a.width || a.screen.localeCompare(b.screen));
   await writeFile(resolve(outputDir,referenceOnly?"reference-report.json":"report.json"),JSON.stringify(findings,null,2));
 }
 const overflow=findings.filter(({implementation,dialogOverflow})=>implementation?.width>implementation?.viewport+1 || dialogOverflow>1);
@@ -205,9 +240,9 @@ assert.deepEqual(overflow,[],"Horizontal overflow detected in implementation");
 if(!referenceOnly) {
   const links=findings.map(item=>{
     const prefix=item.screen+"-"+item.width;
-    const layoutLink=item.reference.missingImages?` · <a href="${prefix}-layout-compare.png">비교용 이미지 적용</a>`:"";
+    const layoutLink=!remaining && item.reference?.missingImages?` · <a href="${prefix}-layout-compare.png">비교용 이미지 적용</a>`:"";
     const dialogLink=item.dialogOverflow!==undefined?` · <a href="${prefix}-evaluation-proof.png">평가 Dialog</a>`:"";
-    return `<li><strong>${item.screen === "ideas" ? "IDEA 탐색" : "IDEA 상세"} · ${item.width}px</strong> · <a href="${prefix}-compare.png">원본 비교</a>${layoutLink}${dialogLink}</li>`;
+    return `<li><strong>${item.screen} · ${item.width}px</strong> · <a href="${prefix}-proof.png">구현</a>${item.reference ? ` · <a href="${prefix}-compare.png">원본 비교</a>` : ""}${layoutLink}${dialogLink}</li>`;
   }).join("\n");
   await writeFile(resolve(outputDir,"index.html"),`<!doctype html><html lang="ko"><meta charset="UTF-8">
     <title>Proof Stitch 화면 비교</title><style>body{max-width:850px;margin:48px auto;padding:0 20px;

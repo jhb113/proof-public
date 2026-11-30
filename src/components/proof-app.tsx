@@ -6,6 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
+  Asterisk,
+  HandHeart,
+  Handshake,
+  Store as StoreIcon,
   ArrowRight,
   Check,
   Search,
@@ -70,16 +74,18 @@ import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import type { IdeaReview } from "@/lib/ideas/reviews";
-import type { RewardSummary } from "@/lib/rewards";
+import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
+import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
 import "./editorial.css";
 import "./stitch-system.css";
+import "./stitch-surfaces.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 const demoMode = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_PROOF_DEMO === "1";
 const pendingAreas = {
-  funding: { title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
-  marketplace: { title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
-  investors: { title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
+  funding: { icon: HandHeart, title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
+  marketplace: { icon: StoreIcon, title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
+  investors: { icon: Handshake, title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
 } as const;
 
 type Review = {
@@ -596,7 +602,11 @@ export function ProofApp() {
   } else if (!demoMode && path.startsWith("/profile/")) {
     content = <AccountProfile key={path} id={path.split("/")[2]} />;
   } else if (pending) {
-    content = <Empty title={pending.title} text={pending.description} href="/ideas" action="아이디어 둘러보기" />;
+    content = <section className="stitch-unavailable" aria-labelledby="area-title">
+      <div className="stitch-unavailable-icon"><pending.icon aria-hidden="true" size={25} /></div>
+      <div><h1 id="area-title">{pending.title}</h1><p>{pending.description}</p></div>
+      <Link href="/ideas" className="stitch-button" data-tone="primary">아이디어 둘러보기 <ArrowRight aria-hidden="true" size={16}/></Link>
+    </section>;
   } else if (path === "/") {
     const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published" && !idea.deletedAt);
     const latestIdeas = publicIdeas.filter(idea => !idea.sample)
@@ -644,12 +654,14 @@ export function ProofApp() {
     content = (
       <div className="discovery-home">
         <section className="discovery-tools" aria-labelledby="discovery-title">
-          <h1 id="discovery-title">프로젝트 탐색</h1>
+          <div className="stitch-home-intro">
+            <h1 id="discovery-title">프로젝트 탐색</h1>
+            {!demoMode && <p>아이디어를 발견하고, 실제 사용 경험을 바탕으로 평가를 나눠보세요.</p>}
+          </div>
           <form className="discovery-search" action="/ideas" method="get">
             <label><Search size={18} /><input aria-label="아이디어 검색" name="q" placeholder="아이디어 또는 창작자 검색" /></label>
             <Button type="submit">검색</Button>
           </form>
-          {!demoMode && <p className="discovery-intro">아이디어를 제안하고 평가해 보세요. 모인 의견은 프로젝트를 다듬고 향후 펀딩이나 거래를 준비하는 데 도움이 됩니다.</p>}
           <nav className="discovery-categories" aria-label="분야별 아이디어">
             {categories.map(item => <Link key={item} href={item === "전체" ? "/ideas" : "/ideas?category=" + encodeURIComponent(item)}>{item}</Link>)}
           </nav>
@@ -797,21 +809,31 @@ export function ProofApp() {
             ? Number(b.validated) - Number(a.validated)
             : 0,
       );
+    const featured = funds[0];
+    const featuredExtra = store.pledges.filter(pledge => pledge.fundingId === featured?.id)
+      .reduce((sum, pledge) => sum + pledge.amount, 0);
+    const featuredTotal = featured ? featured.raised + featuredExtra : 0;
     content = (
       <>
-        <div className="heading-with-action">
-          <Heading
-            eyebrow="MAKE IT HAPPEN"
-            title="가능성이 현실이 되는 순간."
-            description="제품·서비스·티켓·굿즈로 돌려받는 리워드형 후원. 지분이나 투자 수익은 제공하지 않습니다."
-          />
-            <Button
-              data-slot="button"
-              className="green-button"
-              onClick={() => setDirect(true)}
-            >
-              직접 펀딩 신청 <ArrowUpRight size={16} />
-            </Button>
+        {featured ? <section className="stitch-funding-spotlight" aria-label="주목할 모의 펀딩">
+          <Link className="stitch-funding-cover" href={`/funding/${featured.id}`} aria-label={featured.title}>
+            <StitchImage src={featured.image} alt="" />
+            <span className="stitch-cover-badges"><StitchBadge tone="tertiary">예시 {Math.round(featuredTotal / featured.goal * 100)}% 달성</StitchBadge><StitchBadge>D-{featured.days}</StitchBadge></span>
+          </Link>
+          <div className="stitch-funding-copy">
+            <div className="stitch-funding-maker"><StitchAvatar name={featured.creator} /><span><b>{featured.creator}</b><small>{featured.category} · 창작자 데모</small></span></div>
+            <h1><Link href={`/funding/${featured.id}`}>{featured.title}</Link></h1>
+            <p>{featured.description}</p>
+            <div className="stitch-funding-meter"><strong>{money(featuredTotal)}원</strong><span>목표 {money(featured.goal)}원</span><Progress value={Math.min(100, featuredTotal / featured.goal * 100)} className="fund-progress" /></div>
+            <div className="stitch-funding-links">
+              <Link className="stitch-button" data-tone="primary" data-shape="pill" href={`/funding/${featured.id}#funding-rewards`}><HandHeart size={17} aria-hidden="true"/>리워드 선택</Link>
+              <span className="demo-disclosure">DEMO / 실제 결제 없음</span>
+            </div>
+          </div>
+        </section> : <Heading eyebrow="FUNDING" title="리워드 펀딩" description="리워드를 살펴보고 모의 후원에 참여해 보세요." />}
+        <div className="stitch-funding-tools">
+          <h2>펀딩 프로젝트</h2>
+          <button type="button" className="stitch-button" data-shape="pill" onClick={() => setDirect(true)}>직접 펀딩 신청 <ArrowUpRight size={16} aria-hidden="true" /></button>
         </div>
         <label className="list-search">
           <Search size={18} />
@@ -951,8 +973,13 @@ export function ProofApp() {
           <ArrowLeft size={15} /> 펀딩 둘러보기
         </Link>
         <div className="detail-grid">
-          <div>
+          <div className="stitch-funding-story">
             <Photo className="detail-image" src={f.image} alt={f.title} />
+            <div className="stitch-funding-story-heading">
+              <StitchBadge tone="primary">DEMO / 실제 결제 없음</StitchBadge>
+              <h1>{f.title}</h1>
+              <p>{f.category} · {f.creator}</p>
+            </div>
             <Tabs defaultValue="story" className="detail-tabs">
               <TabsList data-slot="tabs-list">
                 <TabsTrigger data-slot="tabs-trigger" value="story">
@@ -1019,11 +1046,7 @@ export function ProofApp() {
             ) : (
               <Badge green>DIRECT FUNDING · 시제품 보유</Badge>
             )}
-            <h1>{f.title}</h1>
-            <p className="demo-disclosure">DEMO / 실제 결제 없음</p>
-            <p className="muted">
-              {f.category} · {f.creator}
-            </p>
+            <h2>모의 후원 현황</h2>
             <div className="funding-total">
               <p>예시 후원금 · 체험 참여 포함</p>
               <strong>
@@ -1139,20 +1162,46 @@ export function ProofApp() {
   } else if (path === "/dashboard" && !demoMode) {
     const own = remoteIdeas.filter(idea => idea.authorId === userId);
     content = !userId ? <Empty title="내 대시보드" text={backend.loading ? "계정을 확인하는 중입니다." : "로그인하면 등록한 아이디어와 평가를 볼 수 있습니다."} href="/auth/login?next=%2Fdashboard" action="로그인" /> : <>
-      <Heading eyebrow="내 활동" title={backend.user?.displayName ?? "내 대시보드"} description="등록한 아이디어와 평가를 확인할 수 있습니다." />
-      <Link className="back" href="/profile/me">내 프로필 관리 <ArrowRight size={15} /></Link>
-      <RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} />
-      <section className="live-discovery" aria-label="내 아이디어">
-        <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
-        {own.length ? <div className="card-grid">{own.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
+      <section className="stitch-dashboard-hero" aria-labelledby="dashboard-title">
+        <div className="stitch-dashboard-person">
+          <StitchAvatar name={backend.user?.displayName ?? "내 계정"} />
+          <div><h1 id="dashboard-title">{backend.user?.displayName ?? "내 대시보드"}</h1><Link href="/profile/me">내 프로필 관리 <ArrowRight size={14} aria-hidden="true" /></Link></div>
+        </div>
+        {accountActivity?.rewards && <dl className="stitch-dashboard-balances">
+          <div><dt>누적 REP · {rewardTierFor(accountActivity.rewards.rep)}</dt><dd>{money(accountActivity.rewards.rep)} REP</dd></div>
+          <div><dt>잠정 활동 포인트</dt><dd>{money(accountActivity.rewards.pending_mp)} MP</dd></div>
+        </dl>}
       </section>
-      <section className="panel" aria-label="계정 평가 활동">
+      <dl className="stitch-dashboard-stats" aria-label="내 활동 요약">
+        <div><dt>등록한 아이디어</dt><dd>{own.length}건</dd></div>
+        <div><dt>공개한 아이디어</dt><dd>{own.filter(idea => idea.visibility === "published" && !idea.deletedAt).length}건</dd></div>
+        <div><dt>작성한 평가</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.reviews.length}건` : "—"}</dd></div>
+        <div><dt>받은 Helpful</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.helpful}회` : "—"}</dd></div>
+      </dl>
+      <Tabs className="stitch-dashboard-tabs" defaultValue="ideas">
+        <TabsList data-slot="tabs-list" aria-label="대시보드 보기">
+          <TabsTrigger data-slot="tabs-trigger" value="ideas">내 아이디어 현황</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="reviews">내가 평가한 프로젝트</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="ledger">REP · MP 내역</TabsTrigger>
+        </TabsList>
+      <TabsContent value="ideas"><section className="live-discovery" aria-label="내 아이디어">
+        <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
+        {own.length ? <div className="stitch-dashboard-ideas">{own.map(item => <article key={item.id}>
+          <div><StitchBadge tone={item.visibility === "published" && !item.deletedAt ? "tertiary" : "neutral"}>{item.deletedAt ? "삭제 요청" : item.visibility === "published" ? "공개" : "초안"}</StitchBadge><span>평가 {item.evaluations}건</span></div>
+          <h3><Link href={`/ideas/${item.id}`}>{item.title}</Link></h3>
+          <p>{item.summary ?? item.description}</p>
+          <footer><span>{item.category}</span><Link className="stitch-button" data-shape="pill" href={`/ideas/${item.id}/edit`}>{item.deletedAt ? "삭제 상태 확인" : "아이디어 관리"} <ArrowRight size={14} aria-hidden="true" /></Link></footer>
+        </article>)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
+      </section></TabsContent>
+      <TabsContent value="reviews"><section className="panel" aria-label="계정 평가 활동">
         <h2>계정 평가 활동</h2>
         {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
           <p>작성한 평가 {accountActivity.reviews.length}건 · 받은 Helpful {accountActivity.helpful}회</p>
           {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>{allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}</Link>)}
         </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
-      </section>
+      </section></TabsContent>
+      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /></TabsContent>
+      </Tabs>
     </>;
   } else if (path === "/dashboard")
     content = (
@@ -1355,24 +1404,14 @@ export function ProofApp() {
           }
         }}
       />
-      <main id="proof-main" tabIndex={-1} className={`container editorial ${path === "/" ? "editorial-home" : path === "/ideas" ? "editorial-list stitch-main" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail stitch-main" : ""}`}>
+      <main id="proof-main" tabIndex={-1} className={`container editorial stitch-main ${path === "/ideas" ? "editorial-list" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail" : "stitch-surface-page"} ${path === "/" ? "editorial-home" : path === "/dashboard" ? "stitch-dashboard" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : ""}`}>
         {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error}</div>}
         {ready ? content : <div className="proof-skeleton" role="status"><span>프로젝트를 불러오고 있어요</span><div aria-hidden="true" /><div aria-hidden="true" /></div>}
       </main>
-      <footer className="footer">
-        <div>
-          <Link href="/" className="logo">
-            proof<span>✳</span>
-          </Link>
-          <p>좋은 아이디어가 세상에 나오는 곳.</p>
-        </div>
-        <div>
-          <p>IDEA → VALIDATED → BUILD / FUNDING / SELL</p>
-          <small>
-            © 2026 Proof.
-          </small>
-        </div>
-      </footer>
+      <footer className="stitch-footer"><div>
+        <Link href="/" className="stitch-brand">proof<Asterisk aria-hidden="true" size={20} strokeWidth={2.7} /></Link>
+        <small>© 2026 Proof</small>
+      </div></footer>
       <Dialog
         open={evaluation}
         onOpenChange={(open) => {
@@ -1556,9 +1595,9 @@ function Empty({
   action: string;
 }) {
   return (
-    <div className="empty">
-      <Bookmark size={28} />
-      <h3>{title}</h3>
+    <div className="empty stitch-empty-state">
+      <Bookmark size={27} aria-hidden="true" />
+      <h2>{title}</h2>
       <p>{text}</p>
       <Button data-slot="button" asChild>
         <Link href={href}>
