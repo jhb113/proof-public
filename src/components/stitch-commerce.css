@@ -192,3 +192,11 @@
 @media (prefers-reduced-motion:reduce) {
   .commerce-filter-row button { transition:none; }
 }
+
+.stitch-main .marketplace-listing .market-sale-guide { margin-top: 24px; }
+.stitch-main .marketplace-listing .commerce-catalog-heading { margin-top: 22px; }
+@media (max-width:760px) {
+  .stitch-main .marketplace-listing .market-heading-row { margin-bottom: 12px; }
+  .stitch-main .marketplace-listing .market-trust-note { padding: 10px 13px; }
+  .stitch-main .marketplace-listing .commerce-catalog-heading { margin-top: 14px; }
+}

@@ -203,8 +203,12 @@ try {
       if(!remaining) await page.getByRole("heading",{name:first.title,exact:true}).first().waitFor({state:"visible",timeout:20000});
       if(demo) await page.addStyleTag({content:"nextjs-portal{display:none}"});
       await page.evaluate(async()=> {
-        await document.fonts.ready;
-        await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));
+        const images = [...document.images];
+        for (const image of images) image.loading = "eager";
+        await Promise.race([
+          Promise.allSettled([document.fonts.ready, ...images.map(image => image.decode())]),
+          new Promise(resolve => setTimeout(resolve, 6000)),
+        ]);
       });
       const implementation = await imageHealth(page);
       Object.assign(finding,{implementation});
@@ -252,4 +256,6 @@ if(!referenceOnly) {
     같은 검수용 이미지를 넣은 레이아웃 비교도 제공합니다.</p><ul>${links}</ul>
     <a href="report.json">가로 넘침 및 이미지 확인 결과</a></html>`);
 }
-console.log(`Captured ${findings.length} ${referenceOnly?"Stitch references":"paired layouts"} in ${outputDir}`);
+const compared = findings.filter(finding => finding.reference).length;
+console.log(referenceOnly ? `Captured ${compared} Stitch references in ${outputDir}` :
+  `Captured ${findings.length} Proof layouts, including ${compared} Stitch comparisons, in ${outputDir}`);

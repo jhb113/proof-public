@@ -121,3 +121,5 @@
   .stitch-reward-summary { grid-template-columns: 1fr; }
   .stitch-reward-summary > div { padding: 14px; }
 }
+
+.stitch-auth-page .backend-heading h1 { word-break: keep-all; overflow-wrap: break-word; }
