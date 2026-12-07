@@ -70,6 +70,8 @@ import { PasswordRecoveryPanel } from "@/components/password-recovery-panel";
 import { AccountProfile } from "@/components/account-profile";
 import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
+import { FundingApplicationForm, FundingCampaignView, FundingCatalog, FundingReviewQueue, MyFundingActivity } from "@/components/funding-campaigns";
+import { campaignUuid } from "@/lib/funding/types";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { databaseIdeaId } from "@/lib/ideas/types";
@@ -527,7 +529,9 @@ export function ProofApp() {
       i.category.includes(category) ||
       (category === "테크·가전" && /테크|디지털/.test(i.category)));
   const area = path.split("/")[1];
-  const pending = !demoMode && Object.hasOwn(pendingAreas, area) ? pendingAreas[area as keyof typeof pendingAreas] : null;
+  const pending = !demoMode && area !== "funding" && Object.hasOwn(pendingAreas, area) ? pendingAreas[area as keyof typeof pendingAreas] : null;
+  const fundingSegments = path.split("/");
+  const fundingId = !demoMode && fundingSegments[1] === "funding" ? campaignUuid(fundingSegments[2]) : null;
   async function submitEvaluation(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -601,6 +605,18 @@ export function ProofApp() {
     content = <AuthPanel mode={path.endsWith("signup") ? "signup" : "login"}/>;
   } else if (!demoMode && path.startsWith("/profile/")) {
     content = <AccountProfile key={path} id={path.split("/")[2]} />;
+  } else if (!demoMode && path === "/funding") {
+    content = <FundingCatalog />;
+  } else if (!demoMode && path === "/funding/apply") {
+    content = <FundingApplicationForm />;
+  } else if (fundingId && fundingSegments.length === 4 && fundingSegments[3] === "edit") {
+    content = <FundingApplicationForm key={fundingId} campaignId={fundingId} />;
+  } else if (fundingId && fundingSegments.length === 3) {
+    content = <FundingCampaignView key={fundingId} id={fundingId} />;
+  } else if (!demoMode && path.startsWith("/funding/")) {
+    content = <NotFound />;
+  } else if (!demoMode && path === "/admin/funding") {
+    content = <FundingReviewQueue />;
   } else if (pending) {
     content = <section className="stitch-unavailable" aria-labelledby="area-title">
       <div className="stitch-unavailable-icon"><pending.icon aria-hidden="true" size={25} /></div>
@@ -895,6 +911,7 @@ export function ProofApp() {
           <div className="stitch-detail-controls">
             {currentReviews?.error ? <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></> : <p>자신의 아이디어는 평가할 수 없습니다.</p>}
             {backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={"/ideas/" + i.id + "/edit"}>아이디어 수정</Link></Button>}
+            {backend.user?.id === i.authorId && i.visibility === "published" && !i.sample && <Button asChild variant="outline"><Link href={"/funding/apply?idea=" + encodeURIComponent(i.id)}>리워드 펀딩 신청 <ArrowRight size={15} aria-hidden="true" /></Link></Button>}
           </div>
         ) : undefined}
         onRefreshReviews={() => setReviewRevision(value => value + 1)}
@@ -1183,6 +1200,7 @@ export function ProofApp() {
           <TabsTrigger data-slot="tabs-trigger" value="ideas">내 아이디어 현황</TabsTrigger>
           <TabsTrigger data-slot="tabs-trigger" value="reviews">내가 평가한 프로젝트</TabsTrigger>
           <TabsTrigger data-slot="tabs-trigger" value="ledger">REP · MP 내역</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="funding">펀딩 · 모의 후원</TabsTrigger>
         </TabsList>
       <TabsContent value="ideas"><section className="live-discovery" aria-label="내 아이디어">
         <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
@@ -1201,6 +1219,7 @@ export function ProofApp() {
         </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
       </section></TabsContent>
       <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /></TabsContent>
+      <TabsContent value="funding"><MyFundingActivity /></TabsContent>
       </Tabs>
     </>;
   } else if (path === "/dashboard")

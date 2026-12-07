@@ -68,10 +68,14 @@ test.describe("공개 DB 화면", () => {
     await installBackendFixture(page,null);
     await page.goto("/ideas");
     await expect(page.getByText("아직 공개된 아이디어가 없습니다",{exact:true})).toBeVisible();
-    for (const path of ["/funding","/funding/orbit-desk","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors"]) {
+    for (const path of ["/funding","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors"]) {
       await page.goto(path);
       await expect(page.getByText(/준비 중입니다/)).toBeVisible();
       await expect(page.locator(".project-card")).toHaveCount(0);
     }
+    // Demo FUNDING slugs are not public DB campaigns.
+    await page.goto("/funding/orbit-desk");
+    await expect(page.getByText("프로젝트를 찾을 수 없어요",{exact:true})).toBeVisible();
+    await expect(page.locator(".project-card, .funding-campaign-card")).toHaveCount(0);
   });
 });

@@ -17,7 +17,7 @@ The hero uses a real published IDEA when available. Discovery cards use existing
 | IDEA discovery | `c._idea` / `idea_2` | `/ideas`, phase 1 |
 | IDEA detail and evaluation | `idea_1` / `idea_3` | `/ideas/[id]`, phase 1 |
 | IDEA writing | `_1` / `_4` | `/ideas/new`, `/ideas/[id]/edit`, writer flow |
-| FUNDING | `funding_1`, `funding_2` / `funding_3` | `/funding`, `/funding/[id]`, development demo |
+| FUNDING | `funding_1`, `funding_2` / `funding_3` | `/funding`, `/funding/[id]`, `/funding/apply`, `/funding/[id]/edit`, `/admin/funding`; DB campaigns (Draft) with the existing development demo kept |
 | Marketplace | `marketplace_1` / `marketplace_2` | `/marketplace` and listing workflows, development demo |
 | Investor Connect | `investors_1` / `investors_2` | `/investors` and project detail, development demo |
 | Dashboard and REP/MP | `rep_mp` / `_3` | `/dashboard`, account activity and ledger |
@@ -82,6 +82,10 @@ Use short Korean text describing the next action. Public discovery displays publ
 ## Implementation constraints
 
 Use current Next.js components and locally available project photos. Preserve data ownership, revision/review validity rules and Mock payment boundaries. The rich editor adds nullable JSON content and a cover path through an additive migration; legacy clients may omit both fields. Store Storage paths, never temporary signed URLs, in content or drafts. Compare at 1440px and 390px and run existing E2E tests.
+
+### FUNDING application and review (Draft, 2026-12-07)
+
+DB FUNDING reuses Stitch tokens in `src/components/funding.css`: image-led campaign cards, a sticky aside with the mock meter, rewards, `DEMO / 실제 결제 없음` and the order form, and a status banner plus timeline for applications under review. The application form lists that the validation badge is not required. Operator review lives on the campaign detail and `/admin/funding`. Payment choices are labelled virtual methods with no card or account fields. See `docs/FUNDING.md`.
 
 ## Open questions
 

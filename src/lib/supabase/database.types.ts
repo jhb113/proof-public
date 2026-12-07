@@ -3,6 +3,7 @@ import type { ReviewQuality } from "@/lib/ideas/review-quality";
 import type { RichDocument } from "@/lib/ideas/rich-content";
 import type { RewardSummary, RewardTier } from "@/lib/rewards";
 import type { CommunityValidation } from "@/lib/ideas/community-validation";
+import type { FundingStatus, MockPaymentMethod } from "@/lib/funding/types";
 
 type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
@@ -12,6 +13,12 @@ export type IdeaRow = {id: string; author_id: string; title: string; problem: st
   summary?:string|null; target_audience?:string|null; development_stage?:string|null; details?:string|null; evidence_url?:string|null; media_paths?:string[];
   content?:RichDocument|null; cover_path?:string|null; current_version?:number; revision?:number; deleted_at?:string|null};
 type IdeaWrite = Pick<IdeaRow, "title" | "problem" | "solution" | "category"> & Partial<Pick<IdeaRow, "image_path" | "visibility" | "legacy_source_id">>;
+export type FundingCampaignRow = {id:string; idea_id:string; creator_id:string; status:FundingStatus; title:string; summary:string; plan:string; schedule:string;
+  material_urls:string[]; has_working_prototype:boolean; prototype_evidence_url:string|null; goal_amount:number; duration_days:number; reward_delivery_date:string;
+  revision:number; submitted_at:string; published_at:string|null; ends_at:string|null; created_at:string; updated_at:string};
+export type FundingRewardRow = {id:string; campaign_id:string; position:number; title:string; description:string; price:number; quantity_limit:number|null};
+export type FundingEventRow = {id:number; campaign_id:string; actor_role:"creator"|"operator"; action:string; from_status:string|null; to_status:string; note:string|null; created_at:string};
+export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|null; backer_id:string; amount:number; payment_method:MockPaymentMethod; status:"reserved"|"cancelled"; created_at:string; cancelled_at:string|null};
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
@@ -23,6 +30,10 @@ export type Database = {public: {Tables: {
   idea_review_helpful: {Row: HelpfulRow; Insert: Pick<HelpfulRow, "review_id">; Update: never; Relationships: []};
   idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
   idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string}; Insert: never; Update: never; Relationships: []};
+  funding_campaigns: {Row:FundingCampaignRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_campaigns_creator_id_fkey";columns:["creator_id"];isOneToOne:false;referencedRelation:"profiles";referencedColumns:["id"]},{foreignKeyName:"funding_campaigns_idea_id_fkey";columns:["idea_id"];isOneToOne:false;referencedRelation:"ideas";referencedColumns:["id"]}]};
+  funding_rewards: {Row:FundingRewardRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_rewards_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]}]};
+  funding_campaign_events: {Row:FundingEventRow;Insert:never;Update:never;Relationships:[]};
+  funding_pledges: {Row:FundingPledgeRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_pledges_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]},{foreignKeyName:"funding_pledges_reward_id_fkey";columns:["reward_id"];isOneToOne:false;referencedRelation:"funding_rewards";referencedColumns:["id"]}]};
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: {idea_community_validation: {Row:CommunityValidation;Relationships:[]}}; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
@@ -35,6 +46,14 @@ export type Database = {public: {Tables: {
   write_idea_v2: {Args:{target:string|null;expected_revision:number|null;input:Json;change_kind:string;reason:string};Returns:string};
   idea_deletion_v2: {Args:{target:string;restore:boolean};Returns:undefined};
   request_account_deletion: {Args:Record<string,never>;Returns:string};
+  is_proof_operator: {Args:Record<string,never>;Returns:boolean};
+  funding_submit: {Args:{target:string|null;expected_revision:number|null;input:Json};Returns:string};
+  funding_withdraw: {Args:{target:string;expected_revision:number};Returns:undefined};
+  funding_review: {Args:{target:string;expected_revision:number;decision:string;note:string|null};Returns:undefined};
+  funding_publish: {Args:{target:string;expected_revision:number};Returns:string};
+  funding_pledge: {Args:{target:string;target_reward:string|null;pledge_amount:number;method:string;request_id:string};Returns:string};
+  funding_cancel_pledge: {Args:{target:string};Returns:undefined};
+  funding_campaign_totals: {Args:{target_campaigns:string[]};Returns:{campaign_id:string;raised:number;backers:number;reward_counts:Record<string,number>}[]};
 }; Enums: Record<string,never>; CompositeTypes: Record<string,never>}};
 
 export type Json = string | number | boolean | null | { [key:string]: Json | undefined } | Json[];
