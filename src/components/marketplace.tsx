@@ -179,7 +179,7 @@ function MarketplaceList({
       <MarketplaceHeader role={role} onRole={onRole} />
       <div className="market-trust-note">
         <BadgeCheck />
-        <div><b>DEMO / 실제 거래 없음</b><p>Project Package의 조건을 검토하는 대학 과제용 체험입니다. 결제·송금·에스크로·법적 권리 이전은 발생하지 않습니다.</p></div>
+        <div><b>DEMO / 실제 거래 없음</b><p>Project Package의 조건을 검토하는 체험입니다. 결제·송금·에스크로·법적 권리 이전은 발생하지 않습니다.</p></div>
       </div>
       <section className="commerce-catalog-heading">
         <div><span className="eyebrow">AVAILABLE PROJECTS</span><h2>양도 조건을 비교해보세요</h2><p>프로젝트 자산과 제안 방식을 함께 확인할 수 있습니다.</p></div>

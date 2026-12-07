@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     if (!user) return context.json({error: "로그인이 필요합니다."}, 401);
     const [campaigns, pledges] = await Promise.all([
       context.supabase.from("funding_campaigns").select(campaignSelection).eq("creator_id", user.id).order("created_at", {ascending: false}).limit(50),
-      context.supabase.from("funding_pledges").select("id,campaign_id,reward_id,backer_id,amount,payment_method,status,created_at,cancelled_at")
+      context.supabase.from("funding_pledges").select("id,campaign_id,reward_id,backer_id,amount,payment_method,status,created_at,cancelled_at,mp_used")
         .eq("backer_id", user.id).order("created_at", {ascending: false}).limit(100),
     ]);
     if (campaigns.error || pledges.error) {

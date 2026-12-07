@@ -32,5 +32,7 @@ export type RewardSummary = {
   rep: number;
   pending_mp: number;
   available_mp: number;
+  /** Provisional MP not held by a reserved mock pledge; null when unavailable. */
+  usable_mp?: number | null;
   entries: RewardEntry[];
 };

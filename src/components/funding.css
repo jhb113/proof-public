@@ -122,3 +122,19 @@
 .funding-validation-feedback small { color: var(--stitch-muted); }
 .funding-validation-report > a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 @media (max-width: 560px) { .funding-validation-metrics { grid-template-columns: 1fr; } }
+
+/* All-or-Nothing outcome and MP discount */
+.funding-outcome { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--stitch-border); border-radius: var(--stitch-radius); background: var(--stitch-low); }
+.funding-outcome[data-succeeded="true"] { border-color: var(--stitch-primary); }
+.funding-outcome b { font: 700 18px/1.3 var(--stitch-heading); }
+.funding-outcome small { color: var(--stitch-muted); }
+.funding-mp { display: grid; gap: 6px; }
+.funding-mp small { color: var(--stitch-muted); font-weight: 400; }
+.funding-mp span { display: flex; gap: 8px; align-items: center; }
+.funding-mp input { max-width: 140px; }
+.funding-version-queue { display: grid; gap: 12px; margin-top: 32px; }
+.funding-version-diff { display: grid; gap: 8px; margin-top: 8px; }
+.funding-version-diff dt { font-size: 13px; color: var(--stitch-muted); }
+.funding-version-diff del { display: block; color: var(--stitch-muted); }
+.funding-version-diff ins { display: block; text-decoration: none; font-weight: 600; }
+.funding-version-actions { display: flex; gap: 8px; }

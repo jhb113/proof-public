@@ -20,7 +20,7 @@ import {
 } from "@/lib/ideas/types";
 
 type IdeaResult = { idea?: DatabaseIdea; error?: string; ok?: boolean; pending?: boolean };
-type HistoryItem = {revision:number;version:number;decision:string;reason:string;change_kind:string;created_at:string};
+type HistoryItem = {revision:number;version:number;decision:string;reason:string;change_kind:string;created_at:string;decision_note?:string|null};
 type EditorDraft = {payload:Record<string,unknown>;baseRevision:number|null;updatedAt:string};
 const IdeaRichEditor = dynamic(()=>import("@/components/idea-rich-editor").then(module=>module.IdeaRichEditor),{ssr:false,loading:()=> <p role="status">편집기를 준비하고 있습니다.</p>});
 
@@ -472,7 +472,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             setHistory(data.history);
           } catch (reason) {setError(reason instanceof Error ? reason.message : "변경 이력을 불러오지 못했습니다.");}
         }}>변경 이력 보기</Button>
-        {history && (history.length ? <ol>{history.map(item => <li key={item.revision}>변경 {item.revision} · 버전 {item.version} · {item.decision==="pending" ? "심사 대기" : "반영"} · {item.reason} · {item.created_at.slice(0,10)}</li>)}</ol> : <p>등록 이후 변경 이력이 없습니다.</p>)}
+        {history && (history.length ? <ol>{history.map(item => <li key={item.revision}>변경 {item.revision} · 버전 {item.version} · {item.decision==="pending" ? "운영자 심사 대기" : item.decision==="rejected" ? "반려" : "반영"} · {item.reason}{item.decision_note ? ` · 운영자: ${item.decision_note}` : ""} · {item.created_at.slice(0,10)}</li>)}</ol> : <p>등록 이후 변경 이력이 없습니다.</p>)}
       </section>}
     </div>
   );

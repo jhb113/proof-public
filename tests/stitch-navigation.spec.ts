@@ -17,15 +17,16 @@ test("Stitch shared navigation stays reachable at supported widths", async ({pag
   const menu = page.getByRole("button", {name:"메뉴 열기"});
   await menu.click();
   const desktopNavigation = page.getByRole("navigation", {name:"주 메뉴"});
-  const marketplace = desktopNavigation.getByRole("link", {name:"MARKETPLACE"});
-  await expect(marketplace).toBeVisible();
-  await marketplace.focus();
+  const funding = desktopNavigation.getByRole("link", {name:"FUNDING"});
+  await expect(funding).toBeVisible();
+  await expect(desktopNavigation.getByRole("link", {name:"MARKETPLACE"})).toHaveCount(0);
+  await funding.focus();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await expect(desktopNavigation).not.toBeVisible();
 
   const mobileNavigation = page.getByRole("navigation", {name:"하단 메뉴"});
-  await mobileNavigation.getByRole("link", {name:"MARKET"}).click();
-  await expect(page).toHaveURL(/\/marketplace$/);
-  await expect(mobileNavigation.getByRole("link", {name:"MARKET"})).toHaveAttribute("aria-current", "location");
+  await mobileNavigation.getByRole("link", {name:"FUNDING"}).click();
+  await expect(page).toHaveURL(/\/funding$/);
+  await expect(mobileNavigation.getByRole("link", {name:"FUNDING"})).toHaveAttribute("aria-current", "location");
 });

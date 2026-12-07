@@ -4,9 +4,13 @@ import { Asterisk, HandHeart, Handshake, Lightbulb, Menu, Rocket, Search, Store,
 import { StitchAvatar } from "@/components/stitch-ui";
 import type { AuthUser } from "@/lib/ideas/types";
 
-const destinations = [
+const coreDestinations = [
   {href:"/ideas", label:"IDEAS", short:"IDEAS", icon:Lightbulb},
   {href:"/funding", label:"FUNDING", short:"FUNDING", icon:HandHeart},
+] as const;
+// Marketplace and Investor Connect are browser-only demos; the public site keeps the core validation → funding loop.
+const extendedDestinations = [
+  ...coreDestinations,
   {href:"/marketplace", label:"MARKETPLACE", short:"MARKET", icon:Store},
   {href:"/investors", label:"INVESTORS", short:"INVEST", icon:Handshake},
 ] as const;
@@ -24,9 +28,11 @@ type NavigationProps = {
   onNavigate: () => void;
   onToggleMenu: () => void;
   onLogout: () => void;
+  extended?: boolean;
 };
 
-export function StitchNavigation({path, user, loading, rep, profileHref, menuOpen, detail, signingOut, ideaSearch, onNavigate, onToggleMenu, onLogout}: NavigationProps) {
+export function StitchNavigation({path, user, loading, rep, profileHref, menuOpen, detail, signingOut, ideaSearch, onNavigate, onToggleMenu, onLogout, extended = false}: NavigationProps) {
+  const destinations = extended ? extendedDestinations : coreDestinations;
   const active = (href: string) => path === href || path.startsWith(href + "/") || (path === "/" && href === "/ideas");
   const editingIdea = path === "/ideas/new" || /^\/ideas\/[^/]+\/edit$/.test(path);
   const navigation = useRef<HTMLElement>(null);
