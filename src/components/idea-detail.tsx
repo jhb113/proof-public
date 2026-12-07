@@ -313,7 +313,7 @@ export function IdeaDetail({
             )}
           </Button>
             </>}
-            {!demoMetrics && i.visibility === "published" && !i.sample && <p className="stitch-detail-funding-note">운영 펀딩 신청이 열리면 검증 우수 배지와 별도로 운영자 심사를 거칩니다.</p>}
+            {!demoMetrics && i.visibility === "published" && !i.sample && <p className="stitch-detail-funding-note">리워드 펀딩은 검증 우수 배지와 별도로 운영자 심사를 거쳐 발행됩니다. 작성자는 이 IDEA로 펀딩을 신청할 수 있습니다.</p>}
           </section>
         </div>
         <section className="idea-about stitch-detail-story">
