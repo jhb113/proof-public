@@ -35,7 +35,7 @@ export async function GET(request: NextRequest, route: RouteContext) {
       context.supabase.rpc("idea_review_summary", {target_idea: campaign.data.idea_id}),
     ]);
     const highlights = feedback.error ? [] : [...(feedback.data ?? [])]
-      .sort((a, b) => b.helpful_count - a.helpful_count || Date.parse(b.created_at) - Date.parse(a.created_at))
+      .sort((a, b) => b.helpful_count - a.helpful_count)
       .slice(0, 3)
       .map(review => ({id: review.id, author: review.author, purchase: review.purchase, good: review.good, improve: review.improve, helpfulCount: review.helpful_count}));
     return context.json({
