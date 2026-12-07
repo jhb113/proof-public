@@ -39,6 +39,7 @@ export function CommunityValidationPanel({validation, lookup, loading}: {
         <div className="qualification-condition">
           <dt>유효 평가자</dt>
           <dd><strong>{reviewers}명</strong> / 기준 15명</dd>
+          <progress className="validation-count-progress" aria-label="유효 평가자 기준 진행률" max={15} value={Math.min(reviewers, 15)} />
         </div>
         <div className="qualification-condition">
           <dt>긍정 구매·이용 의향</dt>

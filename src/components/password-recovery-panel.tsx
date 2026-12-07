@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import "./stitch-account.css";
 
 export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
   const callbackError = useSyncExternalStore(subscribe, () => new URLSearchParams(window.location.search).get("error") || "", () => "");
@@ -50,7 +51,7 @@ export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
     } catch (reason) { setError(reason instanceof Error ? reason.message : "요청을 처리하지 못했습니다."); }
     finally { setBusy(false); }
   }
-  return <div className="backend-shell auth-shell">
+  return <div className="backend-shell auth-shell stitch-auth-page">
     <aside className="auth-intro"><div className="backend-heading"><span className="eyebrow">PROOF ACCOUNT</span><h1>계정으로 다시 돌아오세요</h1><p>비밀번호를 변경해도 아이디어와 평가 기록은 그대로 유지됩니다.</p></div></aside>
     <div className="panel backend-panel auth-panel"><form className="form auth-form" onSubmit={submit} aria-busy={busy || checking}>
       <div className="auth-form-heading"><h2>{reset ? "새 비밀번호 설정" : "비밀번호 찾기"}</h2><p>{reset ? "8~72자의 새 비밀번호를 입력해주세요." : "가입할 때 사용한 이메일을 입력해주세요. 메일은 요청한 브라우저에서 열어주세요."}</p></div>

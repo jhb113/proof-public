@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import type { RewardSummary, RewardTier } from "@/lib/rewards";
+import "./stitch-account.css";
 
 type ProfileData = {profile:{id:string; name:string; bio:string; avatar?:string; isPublic:boolean; reputationTier:RewardTier|null};
   ideas:{id:string;title:string}[]; reviews:{id:string;idea_id:string;good:string}[];
@@ -40,17 +41,21 @@ export function AccountProfile({id}:{id:string}) {
     const form=new FormData(event.currentTarget);
     void send("/api/profile/me",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.get("name"),bio:form.get("bio"),isPublic:form.has("isPublic")})},"프로필을 저장했습니다.");
   }
-  if (!data) return <section className="backend-shell panel backend-state"><h1>평가자 프로필</h1>{error ? <p role="alert">{error}</p>:<p role="status">프로필을 불러오는 중입니다.</p>}{id==="me" && error && <Link href="/auth/login?next=%2Fprofile%2Fme">로그인</Link>}</section>;
-  return <div className="backend-shell">
-    <header className="backend-heading">
-      {data.profile.avatar && <Image src={data.profile.avatar} alt="" width={96} height={96} unoptimized className="rounded-lg w-24 h-24" />}
-      <h1>{data.profile.name}</h1><p>{data.profile.bio}</p>
-      {!data.owner && data.profile.reputationTier && <p>평가자 등급 · {data.profile.reputationTier}</p>}
+  if (!data) return <section className="backend-shell panel backend-state stitch-profile-state"><h1>평가자 프로필</h1>{error ? <p role="alert">{error}</p>:<p role="status">프로필을 불러오는 중입니다.</p>}{id==="me" && error && <Link href="/auth/login?next=%2Fprofile%2Fme">로그인</Link>}</section>;
+  return <div className="backend-shell stitch-account-page">
+    <header className="backend-heading stitch-profile-hero">
+      <div className="stitch-profile-avatar">
+        {data.profile.avatar ? <Image src={data.profile.avatar} alt={`${data.profile.name} 프로필 이미지`} width={96} height={96} unoptimized /> : <span aria-hidden="true">{data.profile.name.slice(0,1)}</span>}
+      </div>
+      <div className="stitch-profile-copy">
+        <span className="stitch-profile-kicker">COMMUNITY PROFILE</span>
+        <h1>{data.profile.name}</h1><p>{data.profile.bio || "아이디어와 평가 활동을 통해 커뮤니티에 참여하고 있습니다."}</p>
+        {!data.owner && data.profile.reputationTier && <span className="stitch-profile-tier">평가자 등급 · {data.profile.reputationTier}</span>}
+      </div>
     </header>
     {data.owner && <RewardLedgerPanel rewards={data.rewards} />}
-    {data.owner && <div className="panel form">
-      <h2>프로필 수정</h2>
-      <p>계정 이메일: {data.email} · {data.confirmed ? "인증 완료" : "인증 대기"}</p>
+    {data.owner && <div className="panel form stitch-profile-settings">
+      <div className="stitch-section-heading"><div><span>ACCOUNT SETTINGS</span><h2>프로필 수정</h2></div><p>계정 이메일 · {data.email}<br />{data.confirmed ? "이메일 인증 완료" : "이메일 인증 대기"}</p></div>
       <form className="form" key={revision} onSubmit={save}>
         <label>닉네임<input name="name" required minLength={2} maxLength={50} defaultValue={data.profile.name} /><small>닉네임은 30일에 한 번 변경할 수 있습니다.</small></label>
         <label>자기소개<textarea name="bio" maxLength={500} defaultValue={data.profile.bio} /></label>
@@ -76,11 +81,13 @@ export function AccountProfile({id}:{id:string}) {
       {error && <p role="alert" className="backend-error">{error}</p>}
       {notice && <p role="status">{notice}</p>}
     </div>}
-    <section className="panel" aria-label="공개 아이디어"><h2>공개 아이디어</h2>
-      {data.ideas.length ? data.ideas.map(idea=><Link key={idea.id} className="activity-row" href={"/ideas/db-"+idea.id}>{idea.title}</Link>):<p>아직 공개한 아이디어가 없습니다.</p>}
-    </section>
-    <section className="panel" aria-label="공개 평가"><h2>공개 평가</h2>
-      {data.reviews.length ? data.reviews.map(review=><Link key={review.id} className="activity-row" href={"/ideas/db-"+review.idea_id}>{review.good}</Link>):<p>아직 공개된 평가가 없습니다.</p>}
-    </section>
+    <div className="stitch-profile-activity">
+      <section className="panel" aria-label="공개 아이디어"><div className="stitch-section-heading"><div><span>CREATED</span><h2>공개 아이디어</h2></div><b>{data.ideas.length}</b></div>
+        {data.ideas.length ? data.ideas.map(idea=><Link key={idea.id} className="activity-row" href={"/ideas/db-"+idea.id}>{idea.title}</Link>):<p className="stitch-empty-copy">아직 공개한 아이디어가 없습니다.</p>}
+      </section>
+      <section className="panel" aria-label="공개 평가"><div className="stitch-section-heading"><div><span>EVALUATED</span><h2>공개 평가</h2></div><b>{data.reviews.length}</b></div>
+        {data.reviews.length ? data.reviews.map(review=><Link key={review.id} className="activity-row" href={"/ideas/db-"+review.idea_id}>{review.good}</Link>):<p className="stitch-empty-copy">아직 공개된 평가가 없습니다.</p>}
+      </section>
+    </div>
   </div>;
 }

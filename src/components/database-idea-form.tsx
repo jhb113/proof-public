@@ -10,6 +10,7 @@ import { legacyRichContent, richMediaPaths, richPlainText, validateRichContent, 
 import { ArrowLeft, ArrowRight, Database, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
+import "./stitch-idea-writer.css";
 import {
   ideaCategories,
   developmentStages,
@@ -325,26 +326,25 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   }
 
   return (
-    <div className="form-wrap backend-shell">
-      {editing && (
-        <Link className="back" href={`/ideas/${idea!.id}`}>
-          <ArrowLeft /> 아이디어로 돌아가기
+    <div className="form-wrap backend-shell stitch-idea-writer">
+      <header className="stitch-writer-header">
+        <Link className="stitch-writer-back" href={editing ? `/ideas/${idea!.id}` : "/ideas"}>
+          <ArrowLeft /> IDEAS로 돌아가기
         </Link>
-      )}
-      <div className="backend-heading">
-        <span className="eyebrow">
-          {editing ? "아이디어 수정" : "아이디어 등록"}
-        </span>
-        <h1>{editing ? "아이디어를 다듬어보세요" : "어떤 가능성을 발견했나요?"}</h1>
-        <p>
-          {editing
-            ? "작성자 계정으로 공개 정보와 공개 상태를 수정합니다."
-            : "로그인한 계정이 작성자로 기록되고 다른 브라우저에서도 공개됩니다."}
-        </p>
-      </div>
+        <div>
+          <b>{editing ? "아이디어 수정" : "새 아이디어 등록"}</b>
+          <span>{draftStatus || "작성 중"}</span>
+        </div>
+        <span className="stitch-writer-owner">{user.displayName}</span>
+      </header>
+      <nav className="stitch-writer-steps" aria-label="등록 단계">
+        <a href="#idea-basics-heading"><span>STEP 01</span><b>기본 정보</b></a>
+        <a href="#idea-story-heading"><span>STEP 02</span><b>문제 · 해결책 작성</b></a>
+        <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
+      </nav>
       {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "최신 공개본과 다른 수정 번호입니다. 불러온 뒤 내용을 비교해주세요." : "직접 불러오기 전에는 현재 본문을 바꾸지 않습니다."}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
       <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 내 계정에 자동 임시 저장됩니다. 공개하려면 저장 버튼을 눌러주세요."}</p>
-      <form ref={formRef} className="panel form database-idea-form" onSubmit={submit} onChange={()=>setDirty(count=>count+1)} aria-busy={submitting || deleting}>
+      <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>setDirty(count=>count+1)} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
@@ -353,12 +353,12 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         </div>
         <section className="database-form-section" aria-labelledby="idea-basics-heading">
           <div className="database-section-heading">
-            <span>01</span><div><h2 id="idea-basics-heading">프로젝트 기본 정보</h2><p>아이디어를 한눈에 구분할 수 있는 이름과 분야를 정해주세요.</p></div>
+            <span>01</span><div><h1 id="idea-basics-heading">어떤 아이디어를 세상에 꺼내놓으시겠어요?</h1><p>커뮤니티가 한눈에 이해할 수 있는 제목과 카테고리를 선택해 주세요.</p></div>
           </div>
           <div className="database-field-grid">
             <label>
-              아이디어 이름
-              <input name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어를 설명하는 명확한 이름" />
+              아이디어 제목
+              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어를 설명하는 명확한 이름" />
               <small>5–80자 · 해결하려는 대상을 함께 드러내면 좋아요.</small>
             </label>
             <label>
@@ -374,6 +374,15 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <label>개발 단계 · 작성자 자가 신고<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
             {developmentStages.map(stage => <option key={stage}>{stage}</option>)}
           </select></label>
+          <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p></div>
+            {coverPath && imageUrls[coverPath] ? <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized/> : <div className="stitch-cover-empty" aria-hidden="true">이미지 미리보기</div>}
+            <label className="stitch-cover-upload">대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
+            {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
+            {richMediaPaths(content).length>0 && <label>본문 이미지에서 대표 선택<select value={coverPath ?? ""} onChange={event=>{setCoverPath(event.target.value || null);setDirty(count=>count+1);}}><option value="">별도 대표 이미지 또는 없음</option>{richMediaPaths(content).map((path,index)=><option key={path} value={path}>본문 이미지 {index+1}</option>)}</select></label>}
+            {coverProgress!==null && <p role="status">대표 이미지 업로드 {coverProgress}%</p>}
+            {coverError && <p role="alert">{coverError} {coverFile && <Button type="button" variant="outline" onClick={()=>void uploadCover(coverFile)}>대표 이미지 다시 업로드</Button>}</p>}
+            <small>대표·본문을 합쳐 {currentPaths.length}/24개 · 파일당 4MB · JPEG, PNG, WebP</small>
+          </section>
         </section>
 
         <section className="database-form-section" aria-labelledby="idea-story-heading">
@@ -390,19 +399,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="핵심 기능과 기존 방식과의 차이를 설명해주세요." />
             <small>완성된 제품이 아니어도 괜찮아요. 검증하고 싶은 가설을 중심으로 작성해주세요.</small>
           </label>
-          <div><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
+          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
           <label>참고 자료 및 증빙 링크<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
-          <section aria-label="대표 이미지 설정"><h3>대표 이미지</h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p>
-            {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized style={{maxHeight:240,width:"auto",maxWidth:"100%",objectFit:"contain"}}/>}
-            <label>대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
-            {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
-            {richMediaPaths(content).length>0 && <label>본문 이미지에서 대표 선택<select value={coverPath ?? ""} onChange={event=>{setCoverPath(event.target.value || null);setDirty(count=>count+1);}}><option value="">별도 대표 이미지 또는 없음</option>{richMediaPaths(content).map((path,index)=><option key={path} value={path}>본문 이미지 {index+1}</option>)}</select></label>}
-            {coverProgress!==null && <p role="status">대표 이미지 업로드 {coverProgress}%</p>}
-            {coverError && <p role="alert">{coverError} {coverFile && <Button type="button" variant="outline" onClick={()=>void uploadCover(coverFile)}>대표 이미지 다시 업로드</Button>}</p>}
-            <small>대표·본문을 합쳐 {currentPaths.length}/24개 · 파일당 4MB · JPEG, PNG, WebP</small>
-          </section>
         </section>
 
         <section className="database-form-section database-publish-section" aria-labelledby="idea-publish-heading">

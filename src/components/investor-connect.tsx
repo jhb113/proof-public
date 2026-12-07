@@ -9,6 +9,7 @@ import {
   BriefcaseBusiness,
   Building2,
   CheckCircle2,
+  Search,
   Send,
   ShieldCheck,
   Users,
@@ -24,6 +25,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import type { InvestorInterest, InvestorProject } from "@/lib/investors";
 import type { Idea } from "@/lib/mock";
+import "./stitch-commerce.css";
 
 const money = (amount: number) =>
   amount > 0 ? `${amount.toLocaleString("ko-KR")}원` : "창업자와 협의";
@@ -87,6 +89,20 @@ export function InvestorListing({
 }: {
   items: { project: InvestorProject; idea: Idea }[];
 }) {
+  const [query, setQuery] = useState("");
+  const [stage, setStage] = useState("전체");
+  const stages = ["전체", ...Array.from(new Set(items.map(({ project }) => project.stage)))];
+  const normalizedQuery = query.trim().toLocaleLowerCase("ko-KR");
+  const visibleItems = items.filter(({ project, idea }) => {
+    const matchesStage = stage === "전체" || project.stage === stage;
+    const matchesQuery =
+      !normalizedQuery ||
+      `${idea.title} ${idea.category} ${idea.description} ${project.stage}`
+        .toLocaleLowerCase("ko-KR")
+        .includes(normalizedQuery);
+    return matchesStage && matchesQuery;
+  });
+
   return (
     <div className="investor-listing">
       <div className="page-heading investor-page-heading">
@@ -96,6 +112,10 @@ export function InvestorListing({
           커뮤니티 검증을 통과하고 다음 성장을 준비하는 팀을 발견하고 직접
           대화를 시작할 수 있습니다.
         </p>
+        <div className="investor-listing-actions">
+          <Button asChild><Link href="/ideas">검증 프로젝트 살펴보기</Link></Button>
+          <Button asChild variant="outline"><Link href="/dashboard">내 프로젝트 관리</Link></Button>
+        </div>
       </div>
       <div className="investor-discovery-guide" aria-label="Investor Connect 이용 단계">
         <div><span>01</span><strong>검증 데이터 확인</strong><p>평가자 수와 사용 의향을 먼저 살펴봅니다.</p></div>
@@ -106,10 +126,40 @@ export function InvestorListing({
         <strong>연락 연결 전용 · 실제 투자 아님</strong>
         <span>Proof는 프로젝트와 잠재 투자자의 발견을 돕지만 투자금 결제, 지분 거래, 투자계약 체결 또는 주식·증권 판매를 제공하지 않습니다.</span>
       </div>
-      <div className="card-grid investor-grid">
-        {items.map(({ project, idea }) => (
-          <InvestorCard key={project.id} project={project} idea={idea} />
+      <section className="commerce-catalog-heading">
+        <div>
+          <span className="eyebrow">SEEKING CONNECTION</span>
+          <h2>연결을 기다리는 프로젝트</h2>
+          <p>사업 단계와 커뮤니티 평가를 함께 비교하세요.</p>
+        </div>
+        <label className="commerce-search">
+          <Search aria-hidden="true" />
+          <span className="sr-only">투자 관심 프로젝트 검색</span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="프로젝트 검색" />
+        </label>
+      </section>
+      <div className="commerce-filter-row" aria-label="사업 단계 필터">
+        {stages.map((item) => (
+          <button key={item} type="button" className={stage === item ? "active" : ""} onClick={() => setStage(item)}>{item}</button>
         ))}
+      </div>
+      <div className="investor-catalog-layout">
+        <div className="investor-list-stack">
+          {visibleItems.map(({ project, idea }) => (
+            <InvestorCard key={project.id} project={project} idea={idea} />
+          ))}
+          {visibleItems.length === 0 && <div className="commerce-empty"><h3>조건에 맞는 프로젝트가 없습니다</h3><p>검색어를 지우거나 다른 사업 단계를 선택해보세요.</p></div>}
+        </div>
+        <aside className="investor-connect-note">
+          <span className="eyebrow">HOW IT WORKS</span>
+          <h2>관심을 보내면 어떻게 되나요?</h2>
+          <p>입력한 내용은 현재 브라우저의 Mock 상태에만 저장됩니다.</p>
+          <ol>
+            <li><b>프로젝트 확인</b><span>사업 정보와 검증 데이터를 비교합니다.</span></li>
+            <li><b>관심 메시지 작성</b><span>관심 규모와 미팅 질문을 남깁니다.</span></li>
+            <li><b>직접 협의</b><span>실제 연락과 계약은 Proof 밖에서 진행합니다.</span></li>
+          </ol>
+        </aside>
       </div>
     </div>
   );
@@ -177,7 +227,7 @@ export function InvestorDetail({
         <ArrowLeft size={15} /> 투자 프로젝트 둘러보기
       </Link>
 
-      <section className="investor-hero">
+      <section className="investor-hero commerce-detail-hero">
         <div className="investor-hero-image">
           <Image
             src={idea.image}

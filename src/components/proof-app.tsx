@@ -3,9 +3,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
+  Asterisk,
+  HandHeart,
+  Handshake,
+  Store as StoreIcon,
   ArrowRight,
   Check,
   Search,
@@ -14,10 +18,7 @@ import {
   Sparkles,
   ShieldCheck,
   SlidersHorizontal,
-  X,
-  Menu,
   Bookmark,
-  Plus,
   ArrowLeft,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,8 @@ import {
 } from "@/lib/home-discovery";
 
 import { IdeaDetail } from "@/components/idea-detail";
+import { StitchReviewForm } from "@/components/stitch-review-form";
+import { StitchIdeaExplore } from "@/components/stitch-idea-explore";
 import {
   getDemoIdeaConditions,
   meetsDemoIdeaConditions,
@@ -70,15 +73,19 @@ import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { databaseIdeaId } from "@/lib/ideas/types";
-import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
-import type { RewardSummary } from "@/lib/rewards";
+import type { IdeaReview } from "@/lib/ideas/reviews";
+import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
+import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
+import { StitchNavigation } from "@/components/stitch-navigation";
 import "./editorial.css";
+import "./stitch-system.css";
+import "./stitch-surfaces.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 const demoMode = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_PROOF_DEMO === "1";
 const pendingAreas = {
-  funding: { title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
-  marketplace: { title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
-  investors: { title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
+  funding: { icon: HandHeart, title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
+  marketplace: { icon: StoreIcon, title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
+  investors: { icon: Handshake, title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
 } as const;
 
 type Review = {
@@ -299,6 +306,7 @@ export function ProofApp() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("전체");
   const [sort, setSort] = useState("추천순");
+  const [ideaSort, setIdeaSort] = useState("인기순");
   const [mobile, setMobile] = useState(false);
   const [evaluation, setEvaluation] = useState(false);
   const [editingReview, setEditingReview] = useState<IdeaReview | null>(null);
@@ -520,6 +528,72 @@ export function ProofApp() {
       (category === "테크·가전" && /테크|디지털/.test(i.category)));
   const area = path.split("/")[1];
   const pending = !demoMode && Object.hasOwn(pendingAreas, area) ? pendingAreas[area as keyof typeof pendingAreas] : null;
+  async function submitEvaluation(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (
+      !activeIdea ||
+      (!isDatabaseIdea(activeIdea) && store.reviews.some((r) => r.ideaId === activeIdea.id))
+    )
+      return;
+    const fd = new FormData(form);
+    if (
+      String(fd.get("good")).trim().length <
+        (deepEvaluation ? 50 : 10) ||
+      String(fd.get("improve")).trim().length <
+        (deepEvaluation ? 50 : 10)
+    ) {
+      toast.error(
+        deepEvaluation
+          ? "심층 평가는 각 의견을 50자 이상 작성해주세요."
+          : "좋은 점과 개선할 점을 각각 10자 이상 작성해주세요.",
+      );
+      return;
+    }
+    const review: Review = {
+      ideaId: activeIdea.id,
+      needed: String(fd.get("needed")),
+      purchase: String(fd.get("purchase")),
+      price: Number(fd.get("price")),
+      good: String(fd.get("good")).trim(),
+      improve: String(fd.get("improve")).trim(),
+      deep: deepEvaluation,
+    };
+    if (isDatabaseIdea(activeIdea)) {
+      const {ideaId: _ideaId, ...payload} = review;
+      void _ideaId;
+      if (!await saveReview(editingReview ? "PUT" : "POST", payload)) return;
+      setEvaluation(false);
+      form.reset();
+      setEditingReview(null);
+      setDeepEvaluation(false);
+      toast.success("평가를 저장했어요.");
+      void backend.reload();
+      return;
+    }
+    update({ ...store, reviews: [...store.reviews, review] });
+    setEvaluation(false);
+    setDeepEvaluation(false);
+    const next = evaluationMetrics(activeIdea, [review]);
+    toast.success("체험 평가가 반영됐어요. 체험 Reputation +10", {
+      description:
+        "평가자 " +
+        activeIdea.evaluations +
+        " → " +
+        next.evaluations +
+        "명 · 구매 의향 " +
+        activeIdea.purchase +
+        "% → " +
+        next.purchase +
+        "% · Funding Score " +
+        activeIdea.score +
+        " → " +
+        next.score,
+      duration: 7000,
+    });
+  }
+
+
   let content: React.ReactNode;
   if (path === "/auth/forgot-password" || path === "/auth/reset-password") {
     content = <PasswordRecoveryPanel key={path} reset={path === "/auth/reset-password"} />;
@@ -528,7 +602,11 @@ export function ProofApp() {
   } else if (!demoMode && path.startsWith("/profile/")) {
     content = <AccountProfile key={path} id={path.split("/")[2]} />;
   } else if (pending) {
-    content = <Empty title={pending.title} text={pending.description} href="/ideas" action="아이디어 둘러보기" />;
+    content = <section className="stitch-unavailable" aria-labelledby="area-title">
+      <div className="stitch-unavailable-icon"><pending.icon aria-hidden="true" size={25} /></div>
+      <div><h1 id="area-title">{pending.title}</h1><p>{pending.description}</p></div>
+      <Link href="/ideas" className="stitch-button" data-tone="primary">아이디어 둘러보기 <ArrowRight aria-hidden="true" size={16}/></Link>
+    </section>;
   } else if (path === "/") {
     const publicIdeas = remoteIdeas.filter(idea => idea.visibility === "published" && !idea.deletedAt);
     const latestIdeas = publicIdeas.filter(idea => !idea.sample)
@@ -576,12 +654,14 @@ export function ProofApp() {
     content = (
       <div className="discovery-home">
         <section className="discovery-tools" aria-labelledby="discovery-title">
-          <h1 id="discovery-title">프로젝트 탐색</h1>
+          <div className="stitch-home-intro">
+            <h1 id="discovery-title">프로젝트 탐색</h1>
+            {!demoMode && <p>아이디어를 발견하고, 실제 사용 경험을 바탕으로 평가를 나눠보세요.</p>}
+          </div>
           <form className="discovery-search" action="/ideas" method="get">
             <label><Search size={18} /><input aria-label="아이디어 검색" name="q" placeholder="아이디어 또는 창작자 검색" /></label>
             <Button type="submit">검색</Button>
           </form>
-          {!demoMode && <p className="discovery-intro">아이디어를 제안하고 평가해 보세요. 모인 의견은 프로젝트를 다듬고 향후 펀딩이나 거래를 준비하는 데 도움이 됩니다.</p>}
           <nav className="discovery-categories" aria-label="분야별 아이디어">
             {categories.map(item => <Link key={item} href={item === "전체" ? "/ideas" : "/ideas?category=" + encodeURIComponent(item)}>{item}</Link>)}
           </nav>
@@ -694,17 +774,32 @@ export function ProofApp() {
       update({...store, investorInterests: [...store.investorInterests, {...interest, id: crypto.randomUUID(), createdAt: new Date().toISOString()}]});
       toast.success("관심 메시지를 이 브라우저에 저장했어요. 대시보드에서 확인하세요.");
     }} /> : <NotFound />;
-  } else if (path === "/ideas" || path === "/funding") {
-    const isIdea = path === "/ideas";
+  } else if (path === "/ideas") {
     const list = allIdeas
-      .filter(idea => (demoMode || (isDatabaseIdea(idea) && idea.visibility === "published" && !idea.deletedAt)) && match(idea))
+      .filter(idea => (isDatabaseIdea(idea) ? idea.visibility === "published" && !idea.deletedAt : demoMode) && match(idea))
       .sort((a, b) =>
-        sort === "인기순"
-          ? b.evaluations - a.evaluations
-          : sort === "추천순"
-            ? demoMode ? b.score - a.score : b.evaluations - a.evaluations
-            : (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""),
+        ideaSort === "최신순"
+          ? (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")
+          : ideaSort === "피드백순" ? b.comments - a.comments : b.evaluations - a.evaluations,
       );
+    content = <StitchIdeaExplore
+      ideas={list}
+      recentReviewIds={backend.recentReviewIds}
+      categories={categories}
+      category={category}
+      query={query}
+      sort={ideaSort}
+      loading={!demoMode && backend.loading}
+      error={!demoMode && (!backend.configured || Boolean(backend.error))}
+      likes={store.likes}
+      onCategory={setCategory}
+      onQuery={setQuery}
+      onSort={setIdeaSort}
+      onLike={like}
+      onRetry={() => void backend.reload()}
+      onReset={() => {setQuery(""); setCategory("전체");}}
+    />;
+  } else if (path === "/funding") {
     const funds = fundings
       .filter(match)
       .sort((a, b) =>
@@ -714,69 +809,55 @@ export function ProofApp() {
             ? Number(b.validated) - Number(a.validated)
             : 0,
       );
+    const featured = funds[0];
+    const featuredExtra = store.pledges.filter(pledge => pledge.fundingId === featured?.id)
+      .reduce((sum, pledge) => sum + pledge.amount, 0);
+    const featuredTotal = featured ? featured.raised + featuredExtra : 0;
     content = (
       <>
-        <div className="heading-with-action">
-          <Heading
-            eyebrow={isIdea ? "IDEA" : "MAKE IT HAPPEN"}
-            title={
-              isIdea
-                ? "아이디어 둘러보기"
-                : "가능성이 현실이 되는 순간."
-            }
-            description={
-              isIdea
-                ? "관심 분야를 고르고, 평가와 구매 의향을 비교해 보세요."
-                : "제품·서비스·티켓·굿즈로 돌려받는 리워드형 후원. 지분이나 투자 수익은 제공하지 않습니다."
-            }
-          />
-          {isIdea ? (
-            <Button data-slot="button" asChild>
-              <Link href="/ideas/new">
-                <Plus size={16} /> 아이디어 등록
-              </Link>
-            </Button>
-          ) : (
-            <Button
-              data-slot="button"
-              className="green-button"
-              onClick={() => setDirect(true)}
-            >
-              직접 펀딩 신청 <ArrowUpRight size={16} />
-            </Button>
-          )}
+        {featured ? <section className="stitch-funding-spotlight" aria-label="주목할 모의 펀딩">
+          <Link className="stitch-funding-cover" href={`/funding/${featured.id}`} aria-label={featured.title}>
+            <StitchImage src={featured.image} alt="" />
+            <span className="stitch-cover-badges"><StitchBadge tone="tertiary">예시 {Math.round(featuredTotal / featured.goal * 100)}% 달성</StitchBadge><StitchBadge>D-{featured.days}</StitchBadge></span>
+          </Link>
+          <div className="stitch-funding-copy">
+            <div className="stitch-funding-maker"><StitchAvatar name={featured.creator} /><span><b>{featured.creator}</b><small>{featured.category} · 창작자 데모</small></span></div>
+            <h1><Link href={`/funding/${featured.id}`}>{featured.title}</Link></h1>
+            <p>{featured.description}</p>
+            <div className="stitch-funding-meter"><strong>{money(featuredTotal)}원</strong><span>목표 {money(featured.goal)}원</span><Progress value={Math.min(100, featuredTotal / featured.goal * 100)} className="fund-progress" /></div>
+            <div className="stitch-funding-links">
+              <Link className="stitch-button" data-tone="primary" data-shape="pill" href={`/funding/${featured.id}#funding-rewards`}><HandHeart size={17} aria-hidden="true"/>리워드 선택</Link>
+              <span className="demo-disclosure">DEMO / 실제 결제 없음</span>
+            </div>
+          </div>
+        </section> : <Heading eyebrow="FUNDING" title="리워드 펀딩" description="리워드를 살펴보고 모의 후원에 참여해 보세요." />}
+        <div className="stitch-funding-tools">
+          <h2>펀딩 프로젝트</h2>
+          <button type="button" className="stitch-button" data-shape="pill" onClick={() => setDirect(true)}>직접 펀딩 신청 <ArrowUpRight size={16} aria-hidden="true" /></button>
         </div>
         <label className="list-search">
           <Search size={18} />
           <input
-            aria-label={isIdea ? "아이디어 검색" : "프로젝트 검색"}
-            placeholder={
-              isIdea ? "관심 있는 아이디어 검색" : "프로젝트 또는 창작자 검색"
-            }
+            aria-label="프로젝트 검색"
+            placeholder="프로젝트 또는 창작자 검색"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         {filters()}
         <p className="result-count">
-          총 <b>{isIdea ? list.length : funds.length}</b>개의{" "}
-          {isIdea ? "아이디어" : "프로젝트"}
+          총 <b>{funds.length}</b>개의 프로젝트
         </p>
-        {isIdea && !demoMode && backend.loading && <div className="proof-skeleton" role="status"><span>공개 아이디어를 불러오고 있어요</span><div aria-hidden="true" /></div>}
-        <div className={isIdea ? "card-grid editorial-idea-list" : "card-grid"}>
-          {isIdea
-            ? list.map((i) => (
-                <IdeaCard store={store} like={like} item={i} key={i.id} />
-              ))
-            : funds.map((f) => (
+        <div className="card-grid">
+          {funds.map((f) => (
                 <FundingCard store={store} item={f} key={f.id} />
               ))}
         </div>
-        {(!isIdea || demoMode || !backend.loading) && (isIdea ? list.length : funds.length) === 0 && (
+        {funds.length === 0 && (
           <div className="empty">
             <Search />
-            <h3>{!demoMode && (!backend.configured || backend.error) ? "아이디어를 조회할 수 없습니다" : !demoMode && !query && category === "전체" ? "아직 공개된 아이디어가 없습니다" : "검색 결과가 없어요"}</h3>
-            <p>{query || category !== "전체" ? "다른 검색어나 카테고리를 선택해보세요." : !demoMode ? "새 아이디어가 공개되면 여기에 표시됩니다." : "다른 검색어나 카테고리를 선택해보세요."}</p>
+            <h3>검색 결과가 없어요</h3>
+            <p>다른 검색어나 카테고리를 선택해보세요.</p>
             <Button
               data-slot="button"
               variant="outline"
@@ -806,10 +887,16 @@ export function ProofApp() {
     const validation = currentReviews?.validation;
     const communityValidation = isDatabaseIdea(i) && validation?.idea_id === databaseIdeaId(i.id)
       && (i.version === undefined || validation.idea_version === i.version) ? validation : null;
+    const canInlineEvaluate = !evaluation && (!isDatabaseIdea(i) || Boolean(backend.user));
     content = (
-      <>
-      {isDatabaseIdea(i) && <div className="database-detail-note info-note"><div><b>{i.visibility === "draft" ? "작성자 전용 초안" : "공개 DB 아이디어"}</b><p>공개 아이디어의 평가와 Helpful은 계정에 연결되어 저장됩니다.</p>{i.authorId === backend.user?.id && <p>자신의 아이디어는 평가할 수 없습니다.</p>}{currentReviews?.error && <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></>}</div>{backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={`/ideas/${i.id}/edit`}>아이디어 수정</Link></Button>}</div>}
       <IdeaDetail
+        inlineEvaluation={canInlineEvaluate ? <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} /> : undefined}
+        controls={isDatabaseIdea(i) && (backend.user?.id === i.authorId || currentReviews?.error) ? (
+          <div className="stitch-detail-controls">
+            {currentReviews?.error ? <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></> : <p>자신의 아이디어는 평가할 수 없습니다.</p>}
+            {backend.user?.id === i.authorId && <Button asChild variant="outline"><Link href={"/ideas/" + i.id + "/edit"}>아이디어 수정</Link></Button>}
+          </div>
+        ) : undefined}
         onRefreshReviews={() => setReviewRevision(value => value + 1)}
         onRetryReviewQuality={reviewId => {
           void saveReview("POST", {retryQuality: reviewId}).then(saved => {
@@ -874,7 +961,6 @@ export function ProofApp() {
           );
         }}
       />
-      </>
     );
   } else if (path.startsWith("/funding/") && activeFunding) {
     const f = activeFunding;
@@ -887,8 +973,13 @@ export function ProofApp() {
           <ArrowLeft size={15} /> 펀딩 둘러보기
         </Link>
         <div className="detail-grid">
-          <div>
+          <div className="stitch-funding-story">
             <Photo className="detail-image" src={f.image} alt={f.title} />
+            <div className="stitch-funding-story-heading">
+              <StitchBadge tone="primary">DEMO / 실제 결제 없음</StitchBadge>
+              <h1>{f.title}</h1>
+              <p>{f.category} · {f.creator}</p>
+            </div>
             <Tabs defaultValue="story" className="detail-tabs">
               <TabsList data-slot="tabs-list">
                 <TabsTrigger data-slot="tabs-trigger" value="story">
@@ -955,11 +1046,7 @@ export function ProofApp() {
             ) : (
               <Badge green>DIRECT FUNDING · 시제품 보유</Badge>
             )}
-            <h1>{f.title}</h1>
-            <p className="demo-disclosure">DEMO / 실제 결제 없음</p>
-            <p className="muted">
-              {f.category} · {f.creator}
-            </p>
+            <h2>모의 후원 현황</h2>
             <div className="funding-total">
               <p>예시 후원금 · 체험 참여 포함</p>
               <strong>
@@ -1075,20 +1162,46 @@ export function ProofApp() {
   } else if (path === "/dashboard" && !demoMode) {
     const own = remoteIdeas.filter(idea => idea.authorId === userId);
     content = !userId ? <Empty title="내 대시보드" text={backend.loading ? "계정을 확인하는 중입니다." : "로그인하면 등록한 아이디어와 평가를 볼 수 있습니다."} href="/auth/login?next=%2Fdashboard" action="로그인" /> : <>
-      <Heading eyebrow="내 활동" title={backend.user?.displayName ?? "내 대시보드"} description="등록한 아이디어와 평가를 확인할 수 있습니다." />
-      <Link className="back" href="/profile/me">내 프로필 관리 <ArrowRight size={15} /></Link>
-      <RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} />
-      <section className="live-discovery" aria-label="내 아이디어">
-        <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
-        {own.length ? <div className="card-grid">{own.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
+      <section className="stitch-dashboard-hero" aria-labelledby="dashboard-title">
+        <div className="stitch-dashboard-person">
+          <StitchAvatar name={backend.user?.displayName ?? "내 계정"} />
+          <div><h1 id="dashboard-title">{backend.user?.displayName ?? "내 대시보드"}</h1><Link href="/profile/me">내 프로필 관리 <ArrowRight size={14} aria-hidden="true" /></Link></div>
+        </div>
+        {accountActivity?.rewards && <dl className="stitch-dashboard-balances">
+          <div><dt>누적 REP · {rewardTierFor(accountActivity.rewards.rep)}</dt><dd>{money(accountActivity.rewards.rep)} REP</dd></div>
+          <div><dt>잠정 활동 포인트</dt><dd>{money(accountActivity.rewards.pending_mp)} MP</dd></div>
+        </dl>}
       </section>
-      <section className="panel" aria-label="계정 평가 활동">
+      <dl className="stitch-dashboard-stats" aria-label="내 활동 요약">
+        <div><dt>등록한 아이디어</dt><dd>{own.length}건</dd></div>
+        <div><dt>공개한 아이디어</dt><dd>{own.filter(idea => idea.visibility === "published" && !idea.deletedAt).length}건</dd></div>
+        <div><dt>작성한 평가</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.reviews.length}건` : "—"}</dd></div>
+        <div><dt>받은 Helpful</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.helpful}회` : "—"}</dd></div>
+      </dl>
+      <Tabs className="stitch-dashboard-tabs" defaultValue="ideas">
+        <TabsList data-slot="tabs-list" aria-label="대시보드 보기">
+          <TabsTrigger data-slot="tabs-trigger" value="ideas">내 아이디어 현황</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="reviews">내가 평가한 프로젝트</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="ledger">REP · MP 내역</TabsTrigger>
+        </TabsList>
+      <TabsContent value="ideas"><section className="live-discovery" aria-label="내 아이디어">
+        <div className="section-heading"><h2>내 아이디어</h2><Link href="/ideas/new">아이디어 등록 <ArrowRight size={16} /></Link></div>
+        {own.length ? <div className="stitch-dashboard-ideas">{own.map(item => <article key={item.id}>
+          <div><StitchBadge tone={item.visibility === "published" && !item.deletedAt ? "tertiary" : "neutral"}>{item.deletedAt ? "삭제 요청" : item.visibility === "published" ? "공개" : "초안"}</StitchBadge><span>평가 {item.evaluations}건</span></div>
+          <h3><Link href={`/ideas/${item.id}`}>{item.title}</Link></h3>
+          <p>{item.summary ?? item.description}</p>
+          <footer><span>{item.category}</span><Link className="stitch-button" data-shape="pill" href={`/ideas/${item.id}/edit`}>{item.deletedAt ? "삭제 상태 확인" : "아이디어 관리"} <ArrowRight size={14} aria-hidden="true" /></Link></footer>
+        </article>)}</div> : <p className="info-note">등록한 아이디어가 없습니다.</p>}
+      </section></TabsContent>
+      <TabsContent value="reviews"><section className="panel" aria-label="계정 평가 활동">
         <h2>계정 평가 활동</h2>
         {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
           <p>작성한 평가 {accountActivity.reviews.length}건 · 받은 Helpful {accountActivity.helpful}회</p>
           {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>{allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}</Link>)}
         </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
-      </section>
+      </section></TabsContent>
+      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /></TabsContent>
+      </Tabs>
     </>;
   } else if (path === "/dashboard")
     content = (
@@ -1264,97 +1377,41 @@ export function ProofApp() {
   return (
     <>
       <a className="skip-to-content" href="#proof-main">본문으로 이동</a>
-      <header className="site-header editorial-header">
-        <div className="header-inner">
-          <Link href="/" className="logo" onClick={navigateReset}>
-            proof<span>✳</span>
-          </Link>
-          <nav id="proof-navigation" aria-label="주 메뉴" className={mobile ? "mobile-open" : ""}>
-            <Link
-              className={path.startsWith("/ideas") ? "active" : ""}
-              href="/ideas"
-              aria-current={path.startsWith("/ideas") ? "location" : undefined}
-              onClick={navigateReset}
-            >
-              IDEAS
-            </Link>
-            <Link
-              className={
-                path.startsWith("/funding") ? "active funding-nav" : ""
-              }
-              href="/funding"
-              aria-current={path.startsWith("/funding") ? "location" : undefined}
-              onClick={navigateReset}
-            >
-              FUNDING
-            </Link>
-            <Link href="/marketplace" aria-current={path.startsWith("/marketplace") ? "location" : undefined} className={path.startsWith("/marketplace") ? "active marketplace-nav" : "marketplace-nav"} onClick={navigateReset}>MARKETPLACE</Link>
-            <Link href="/investors" aria-current={path.startsWith("/investors") ? "location" : undefined} className={path.startsWith("/investors") ? "active" : ""} onClick={navigateReset}>INVESTORS</Link>
-            <Link
-              className={path.startsWith("/profile") ? "active" : ""}
-              href={demoMode ? `/profile/${evaluators[0].id}` : "/profile/me"}
-              onClick={navigateReset}
-            >
-              평가자
-            </Link>
-          </nav>
-          <div className="header-actions">
-            <Link
-              href="/ideas"
-              aria-label="아이디어 검색"
-              className="search-link"
-            >
-              <Search size={20} />
-            </Link>
-            <Button
-              data-slot="button"
-              variant="outline"
-              asChild
-              className="header-create"
-            >
-              <Link href="/ideas/new">
-                프로젝트 시작하기 <Plus size={14} />
-              </Link>
-            </Button>
-            {!backend.loading && (backend.user ? <button className="auth-header-link" disabled={signingOut} onClick={async () => {
-              setSigningOut(true);
-              try {
-                const response = await fetch("/api/auth/logout", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-                if (!response.ok) throw new Error("로그아웃을 완료하지 못했습니다.");
-                await backend.reload(); router.refresh(); toast.success("로그아웃했습니다. 기존 체험 기록은 보존됩니다.");
-              } catch (error) {toast.error(error instanceof Error ? error.message : "로그아웃 오류");} finally {setSigningOut(false);}
-            }}>{signingOut ? "처리 중" : "로그아웃"}</button> : <Link href="/auth/login" className="auth-header-link">로그인</Link>)}
-            <Link href="/dashboard" className="avatar" aria-label="내 대시보드">{backend.user?.displayName.slice(0,2) ?? (demoMode ? "지우" : "내 활동")}</Link>
-            <button
-              className="mobile-menu"
-              aria-label="메뉴 열기"
-              aria-expanded={mobile}
-              aria-controls="proof-navigation"
-              onClick={() => setMobile(!mobile)}
-            >
-              {mobile ? <X /> : <Menu />}
-            </button>
-          </div>
-        </div>
-      </header>
-      <main id="proof-main" tabIndex={-1} className={`container editorial ${path === "/" ? "editorial-home" : path === "/ideas" ? "editorial-list" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail" : ""}`}>
+      <StitchNavigation
+        path={path}
+        ideaSearch={path === "/ideas" ? {query, onQuery:setQuery} : undefined}
+        user={backend.user}
+        loading={backend.loading}
+        rep={path === "/dashboard" ? accountActivity?.rewards?.rep : undefined}
+        profileHref={demoMode ? `/profile/${evaluators[0].id}` : "/profile/me"}
+        menuOpen={mobile}
+        detail={Boolean(activeIdea && path === `/ideas/${activeIdea.id}`)}
+        signingOut={signingOut}
+        onNavigate={navigateReset}
+        onToggleMenu={() => setMobile(open => !open)}
+        onLogout={async () => {
+          setSigningOut(true);
+          try {
+            const response = await fetch("/api/auth/logout", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+            if (!response.ok) throw new Error("로그아웃을 완료하지 못했습니다.");
+            await backend.reload();
+            router.refresh();
+            toast.success("로그아웃했습니다. 기존 체험 기록은 보존됩니다.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "로그아웃 오류");
+          } finally {
+            setSigningOut(false);
+          }
+        }}
+      />
+      <main id="proof-main" tabIndex={-1} className={`container editorial stitch-main ${path === "/ideas" ? "editorial-list" : activeIdea && path === `/ideas/${activeIdea.id}` ? "editorial-detail" : "stitch-surface-page"} ${path === "/" ? "editorial-home" : path === "/dashboard" ? "stitch-dashboard" : path === "/funding" ? "funding-catalog" : activeFunding && path === `/funding/${activeFunding.id}` ? "funding-product" : ""}`}>
         {ready && !backend.loading && backend.error && <div className="backend-error spaced-heading" role="alert">{backend.error}</div>}
         {ready ? content : <div className="proof-skeleton" role="status"><span>프로젝트를 불러오고 있어요</span><div aria-hidden="true" /><div aria-hidden="true" /></div>}
       </main>
-      <footer className="footer">
-        <div>
-          <Link href="/" className="logo">
-            proof<span>✳</span>
-          </Link>
-          <p>좋은 아이디어가 세상에 나오는 곳.</p>
-        </div>
-        <div>
-          <p>IDEA → VALIDATED → BUILD / FUNDING / SELL</p>
-          <small>
-            © 2026 Proof.
-          </small>
-        </div>
-      </footer>
+      <footer className="stitch-footer"><div>
+        <Link href="/" className="stitch-brand">proof<Asterisk aria-hidden="true" size={20} strokeWidth={2.7} /></Link>
+        <small>© 2026 Proof</small>
+      </div></footer>
       <Dialog
         open={evaluation}
         onOpenChange={(open) => {
@@ -1362,7 +1419,7 @@ export function ProofApp() {
           if (!open) { setDeepEvaluation(false); setEditingReview(null); }
         }}
       >
-        <DialogContent className="proof-dialog evaluation-dialog">
+        <DialogContent className="proof-dialog evaluation-dialog stitch-evaluation-dialog">
           <DialogHeader>
             <DialogTitle data-slot="dialog-title">
               {editingReview ? "내 평가 수정하기" : "당신의 시선을 나눠주세요"}
@@ -1373,158 +1430,7 @@ export function ProofApp() {
               {activeIdea && isDatabaseIdea(activeIdea) ? "제출한 평가는 서버에 저장되며 다른 사용자도 볼 수 있습니다." : "제출한 평가는 이 브라우저의 체험 데이터에만 반영됩니다."}
             </DialogDescription>
           </DialogHeader>
-          <form
-            className="form"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (
-                !activeIdea ||
-                (!isDatabaseIdea(activeIdea) && store.reviews.some((r) => r.ideaId === activeIdea.id))
-              )
-                return;
-              const fd = new FormData(e.currentTarget);
-              if (
-                String(fd.get("good")).trim().length <
-                  (deepEvaluation ? 50 : 10) ||
-                String(fd.get("improve")).trim().length <
-                  (deepEvaluation ? 50 : 10)
-              ) {
-                toast.error(
-                  deepEvaluation
-                    ? "심층 평가는 각 의견을 50자 이상 작성해주세요."
-                    : "좋은 점과 개선할 점을 각각 10자 이상 작성해주세요.",
-                );
-                return;
-              }
-              const review: Review = {
-                ideaId: activeIdea.id,
-                needed: String(fd.get("needed")),
-                purchase: String(fd.get("purchase")),
-                price: Number(fd.get("price")),
-                good: String(fd.get("good")).trim(),
-                improve: String(fd.get("improve")).trim(),
-                deep: deepEvaluation,
-              };
-              if (isDatabaseIdea(activeIdea)) {
-                const {ideaId: _ideaId, ...payload} = review;
-                void _ideaId;
-                if (!await saveReview(editingReview ? "PUT" : "POST", payload)) return;
-                setEvaluation(false);
-                setEditingReview(null);
-                setDeepEvaluation(false);
-                toast.success("평가를 저장했어요.");
-                void backend.reload();
-                return;
-              }
-              update({ ...store, reviews: [...store.reviews, review] });
-              setEvaluation(false);
-              setDeepEvaluation(false);
-              const next = evaluationMetrics(activeIdea, [review]);
-              toast.success("평가가 반영됐어요. Reputation +10!", {
-                description:
-                  "평가자 " +
-                  activeIdea.evaluations +
-                  " → " +
-                  next.evaluations +
-                  "명 · 구매 의향 " +
-                  activeIdea.purchase +
-                  "% → " +
-                  next.purchase +
-                  "% · Funding Score " +
-                  activeIdea.score +
-                  " → " +
-                  next.score,
-                duration: 7000,
-              });
-            }}
-          >
-            <fieldset className="evaluation-question">
-              <legend>이 아이디어가 필요하다고 생각하나요?</legend>
-              <div className="evaluation-options">
-                {needs.map((option) => (
-                  <label key={option}>
-                    <input type="radio" name="needed" value={option} defaultChecked={editingReview?.needed===option} required />
-                    <span>{option}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="evaluation-question">
-              <legend>출시된다면?</legend>
-              <div className="evaluation-options">
-                {purchaseIntents.map((option) => (
-                  <label key={option}>
-                    <input
-                      type="radio"
-                      name="purchase"
-                      value={option}
-                      defaultChecked={editingReview?.purchase===option}
-                      required
-                    />
-                    <span>{option}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <label>
-              적절한 가격 (원)
-              <input
-                type="number"
-                name="price"
-                defaultValue={editingReview?.price}
-                min="0"
-                max="100000000"
-                step="1"
-                required
-                placeholder="예: 39000"
-                inputMode="numeric"
-              />
-            </label>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={deepEvaluation}
-                onChange={(e) => setDeepEvaluation(e.target.checked)}
-              />
-              심층 평가로 작성하기
-            </label>
-            <p className="muted">
-              {deepEvaluation
-                ? "좋은 점과 개선할 점을 각각 50자 이상 작성해주세요. 심층 평가 수에 반영됩니다."
-                : "짧고 솔직한 의견도 좋아요. 일반 평가는 평가자 수와 비율에 반영됩니다."}
-            </p>
-            <label>
-              좋은 점
-              <textarea
-                name="good"
-                defaultValue={editingReview?.good}
-                required
-                minLength={deepEvaluation ? 50 : 10}
-                placeholder={
-                  deepEvaluation
-                    ? "어떤 점이 도움이 될까요? (50자 이상)"
-                    : "어떤 점이 도움이 될까요? (10자 이상)"
-                }
-              />
-            </label>
-            <label>
-              개선할 점
-              <textarea
-                name="improve"
-                defaultValue={editingReview?.improve}
-                required
-                minLength={deepEvaluation ? 50 : 10}
-                placeholder={
-                  deepEvaluation
-                    ? "구체적인 개선 제안을 남겨주세요. (50자 이상)"
-                    : "망설여지는 이유나 개선 제안을 남겨주세요. (10자 이상)"
-                }
-              />
-            </label>
-            <Button data-slot="button" type="submit" disabled={reviewSaving}>
-              평가 제출하기
-            </Button>
-          </form>
+          {evaluation && <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} />}
         </DialogContent>
       </Dialog>
       <Dialog
@@ -1689,9 +1595,9 @@ function Empty({
   action: string;
 }) {
   return (
-    <div className="empty">
-      <Bookmark size={28} />
-      <h3>{title}</h3>
+    <div className="empty stitch-empty-state">
+      <Bookmark size={27} aria-hidden="true" />
+      <h2>{title}</h2>
       <p>{text}</p>
       <Button data-slot="button" asChild>
         <Link href={href}>

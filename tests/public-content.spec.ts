@@ -28,7 +28,7 @@ test.describe("공개 DB 화면", () => {
     await expect(page.locator(".idea-card")).toHaveCount(1);
     await expect(page.getByText("Trending Ideas")).toHaveCount(0);
     await page.goto("/ideas");
-    await expect(page.locator(".idea-card")).toHaveCount(1);
+    await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
     await expect(page.getByText(draft.title)).toHaveCount(0);
     await expect(page.getByText("로컬 보관 아이디어")).toHaveCount(0);
     await page.getByRole("heading",{name:baseIdea.title}).click();
@@ -52,7 +52,7 @@ test.describe("공개 DB 화면", () => {
     await expect(page.getByRole("region",{name:"분야별 샘플 프로젝트"})).toContainText(sample.title);
     await expect(page.getByRole("region",{name:"최근 평가된 아이디어"})).toHaveCount(0);
     await page.goto("/ideas");
-    const row = page.locator(".idea-card").filter({hasText:sample.title});
+    const row = page.locator("[data-stitch-idea-card]").filter({hasText:sample.title});
     await expect(row.getByText("샘플 프로젝트")).toBeVisible();
     await row.getByRole("heading").click();
     await expect(page).toHaveURL(new RegExp("/ideas/" + sample.id + "$"));

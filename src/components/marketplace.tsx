@@ -19,6 +19,7 @@ import {
   History,
   LockKeyhole,
   PackageCheck,
+  Search,
   Send,
   ShieldCheck,
   ShoppingBag,
@@ -46,6 +47,7 @@ import {
 } from "@/lib/marketplace";
 import type { Idea } from "@/lib/mock";
 import "./marketplace.css";
+import "./stitch-commerce.css";
 
 type Role = "buyer" | "seller";
 
@@ -86,10 +88,10 @@ function RoleSwitch({ role, onRole }: { role: Role; onRole: (role: Role, buyerId
   return (
     <div className="market-role" aria-label="Marketplace demo role">
       <span>Demo view</span>
-      <button type="button" className={role === "buyer" ? "active" : ""} onClick={() => onRole("buyer")}>
+      <button type="button" className={role === "buyer" ? "active" : ""} aria-pressed={role === "buyer"} onClick={() => onRole("buyer")}>
         Buyer
       </button>
-      <button type="button" className={role === "seller" ? "active" : ""} onClick={() => onRole("seller")}>
+      <button type="button" className={role === "seller" ? "active" : ""} aria-pressed={role === "seller"} onClick={() => onRole("seller")}>
         Seller
       </button>
     </div>
@@ -160,13 +162,43 @@ function MarketplaceList({
   role: Role;
   onRole: (role: Role, buyerId?: string) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [saleType, setSaleType] = useState<"ALL" | SaleType>("ALL");
   const items = state.listings.flatMap((listing) => {
     const idea = ideas.find((candidate) => candidate.id === listing.projectId);
     return idea && (idea.eligible || listing.status === "SOLD") ? [{ listing, idea }] : [];
   });
+  const normalizedQuery = query.trim().toLocaleLowerCase("ko-KR");
+  const visibleItems = items.filter(({ listing, idea }) => {
+    const matchesType = saleType === "ALL" || listing.saleType === saleType;
+    const matchesQuery = !normalizedQuery || `${idea.title} ${idea.category} ${listing.stage}`.toLocaleLowerCase("ko-KR").includes(normalizedQuery);
+    return matchesType && matchesQuery;
+  });
   return (
     <div className="marketplace-listing">
       <MarketplaceHeader role={role} onRole={onRole} />
+      <div className="market-trust-note">
+        <BadgeCheck />
+        <div><b>DEMO / 실제 거래 없음</b><p>Project Package의 조건을 검토하는 대학 과제용 체험입니다. 결제·송금·에스크로·법적 권리 이전은 발생하지 않습니다.</p></div>
+      </div>
+      <section className="commerce-catalog-heading">
+        <div><span className="eyebrow">AVAILABLE PROJECTS</span><h2>양도 조건을 비교해보세요</h2><p>프로젝트 자산과 제안 방식을 함께 확인할 수 있습니다.</p></div>
+        <label className="commerce-search"><Search aria-hidden="true" /><span className="sr-only">Marketplace 프로젝트 검색</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="프로젝트 검색" /></label>
+      </section>
+      <div className="commerce-filter-row" aria-label="판매 방식 필터">
+        {(["ALL", "BEST_OFFER", "BUY_NOW", "TIMED"] as const).map((type) => <button key={type} type="button" className={saleType === type ? "active" : ""} aria-pressed={saleType === type} onClick={() => setSaleType(type)}>{type === "ALL" ? "전체" : saleLabels[type]}</button>)}
+      </div>
+      <div className="card-grid market-grid commerce-market-grid">
+        {visibleItems.map(({ listing, idea }) => (
+          <MarketplaceCard
+            key={listing.id}
+            listing={listing}
+            idea={idea}
+            offerCount={state.offers.filter((offer) => offer.listingId === listing.id).length}
+          />
+        ))}
+        {visibleItems.length === 0 && <div className="commerce-empty"><h3>조건에 맞는 프로젝트가 없습니다</h3><p>검색어나 판매 방식 필터를 변경해보세요.</p></div>}
+      </div>
       <div className="market-sale-guide" aria-label="판매 방식 안내">
         {(Object.keys(saleGuides) as SaleType[]).map((type) => (
           <div key={type}>
@@ -174,20 +206,6 @@ function MarketplaceList({
             <strong>{saleGuides[type].title}</strong>
             <p>{saleGuides[type].summary}</p>
           </div>
-        ))}
-      </div>
-      <div className="market-trust-note">
-        <BadgeCheck />
-        <div><b>DEMO / 실제 거래 없음</b><p>Project Package의 조건을 검토하는 대학 과제용 체험입니다. 결제·송금·에스크로·법적 권리 이전은 발생하지 않습니다.</p></div>
-      </div>
-      <div className="card-grid market-grid">
-        {items.map(({ listing, idea }) => (
-          <MarketplaceCard
-            key={listing.id}
-            listing={listing}
-            idea={idea}
-            offerCount={state.offers.filter((offer) => offer.listingId === listing.id).length}
-          />
         ))}
       </div>
     </div>

@@ -2,7 +2,34 @@
 
 ## Source of truth
 
-Active, updated 2026-11-21. Covers Home, IDEA, FUNDING, Marketplace, Investor Connect, accounts, dashboard, and shared overlays. Evidence includes production main `1a37a15`, the existing IDEA form/detail/API, `PROOF-POLICIES.md` §3, and desktop/mobile browser tests.
+Active, updated 2026-11-30. The Stitch sections below govern the shared visual system and current application routes. Product policy comes from `docs/PROOF-POLICIES.md`.
+
+### Stitch Creator Community, phase 1
+
+The reference is `stitch_proof_ui_ux_redesign.zip`, particularly `proof_design_system_creator_community.md`. C is the design direction. The shared header connects real routes and the mobile bar keeps the four discovery areas and personal activity reachable. The mobile detail header has the contextual back link and real validation state. The desktop grid is capped at 1280px with 24px outer gutters and switches to 16px mobile gutters.
+
+Warm porcelain `#FFFBF9`, white cards, espresso `#261814`, coral `#A83300`, teal `#00628B` and warm outlines `#E8D5CE` come from the Stitch specification. Noto Sans KR is for headings, IBM Plex Sans KR for text and metadata, JetBrains Mono for counts and percentages. Use 12px controls and standard cards, 16px featured cards, and pill navigation or tags. Interactive changes use 140ms ease-out and reduced-motion support. The current light UI follows the export.
+
+The hero uses a real published IDEA when available. Discovery cards use existing API and Storage data. Activity and validation show the existing public data or a clear empty state. The evaluation form retains its validations and mutations. Evaluate on detail without promising bonus points, and present missing quality as unjudged. Public badges, unauthorized participant lists, sample REP and usable MP stay out of the public screen.
+
+| Surface | Desktop / mobile export | App route and status |
+| --- | --- | --- |
+| IDEA discovery | `c._idea` / `idea_2` | `/ideas`, phase 1 |
+| IDEA detail and evaluation | `idea_1` / `idea_3` | `/ideas/[id]`, phase 1 |
+| IDEA writing | `_1` / `_4` | `/ideas/new`, `/ideas/[id]/edit`, writer flow |
+| FUNDING | `funding_1`, `funding_2` / `funding_3` | `/funding`, `/funding/[id]`, development demo |
+| Marketplace | `marketplace_1` / `marketplace_2` | `/marketplace` and listing workflows, development demo |
+| Investor Connect | `investors_1` / `investors_2` | `/investors` and project detail, development demo |
+| Dashboard and REP/MP | `rep_mp` / `_3` | `/dashboard`, account activity and ledger |
+| Evaluator directory | `_2` / `_5` | No directory route. Existing profile link remains. |
+
+The two alternative IDEA explorations are archived references. Home, authentication, account settings and public profiles reuse the same warm surfaces and form controls. The authoring screen applies the three-section Stitch layout while retaining rich editing, draft recovery, cover selection, and history. Exported leaderboard and live feedback rows contain static example identities and counts. The app uses real existing links and data, and a dedicated evaluator directory, live feedback stream, and maker-support relationship are deferred. Export image URLs require Google authentication. Visual QA uses untouched original captures and a separate equal-image comparison with repo fixtures. Verify at 1440px, 1024px, 390px and 360px.
+
+The reusable local comparison command is `node scripts/capture-stitch-comparison.mjs` with `STITCH_QA_BASE_URL` set to a local Proof server and `STITCH_QA_REFERENCE` set to the unzipped export directory. The default output folder is the sibling `stitch-qa` folder. QA covers both layouts and the evaluation dialog. At 1024px the header uses tighter spacing to fit all links. The mobile evaluation shortcut and fixed navigation keep core actions reachable, and the writing surfaces retain their existing space for the image inspector. Build, types, lint and fixture Playwright were verified with the existing API and schema. The three skipped tests require real Supabase accounts or a real Gemini call.
+
+### Stitch Creator Community, remaining surfaces
+
+Home keeps public project search and DB-driven shelves. Dashboard groups actual ideas, reviews and REP/MP in tabs. Append `--remaining` to the visual comparison command for the additional screens. Set `STITCH_QA_DEMO_URL` to a local development server with `NEXT_PUBLIC_PROOF_DEMO=1` and use `STITCH_QA_OUTPUT` for the separate gallery. The mock-only commerce flows retain their existing development flag. The public empty state names the area and links back to IDEA. Funding shows mock reward amounts in won and does not use MP as payment. Marketplace and Investor Connect show only their existing simulated paths. The directory export informs profile treatment. Proof has no evaluator listing API, so a dedicated directory and ranking remain deferred.
 
 ## Brand
 
