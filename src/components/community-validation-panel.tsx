@@ -31,7 +31,7 @@ export function CommunityValidationPanel({validation, lookup, loading}: {
   if (lookup === "unavailable") return <p className="info-note" role="status">검증 지표를 불러오지 못했습니다.</p>;
   if (lookup === "not_found") return <p className="info-note">표시할 검증 지표가 없습니다.</p>;
   if (!validation) return <p className="info-note">검증 지표를 확인할 수 없습니다.</p>;
-  const {reviewers, scored_reviews, purchase_percent, quality_percent, status, reason, benefits_held} = validation;
+  const {reviewers, scored_reviews, purchase_percent, quality_percent, status, reason, benefits_held, badge_awarded} = validation;
 
   return (
     <div className="space-y-3">
@@ -56,8 +56,8 @@ export function CommunityValidationPanel({validation, lookup, loading}: {
       </dl>}
       <div className="info-note" role="status">
         <div>
-          <b>{statusText[status]}</b>
-          <p>{reasonText[reason]}</p>
+          <b>{badge_awarded ? "검증 우수 배지 발급" : statusText[status]}</b>
+          <p>{badge_awarded ? "현재 버전이 유효 평가자 15명 이상, 긍정 구매·이용 의향 40% 이상을 충족해 배지가 발급됐습니다. 새 버전이 적용되면 다시 집계합니다." : reasonText[reason]}</p>
           {benefits_held && <p>검색·추천 혜택을 보류합니다.</p>}
         </div>
       </div>

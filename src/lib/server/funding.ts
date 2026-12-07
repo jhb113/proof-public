@@ -44,7 +44,7 @@ export async function hydrateCampaigns(context: RequestClient, rows: FundingCamp
         id: reward.id, position: reward.position, title: reward.title, description: reward.description, price: reward.price,
         quantityLimit: reward.quantity_limit, reserved: Number(total?.reward_counts?.[reward.id] ?? 0),
       })),
-      idea: idea ? {title: idea.title, image: idea.image, category: idea.category} : null,
+      idea: idea ? {title: idea.title, image: idea.image, category: idea.category, validated: Boolean(idea.validated)} : null,
     };
   });
 }

@@ -62,7 +62,7 @@ export type FundingCampaign = {
   raised: number;
   backers: number;
   rewards: FundingReward[];
-  idea?: {title: string; image: string; category: string} | null;
+  idea?: {title: string; image: string; category: string; validated?: boolean} | null;
 };
 export type FundingEvent = {id: number; actorRole: "creator" | "operator"; action: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string};
 export type FundingPledge = {id: string; campaignId: string; campaignTitle?: string; rewardId: string | null; rewardTitle?: string | null; amount: number;

@@ -58,6 +58,7 @@ function IdeaCard({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (i
         <StitchImage src={idea.image} alt="" loading="lazy" />
       </Link>
       {(!live || isSample(idea)) && <StitchBadge tone={live ? "tertiary" : "neutral"}>{live ? "샘플 프로젝트" : "데모"}</StitchBadge>}
+      {isDatabase(idea) && idea.validated && <StitchBadge tone="primary">검증 우수</StitchBadge>}
     </div>
     <div className="stitch-feed-content">
       <Creator idea={idea}/>

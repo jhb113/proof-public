@@ -13,7 +13,7 @@ export type CommunityValidation = {
   reason: "sample_practice" | "suspected_manipulation" | "conditions_changed" | "scheduled_recheck"
     | "aggregation_issue" | "insufficient_reviewers" | "positive_intent_below_target"
     | "quality_unscored" | "high_quality_below_target" | "issuance_disabled";
-  badge_awarded: false;
+  badge_awarded: boolean;
   benefits_held: boolean;
   recheck_due_at: string | null;
 };

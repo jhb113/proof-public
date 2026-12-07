@@ -74,7 +74,7 @@ test("프로필과 대시보드에 잠정 원장·미적립·미제공 상태 �
     await expect(section.getByText("일일 한도 초과로 미적립 · 이월 없음", {exact:true})).toBeVisible();
     await expect(section.getByText(/원장 도입 이후 인정된 활동부터/)).toBeVisible();
     await expect(section.getByText("중복 적립 정정", {exact:true})).toBeVisible();
-    await expect(section.getByText("AI 품질 보상 · 미판정", {exact:true})).toBeVisible();
+    await expect(section.getByText("AI 품질 보상 · 아직 없음 (평가가 75점 이상이면 +10 REP·+10 MP)", {exact:true})).toBeVisible();
   }
 });
 

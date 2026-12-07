@@ -58,6 +58,8 @@ select plan(48);
 
 -- These cases cover the full rule with the AI quality gate switched on.
 update proof_private.validation_settings set require_quality = true;
+-- Badge issuance is covered by ai_quality_badges.test.sql; these cases keep it off.
+update proof_private.validation_settings set issue_badges = false;
 
 set local role authenticated;
 select pg_temp.write_validation_review(1,actor,true) from generate_series(2,15) actor;

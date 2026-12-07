@@ -109,7 +109,7 @@ function FundingCard({campaign}: {campaign: FundingCampaign}) {
   return <article className="funding-campaign-card">
     <Link href={`/funding/${campaign.id}`} className="funding-campaign-cover" aria-label={campaign.title}>
       <StitchImage src={campaign.idea?.image || fallbackImage} alt="" />
-      <span><StatusBadge campaign={campaign} />{left !== null && left > 0 && <StitchBadge>D-{left}</StitchBadge>}</span>
+      <span><StatusBadge campaign={campaign} />{left !== null && left > 0 && <StitchBadge>D-{left}</StitchBadge>}{campaign.idea?.validated && <StitchBadge tone="primary">검증 우수</StitchBadge>}</span>
     </Link>
     <div>
       <p className="funding-campaign-maker">{campaign.idea?.category ?? "FUNDING"} · {campaign.creator}</p>
