@@ -20,7 +20,7 @@ export async function GET(request: NextRequest, route: RouteContext) {
     if (campaign.error) return context.json({error: fundingMissing(campaign.error.code) ? "FUNDING 서버 준비가 아직 완료되지 않았습니다." : "펀딩을 불러오지 못했습니다."}, 503);
     if (!campaign.data) return context.json({error: "펀딩을 찾을 수 없거나 열람 권한이 없습니다."}, 404);
     const isCreator = user?.id === campaign.data.creator_id;
-    const [[hydrated], history, pledges] = await Promise.all([
+    const [[hydrated], history, pledges, validation, feedback] = await Promise.all([
       hydrateCampaigns(context, [campaign.data]),
       isCreator || isOperator
         ? context.supabase.from("funding_campaign_events").select("id,campaign_id,actor_role,action,from_status,to_status,note,created_at").eq("campaign_id", id).order("created_at").order("id")
@@ -28,8 +28,19 @@ export async function GET(request: NextRequest, route: RouteContext) {
       user
         ? context.supabase.from("funding_pledges").select("id,campaign_id,reward_id,backer_id,amount,payment_method,status,created_at,cancelled_at").eq("campaign_id", id).eq("backer_id", user.id).order("created_at", {ascending: false})
         : Promise.resolve({data: null, error: null}),
+      // The campaign carries the community evidence of its source IDEA. Both reads are optional.
+      context.supabase.from("idea_community_validation")
+        .select("idea_id,idea_version,reviewers,scored_reviews,high_quality_reviews,positive_intent_reviews,purchase_percent,quality_percent,status,reason,badge_awarded,benefits_held,recheck_due_at")
+        .eq("idea_id", campaign.data.idea_id).maybeSingle(),
+      context.supabase.rpc("idea_review_summary", {target_idea: campaign.data.idea_id}),
     ]);
+    const highlights = feedback.error ? [] : [...(feedback.data ?? [])]
+      .sort((a, b) => b.helpful_count - a.helpful_count || Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 3)
+      .map(review => ({id: review.id, author: review.author, purchase: review.purchase, good: review.good, improve: review.improve, helpfulCount: review.helpful_count}));
     return context.json({
+      validation: validation.error ? null : validation.data ?? null,
+      highlights,
       campaign: hydrated,
       viewer: {signedIn: Boolean(user), isCreator, isOperator, emailConfirmed: Boolean(user?.email_confirmed_at)},
       history: history.error ? null : (history.data ?? []).map(toEvent),

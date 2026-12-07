@@ -13,6 +13,7 @@ import {
   daysLeft, earliestDeliveryDate, fundingEventLabels, fundingPhase, fundingStatusLabels, mockPaymentMethods, validateFundingApplication,
   type FundingCampaign, type FundingEvent, type FundingPledge, type FundingReward, type MockPaymentMethod, type ReviewDecision,
 } from "@/lib/funding/types";
+import type { CommunityValidation } from "@/lib/ideas/community-validation";
 import "./funding.css";
 
 const money = (n: number) => n.toLocaleString("ko-KR");
@@ -21,7 +22,9 @@ const dateText = (value: string | null) => value ? new Date(value).toLocaleDateS
 const fallbackImage = "/project-fallback.svg";
 
 type DetailResponse = {campaign: FundingCampaign; viewer: {signedIn: boolean; isCreator: boolean; isOperator: boolean; emailConfirmed: boolean};
-  history: FundingEvent[] | null; myPledges: FundingPledge[]};
+  history: FundingEvent[] | null; myPledges: FundingPledge[];
+  validation?: CommunityValidation | null; highlights?: ReviewHighlight[]};
+type ReviewHighlight = {id: string; author: string; purchase: string; good: string; improve: string; helpfulCount: number};
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null) as (T & {error?: string}) | null;
@@ -84,7 +87,7 @@ export function FundingCatalog() {
     <section className="funding-catalog-head" aria-labelledby="funding-catalog-title">
       <div><StitchBadge tone="primary">DEMO / 실제 결제 없음</StitchBadge>
         <h1 id="funding-catalog-title">리워드 펀딩</h1>
-        <p>공개 IDEA를 바탕으로 신청하고, 운영자 심사를 통과한 프로젝트만 발행됩니다. 커뮤니티 검증 배지는 신청 조건이 아닙니다.</p></div>
+        <p>공개 IDEA를 바탕으로 신청하고, 운영자 심사를 통과한 프로젝트만 발행됩니다. 검증 배지가 없어도 신청할 수 있으며, 원본 IDEA의 커뮤니티 평가는 펀딩 페이지에 검증 리포트로 함께 공개됩니다.</p></div>
       {apply}
     </section>
     {!remote ? <div className="proof-skeleton" role="status"><span>펀딩을 불러오고 있어요</span><div aria-hidden="true" /></div>
@@ -130,7 +133,7 @@ export function FundingCampaignView({id}: {id: string}) {
   if (remote.error || !remote.data) return <div className="empty stitch-empty-state"><HandHeart size={27} aria-hidden="true" />
     <h2>{remote.status === 404 ? "펀딩을 찾을 수 없어요" : "펀딩을 불러오지 못했습니다"}</h2><p>{remote.error}</p>
     <Link className="stitch-button" data-shape="pill" href="/funding">펀딩 둘러보기</Link></div>;
-  const {campaign, viewer, history, myPledges} = remote.data;
+  const {campaign, viewer, history, myPledges, validation, highlights} = remote.data;
   const phase = fundingPhase(campaign);
   const lastOperatorNote = [...(history ?? [])].reverse().find(event => event.actorRole === "operator" && event.note);
   const canBack = phase.open && viewer.signedIn && !viewer.isCreator;
@@ -183,6 +186,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <p className="funding-campaign-maker"><StitchAvatar name={campaign.creator} /> {campaign.creator}
             {campaign.idea ? <> · <Link href={`/ideas/db-${campaign.ideaId}`}>원본 IDEA 보기</Link></> : null}</p>
         </header>
+        <ValidationReport ideaId={campaign.ideaId} validation={validation ?? null} highlights={highlights ?? []} />
         <section aria-labelledby="funding-plan-title"><h2 id="funding-plan-title">실행·제작 계획</h2><p className="funding-prewrap">{campaign.plan}</p></section>
         <section aria-labelledby="funding-schedule-title"><h2 id="funding-schedule-title">제작·리워드 제공 일정</h2><p className="funding-prewrap">{campaign.schedule}</p>
           <p className="funding-fact">최초 약속 리워드 제공 예정일 <b>{dateText(campaign.rewardDeliveryDate)}</b></p></section>
@@ -247,6 +251,27 @@ export function FundingCampaignView({id}: {id: string}) {
       </DialogContent>
     </Dialog>
   </>;
+}
+
+/** Community evidence for the source IDEA: the differentiator backers read before pledging. */
+function ValidationReport({ideaId, validation, highlights}: {ideaId: string; validation: CommunityValidation | null; highlights: ReviewHighlight[]}) {
+  if (!validation || validation.status === "sample_excluded") return null;
+  const met = validation.status === "criteria_met";
+  return <section aria-labelledby="funding-validation-title" className="funding-validation-report" data-met={met}>
+    <h2 id="funding-validation-title"><ShieldCheck size={18} aria-hidden="true" /> 커뮤니티 검증 리포트</h2>
+    <p className="funding-muted">펀딩 전에 원본 IDEA의 현재 버전(v{validation.idea_version})이 받은 커뮤니티 평가입니다.</p>
+    <dl className="funding-validation-metrics">
+      <div><dt>유효 평가자</dt><dd>{validation.reviewers}명</dd></div>
+      <div><dt>구매·이용 의향</dt><dd>{validation.purchase_percent === null ? "응답 없음" : validation.purchase_percent + "%"}</dd></div>
+      <div><dt>검증 상태</dt><dd>{met ? "검증 기준 충족" : validation.status === "collecting_reviews" ? "평가 수집 중" : validation.status === "reverification" ? "재검증 중" : "기준 미달"}</dd></div>
+    </dl>
+    {highlights.length > 0 && <ul className="funding-validation-feedback">{highlights.map(review => <li key={review.id}>
+      <p><b>좋은 점</b> {review.good}</p>
+      <p><b>개선 제안</b> {review.improve}</p>
+      <small>{review.author} · {review.purchase}{review.helpfulCount > 0 ? ` · Helpful ${review.helpfulCount}` : ""}</small>
+    </li>)}</ul>}
+    <Link href={`/ideas/db-${ideaId}`}>전체 평가 보기 <ArrowRight size={13} aria-hidden="true" /></Link>
+  </section>;
 }
 
 function CheckoutForm({campaign, initialReward, onDone}: {campaign: FundingCampaign; initialReward: FundingReward | null; onDone: () => void}) {
@@ -416,7 +441,7 @@ function ApplicationEditor({campaign, ideas, onSaved}: {campaign?: FundingCampai
       <h1>{campaign ? "펀딩 신청서 수정" : "펀딩 신청"}</h1>
       <p>공개한 IDEA를 바탕으로 리워드형 모의 펀딩을 신청합니다. 운영자의 기본 심사를 통과하면 발행할 수 있습니다.</p>
       <ul className="funding-requirements">
-        <li><ShieldCheck size={15} aria-hidden="true" /> 커뮤니티 검증 우수 배지·최소 평가 인원은 신청 조건이 아닙니다.</li>
+        <li><ShieldCheck size={15} aria-hidden="true" /> 원본 IDEA의 커뮤니티 평가가 검증 리포트로 함께 공개됩니다. 배지·최소 평가 인원은 신청 조건이 아닙니다.</li>
         <li><ShieldCheck size={15} aria-hidden="true" /> 구체적인 실행·제작 계획과 결과물을 이해할 수 있는 자료가 필요합니다.</li>
         <li><ShieldCheck size={15} aria-hidden="true" /> 작동하는 프로토타입은 필수가 아니며, 보유를 주장하면 증빙을 검토합니다.</li>
       </ul>

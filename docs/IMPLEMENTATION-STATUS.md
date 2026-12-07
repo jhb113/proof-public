@@ -7,6 +7,14 @@
 > **정책 기준:** [`PROOF-POLICIES.md`](./PROOF-POLICIES.md)
 > **목표:** 대학 과제에서 실제 계정·DB로 핵심 흐름을 시연할 수 있는 Proof 웹사이트 완성. 모든 금전 거래·보상은 Mock.
 
+## 2026-12-08 사업 시연 방향 전환 — 검증 판정·펀딩 검증 리포트 (Draft)
+
+- 기준을 과제 시연에서 **사업 아이디어 시연**으로 바꿨다. 장면과 작업 순서는 [시연 시나리오](./DEMO-SCENARIO.md)를 따른다.
+- `20261208090000_validation_quality_optional`: AI 채점이 꺼진 상태에서 모든 IDEA가 영구 '품질 미판정'이던 문제를 고쳤다. AI 품질 조건은 `proof_private.validation_settings.require_quality`(기본 false)로 켤 때만 적용한다. 유효 평가자 15명·긍정 의향 40%는 유지, 배지 발급은 비활성 그대로다.
+- 펀딩 상세에 원본 IDEA의 **커뮤니티 검증 리포트**(평가자 수·구매 의향·검증 상태·대표 피드백 3건)를 추가했다. 신청 조건은 바꾸지 않았다.
+- 로컬 PostgreSQL 16: community_validation 48/48(품질 조건 켠 상태), 신규 validation_quality_optional 12/12, funding 61/61, rewards 42/42.
+- 운영 DB 적용·병합·배포는 승인 대기.
+
 ## 2026-12-07 운영 적용 결과 — FUNDING, 재시도 버그 수정, 데이터 초기화
 
 - **FUNDING 운영 적용:** PR #14(`f6f6ef3`) 병합·Production 배포, 운영 DB에 `20261207120000_funding_campaigns` 적용(이력 기록, RLS 강제 테이블 4개·함수 7개 확인). 운영자는 `proof_private.operators`에 SQL로만 지정한다.

@@ -91,7 +91,7 @@ export function IdeaDetail({
   const story = "problem" in i && "solution" in i && typeof i.problem === "string" && typeof i.solution === "string"
     ? {problem:i.problem, solution:i.solution} : null;
   const statusLabel = demoMetrics ? "체험 검증" : communityValidation?.status === "reverification" ? "재검증 중" :
-    communityValidation?.status === "criteria_met" ? "지표 기준 충족" : communityValidation ? "검증 진행 중" : "커뮤니티 검증";
+    communityValidation?.status === "criteria_met" ? "검증 기준 충족" : communityValidation ? "검증 진행 중" : "커뮤니티 검증";
   return (
     <div className="idea-workspace stitch-idea-detail">
       <div className="stitch-detail-context">

@@ -56,6 +56,9 @@ $$;
 
 select plan(48);
 
+-- These cases cover the full rule with the AI quality gate switched on.
+update proof_private.validation_settings set require_quality = true;
+
 set local role authenticated;
 select pg_temp.write_validation_review(1,actor,true) from generate_series(2,15) actor;
 select is(pg_temp.validation_metric(1,'reviewers')::integer,14,'exactly fourteen distinct accounts are insufficient');

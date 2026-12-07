@@ -6,7 +6,7 @@ const statusText: Record<CommunityValidation["status"], string> = {
   collecting_reviews: "평가 수집 중",
   quality_pending: "품질 미판정",
   criteria_not_met: "기준 미달",
-  criteria_met: "지표 기준 충족",
+  criteria_met: "검증 기준 충족",
 };
 
 const reasonText: Record<CommunityValidation["reason"], string> = {
@@ -19,7 +19,7 @@ const reasonText: Record<CommunityValidation["reason"], string> = {
   positive_intent_below_target: "긍정 구매·이용 의향이 40%에 미치지 않습니다.",
   quality_unscored: "현재 버전의 유효 평가에 아직 채점되지 않은 의견이 있습니다.",
   high_quality_below_target: "AI 품질 75점 이상인 평가의 비율이 60%에 미치지 않습니다.",
-  issuance_disabled: "현재는 검증 지표를 제공하며 배지 발급은 준비 중입니다.",
+  issuance_disabled: "현재 버전에서 유효 평가자 15명 이상, 긍정 구매·이용 의향 40% 이상을 충족했습니다.",
 };
 
 export function CommunityValidationPanel({validation, lookup, loading}: {
@@ -45,14 +45,14 @@ export function CommunityValidationPanel({validation, lookup, loading}: {
           <dt>긍정 구매·이용 의향</dt>
           <dd><strong>{purchase_percent === null ? "응답 없음" : purchase_percent + "%"}</strong> / 기준 40%</dd>
         </div>
-        <div className="qualification-condition">
+        {(scored_reviews > 0 || status === "quality_pending") && <div className="qualification-condition">
           <dt>AI 고품질 평가 비율</dt>
           <dd>
             <strong>{quality_percent === null ? "미판정" : quality_percent + "%"}</strong> / 기준 60%
             {quality_percent === null && reviewers > 0 && <p>유효 평가 {reviewers}건 중 {scored_reviews}건 채점</p>}
             <p>AI 품질 75점 이상인 평가를 집계합니다.</p>
           </dd>
-        </div>
+        </div>}
       </dl>}
       <div className="info-note" role="status">
         <div>
