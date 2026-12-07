@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(59);
+select plan(61);
 
 create function pg_temp.fund_user(n integer) returns uuid language sql immutable as $$
   select ('85000000-0000-4000-8000-' || lpad(to_hex(n),12,'0'))::uuid
@@ -113,7 +113,7 @@ select is((select count(*) from public.funding_campaigns where status = 'submitt
   'operators see the review queue');
 select throws_ok($$select public.funding_review(current_setting('fund.c1')::uuid, 1, 'request_changes', '짧음')$$, '22023', null,
   'a change request needs a reason');
-select throws_ok($$select public.funding_review(current_setting('fund.c1')::uuid, 9, 'approve', null)$$, '40001', null,
+select throws_ok($$select public.funding_review(current_setting('fund.c1')::uuid, 9, 'approve', null)$$, 'PT409', null,
   'a stale review is refused');
 select lives_ok($$select public.funding_review(current_setting('fund.c1')::uuid, 1, 'request_changes', '리워드 제공 일정을 더 구체적으로 적어주세요.')$$,
   'an operator can request changes');
@@ -125,7 +125,7 @@ select is((select note from public.funding_campaign_events where campaign_id = c
   '리워드 제공 일정을 더 구체적으로 적어주세요.', 'the creator can read the operator note');
 select ok(not has_column_privilege('authenticated', 'public.funding_campaign_events', 'actor_id', 'SELECT'),
   'the operator identity is not readable');
-select throws_ok($$select public.funding_submit(current_setting('fund.c1')::uuid, 1, pg_temp.fund_input(pg_temp.fund_idea(1)))$$, '40001', null,
+select throws_ok($$select public.funding_submit(current_setting('fund.c1')::uuid, 1, pg_temp.fund_input(pg_temp.fund_idea(1)))$$, 'PT409', null,
   'a stale resubmission is refused');
 select lives_ok($$select public.funding_submit(current_setting('fund.c1')::uuid, 2, jsonb_set(pg_temp.fund_input(pg_temp.fund_idea(1)), '{schedule}', '"1개월 설계, 2개월 시제품, 3개월 제작, 4개월 리워드 제공"'))$$,
   'the creator can resubmit');
@@ -140,7 +140,12 @@ select pg_temp.as_user(2);
 select throws_ok($$select public.funding_publish(current_setting('fund.c1')::uuid, 4)$$, '42501', null,
   'other members cannot publish');
 select pg_temp.as_user(1);
+select throws_ok($$select public.funding_publish(current_setting('fund.c1')::uuid, 3)$$, 'PT409', null,
+  'a stale publish answers PT409, which PostgREST never retries');
 select ok(public.funding_publish(current_setting('fund.c1')::uuid, 4) > now(), 'the creator publishes the approved campaign');
+select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname in ('funding_submit', 'funding_withdraw', 'funding_review', 'funding_publish', 'funding_pledge', 'write_idea_v2')
+  and p.prosrc like '%40001%'), 'no write function raises the retryable SQLSTATE 40001');
 select is((select count(*) from public.funding_campaign_events where campaign_id = current_setting('fund.c1')::uuid), 5::bigint,
   'every transition is kept in the history');
 

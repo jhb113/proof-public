@@ -68,7 +68,7 @@ export async function viewerRole(context: RequestClient) {
 /** Maps database error codes from the FUNDING functions to user-facing responses. */
 export function fundingWriteError(code: string | undefined, fallback: string): {error: string; status: number} {
   if (fundingMissing(code)) return {error: "FUNDING 서버 준비가 아직 완료되지 않았습니다.", status: 503};
-  if (code === "40001") return {error: "다른 곳에서 먼저 변경했습니다. 새로고침 후 다시 시도해주세요.", status: 409};
+  if (code === "PT409" || code === "40001") return {error: "다른 곳에서 먼저 변경했습니다. 새로고침 후 다시 시도해주세요.", status: 409};
   if (code === "23505") return {error: "이 IDEA에는 이미 진행 중인 펀딩 신청이 있습니다.", status: 409};
   if (code === "42501") return {error: "이 작업을 할 권한이 없거나 대상을 찾을 수 없습니다.", status: 403};
   if (code === "22023") return {error: fallback, status: 400};

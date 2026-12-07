@@ -49,7 +49,7 @@ async function mutate(request: NextRequest, route: RouteContext, operation: "edi
     if (validated.error) return context.json({error:validated.error},400);
     const {error:writeError} = await context.supabase.rpc("write_idea_v2",{target:id,expected_revision:revision,input:validated.data! as unknown as Json,change_kind:changeKind,reason:reason.trim()});
     if (writeError) {
-      if (writeError.code==="40001") return context.json({error:"다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해주세요."},409);
+      if (writeError.code==="PT409"||writeError.code==="40001") return context.json({error:"다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해주세요."},409);
       if (writeError.code==="22023") return context.json({error:"공개된 문제·해결 방법·분야·대상의 변경은 심사 대기로 제출해주세요."},400);
       return context.json({error:"아이디어를 수정하지 못했습니다."},writeError.code==="42501" ? 403 : 503);
     }
