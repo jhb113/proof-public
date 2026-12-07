@@ -66,7 +66,7 @@ export type FundingCampaign = {
 };
 export type FundingEvent = {id: number; actorRole: "creator" | "operator"; action: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string};
 export type FundingPledge = {id: string; campaignId: string; campaignTitle?: string; rewardId: string | null; rewardTitle?: string | null; amount: number;
-  paymentMethod: MockPaymentMethod; status: "reserved" | "cancelled"; createdAt: string; cancelledAt: string | null};
+  paymentMethod: MockPaymentMethod; status: "reserved" | "cancelled"; createdAt: string; cancelledAt: string | null; mpUsed: number};
 export type FundingViewer = {signedIn: boolean; isCreator: boolean; isOperator: boolean};
 
 export const fundingEventLabels: Record<string, string> = {
@@ -86,9 +86,15 @@ export const campaignUuid = (value: unknown) =>
 export function fundingPhase(campaign: Pick<FundingCampaign, "status" | "endsAt" | "raised" | "goalAmount">, now = Date.now()) {
   if (campaign.status !== "published") return {key: campaign.status, label: fundingStatusLabels[campaign.status], open: false};
   if (campaign.endsAt && Date.parse(campaign.endsAt) <= now)
-    return {key: "ended", label: campaign.raised >= campaign.goalAmount ? "모집 종료 · 목표 달성 (정산 준비 중)" : "모집 종료 · 목표 미달 (정산 준비 중)", open: false};
+    return campaign.raised >= campaign.goalAmount
+      ? {key: "succeeded", label: "펀딩 성공 · 모의 결제 확정", open: false}
+      : {key: "failed", label: "목표 미달 · 모의 예약 전액 취소", open: false};
   return {key: "recruiting", label: "모집 중", open: true};
 }
+
+/** 1 MP = 100원, at most half of the pledge. Mirrors funding_pledge in the database. */
+export const MP_WON = 100;
+export const maxMpFor = (amount: number, usable: number) => Math.max(0, Math.min(usable, Math.floor(amount / 2 / MP_WON)));
 
 export function daysLeft(endsAt: string | null, now = Date.now()) {
   if (!endsAt) return null;
@@ -170,10 +176,10 @@ export function validateFundingApplication(value: unknown, now = Date.now()): {d
   }};
 }
 
-export function validatePledgeInput(value: unknown): {data: {rewardId: string | null; amount: number; paymentMethod: MockPaymentMethod; requestId: string}; error?: never} | {error: string; data?: never} {
+export function validatePledgeInput(value: unknown): {data: {rewardId: string | null; amount: number; paymentMethod: MockPaymentMethod; requestId: string; useMp: number}; error?: never} | {error: string; data?: never} {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {error: "모의 후원 정보를 확인해주세요."};
   const input = value as Record<string, unknown>;
-  if (Object.keys(input).some(key => !["rewardId", "amount", "paymentMethod", "requestId"].includes(key))) return {error: "결제 정보는 입력받지 않습니다. 모의 후원 항목만 보내주세요."};
+  if (Object.keys(input).some(key => !["rewardId", "amount", "paymentMethod", "requestId", "useMp"].includes(key))) return {error: "결제 정보는 입력받지 않습니다. 모의 후원 항목만 보내주세요."};
   const rewardId = input.rewardId === null || input.rewardId === undefined ? null : campaignUuid(input.rewardId);
   if (input.rewardId && !rewardId) return {error: "리워드를 다시 선택해주세요."};
   const amount = typeof input.amount === "number" && Number.isSafeInteger(input.amount) ? input.amount : NaN;
@@ -182,5 +188,7 @@ export function validatePledgeInput(value: unknown): {data: {rewardId: string | 
   if (!paymentMethod) return {error: "가상 결제수단을 선택해주세요."};
   const requestId = campaignUuid(input.requestId);
   if (!requestId) return {error: "요청 식별자를 확인해주세요."};
-  return {data: {rewardId, amount, paymentMethod, requestId}};
+  const useMp = input.useMp === undefined ? 0 : typeof input.useMp === "number" && Number.isSafeInteger(input.useMp) ? input.useMp : NaN;
+  if (!(useMp >= 0 && useMp * MP_WON <= amount / 2)) return {error: "MP 할인은 후원 금액의 절반까지 쓸 수 있습니다."};
+  return {data: {rewardId, amount, paymentMethod, requestId, useMp}};
 }

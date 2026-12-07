@@ -87,7 +87,7 @@ async function installFundingFixture(page: Page, session: {user: AuthUser | null
       if (isCreator || campaign.status !== "published") return route.fulfill({status: 403, json: {error: "모집 중인 펀딩이 아니거나, 자신의 펀딩에는 후원할 수 없습니다."}});
       const input = validated.data!;
       state.pledges.push({id: id(), campaignId: campaign.id, backerId: user.id, rewardId: input.rewardId, amount: input.amount,
-        paymentMethod: input.paymentMethod, status: "reserved", createdAt: new Date().toISOString(), cancelledAt: null});
+        paymentMethod: input.paymentMethod, status: "reserved", createdAt: new Date().toISOString(), cancelledAt: null, mpUsed: input.useMp});
       return route.fulfill({status: 201, json: {status: "reserved"}});
     }
     if (request.method() === "PATCH") {

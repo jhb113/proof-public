@@ -18,7 +18,8 @@ export type FundingCampaignRow = {id:string; idea_id:string; creator_id:string; 
   revision:number; submitted_at:string; published_at:string|null; ends_at:string|null; created_at:string; updated_at:string};
 export type FundingRewardRow = {id:string; campaign_id:string; position:number; title:string; description:string; price:number; quantity_limit:number|null};
 export type FundingEventRow = {id:number; campaign_id:string; actor_role:"creator"|"operator"; action:string; from_status:string|null; to_status:string; note:string|null; created_at:string};
-export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|null; backer_id:string; amount:number; payment_method:MockPaymentMethod; status:"reserved"|"cancelled"; created_at:string; cancelled_at:string|null};
+export type IdeaVersionQueueRow = {idea_id:string; revision:number; version:number; change_kind:string; reason:string; created_at:string; author:string; before_content:Record<string, unknown>; after_content:Record<string, unknown>};
+export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|null; backer_id:string; amount:number; payment_method:MockPaymentMethod; status:"reserved"|"cancelled"; created_at:string; cancelled_at:string|null; mp_used:number};
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
@@ -29,7 +30,7 @@ export type Database = {public: {Tables: {
   idea_review_quality: {Row: ReviewQuality & {idea_id:string;idea_version:number}; Insert: never; Update: never; Relationships: []};
   idea_review_helpful: {Row: HelpfulRow; Insert: Pick<HelpfulRow, "review_id">; Update: never; Relationships: []};
   idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
-  idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string}; Insert: never; Update: never; Relationships: []};
+  idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string;decision_note:string|null;decided_at:string|null}; Insert: never; Update: never; Relationships: []};
   funding_campaigns: {Row:FundingCampaignRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_campaigns_creator_id_fkey";columns:["creator_id"];isOneToOne:false;referencedRelation:"profiles";referencedColumns:["id"]},{foreignKeyName:"funding_campaigns_idea_id_fkey";columns:["idea_id"];isOneToOne:false;referencedRelation:"ideas";referencedColumns:["id"]}]};
   funding_rewards: {Row:FundingRewardRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_rewards_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]}]};
   funding_campaign_events: {Row:FundingEventRow;Insert:never;Update:never;Relationships:[]};
@@ -51,7 +52,10 @@ export type Database = {public: {Tables: {
   funding_withdraw: {Args:{target:string;expected_revision:number};Returns:undefined};
   funding_review: {Args:{target:string;expected_revision:number;decision:string;note:string|null};Returns:undefined};
   funding_publish: {Args:{target:string;expected_revision:number};Returns:string};
-  funding_pledge: {Args:{target:string;target_reward:string|null;pledge_amount:number;method:string;request_id:string};Returns:string};
+  funding_pledge: {Args:{target:string;target_reward:string|null;pledge_amount:number;method:string;request_id:string;use_mp?:number};Returns:string};
+  my_usable_mp: {Args:Record<string,never>;Returns:number};
+  idea_version_queue: {Args:Record<string,never>;Returns:IdeaVersionQueueRow[]};
+  idea_version_decide: {Args:{target:string;target_revision:number;approve:boolean;note:string|null};Returns:undefined};
   funding_cancel_pledge: {Args:{target:string};Returns:undefined};
   funding_campaign_totals: {Args:{target_campaigns:string[]};Returns:{campaign_id:string;raised:number;backers:number;reward_counts:Record<string,number>}[]};
 }; Enums: Record<string,never>; CompositeTypes: Record<string,never>}};

@@ -10,9 +10,10 @@ import { Progress } from "@/components/ui/progress";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import {
-  daysLeft, earliestDeliveryDate, fundingEventLabels, fundingPhase, fundingStatusLabels, mockPaymentMethods, validateFundingApplication,
+  MP_WON, daysLeft, earliestDeliveryDate, fundingEventLabels, maxMpFor, fundingPhase, fundingStatusLabels, mockPaymentMethods, validateFundingApplication,
   type FundingCampaign, type FundingEvent, type FundingPledge, type FundingReward, type MockPaymentMethod, type ReviewDecision,
 } from "@/lib/funding/types";
+import type { CommunityValidation } from "@/lib/ideas/community-validation";
 import "./funding.css";
 
 const money = (n: number) => n.toLocaleString("ko-KR");
@@ -21,7 +22,9 @@ const dateText = (value: string | null) => value ? new Date(value).toLocaleDateS
 const fallbackImage = "/project-fallback.svg";
 
 type DetailResponse = {campaign: FundingCampaign; viewer: {signedIn: boolean; isCreator: boolean; isOperator: boolean; emailConfirmed: boolean};
-  history: FundingEvent[] | null; myPledges: FundingPledge[]};
+  history: FundingEvent[] | null; myPledges: FundingPledge[];
+  validation?: CommunityValidation | null; highlights?: ReviewHighlight[]; usableMp?: number};
+type ReviewHighlight = {id: string; author: string; purchase: string; good: string; improve: string; helpfulCount: number};
 
 async function readJson<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null) as (T & {error?: string}) | null;
@@ -50,7 +53,7 @@ function useRemote<T>(url: string | null, revision: number) {
 
 function DemoNotice({compact = false}: {compact?: boolean}) {
   return <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" />
-    <span><b>DEMO / 실제 결제 없음</b>{compact ? "" : " 카드번호·계좌 등 결제정보를 받지 않고, 승인·송금·배송이 일어나지 않는 대학 과제용 모의 후원입니다."}</span></p>;
+    <span><b>DEMO / 실제 결제 없음</b>{compact ? "" : " 카드번호·계좌 등 결제정보를 받지 않고, 승인·송금·배송이 일어나지 않는 모의 후원입니다."}</span></p>;
 }
 
 function StatusBadge({campaign}: {campaign: Pick<FundingCampaign, "status" | "endsAt" | "raised" | "goalAmount">}) {
@@ -84,7 +87,7 @@ export function FundingCatalog() {
     <section className="funding-catalog-head" aria-labelledby="funding-catalog-title">
       <div><StitchBadge tone="primary">DEMO / 실제 결제 없음</StitchBadge>
         <h1 id="funding-catalog-title">리워드 펀딩</h1>
-        <p>공개 IDEA를 바탕으로 신청하고, 운영자 심사를 통과한 프로젝트만 발행됩니다. 커뮤니티 검증 배지는 신청 조건이 아닙니다.</p></div>
+        <p>공개 IDEA를 바탕으로 신청하고, 운영자 심사를 통과한 프로젝트만 발행됩니다. 검증 배지가 없어도 신청할 수 있으며, 원본 IDEA의 커뮤니티 평가는 펀딩 페이지에 검증 리포트로 함께 공개됩니다.</p></div>
       {apply}
     </section>
     {!remote ? <div className="proof-skeleton" role="status"><span>펀딩을 불러오고 있어요</span><div aria-hidden="true" /></div>
@@ -130,7 +133,7 @@ export function FundingCampaignView({id}: {id: string}) {
   if (remote.error || !remote.data) return <div className="empty stitch-empty-state"><HandHeart size={27} aria-hidden="true" />
     <h2>{remote.status === 404 ? "펀딩을 찾을 수 없어요" : "펀딩을 불러오지 못했습니다"}</h2><p>{remote.error}</p>
     <Link className="stitch-button" data-shape="pill" href="/funding">펀딩 둘러보기</Link></div>;
-  const {campaign, viewer, history, myPledges} = remote.data;
+  const {campaign, viewer, history, myPledges, validation, highlights, usableMp} = remote.data;
   const phase = fundingPhase(campaign);
   const lastOperatorNote = [...(history ?? [])].reverse().find(event => event.actorRole === "operator" && event.note);
   const canBack = phase.open && viewer.signedIn && !viewer.isCreator;
@@ -183,6 +186,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <p className="funding-campaign-maker"><StitchAvatar name={campaign.creator} /> {campaign.creator}
             {campaign.idea ? <> · <Link href={`/ideas/db-${campaign.ideaId}`}>원본 IDEA 보기</Link></> : null}</p>
         </header>
+        <ValidationReport ideaId={campaign.ideaId} validation={validation ?? null} highlights={highlights ?? []} />
         <section aria-labelledby="funding-plan-title"><h2 id="funding-plan-title">실행·제작 계획</h2><p className="funding-prewrap">{campaign.plan}</p></section>
         <section aria-labelledby="funding-schedule-title"><h2 id="funding-schedule-title">제작·리워드 제공 일정</h2><p className="funding-prewrap">{campaign.schedule}</p>
           <p className="funding-fact">최초 약속 리워드 제공 예정일 <b>{dateText(campaign.rewardDeliveryDate)}</b></p></section>
@@ -203,7 +207,8 @@ export function FundingCampaignView({id}: {id: string}) {
       <aside className="funding-detail-aside" aria-label="모의 후원">
         <DemoNotice compact />
         <Meter campaign={campaign} />
-        {campaign.status === "published" && <p className="funding-muted">All-or-Nothing: 종료 시 목표에 도달하면 모의 성공, 미달하면 예약이 취소됩니다. 정산 처리는 다음 단계에서 제공됩니다.</p>}
+        {phase.key === "recruiting" && <p className="funding-muted">All-or-Nothing: 종료 시 목표에 도달하면 예약이 모의 결제로 확정되고, 미달하면 모든 예약이 취소됩니다.</p>}
+        {(phase.key === "succeeded" || phase.key === "failed") && <FundingOutcome campaign={campaign} succeeded={phase.key === "succeeded"} />}
         <section className="funding-rewards" aria-labelledby="funding-rewards-title" id="funding-rewards">
           <h2 id="funding-rewards-title">리워드</h2>
           {campaign.rewards.map(reward => {
@@ -223,7 +228,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <h2 id="my-pledges-title">내 모의 후원</h2>
           <ul>{myPledges.map(pledge => <li key={pledge.id}>
             <span><b>{pledge.rewardId ? campaign.rewards.find(reward => reward.id === pledge.rewardId)?.title ?? "리워드" : "순수 응원"}</b>
-              <small>{money(pledge.amount)}원 · {mockPaymentMethods.find(method => method.id === pledge.paymentMethod)?.label} · {pledge.status === "reserved" ? "예약됨" : "취소됨"}</small></span>
+              <small>{money(pledge.amount)}원{pledge.mpUsed > 0 ? ` (MP ${money(pledge.mpUsed)} 할인 -${money(pledge.mpUsed * MP_WON)}원)` : ""} · {mockPaymentMethods.find(method => method.id === pledge.paymentMethod)?.label} · {pledgeStatusText(pledge, phase.key)}</small></span>
             {pledge.status === "reserved" && phase.open && <button type="button" className="stitch-button" data-shape="pill" disabled={busy} onClick={() => void cancelPledge(pledge)}>예약 취소</button>}
           </li>)}</ul>
         </section>}
@@ -243,13 +248,53 @@ export function FundingCampaignView({id}: {id: string}) {
       <DialogContent className="proof-dialog funding-checkout-dialog">
         <DialogHeader><DialogTitle>모의 후원 주문서</DialogTitle>
           <DialogDescription>{campaign.title} · DEMO / 실제 결제 없음</DialogDescription></DialogHeader>
-        {checkout && <CheckoutForm campaign={campaign} initialReward={checkout.reward} onDone={() => { setCheckout(null); reload(); }} />}
+        {checkout && <CheckoutForm campaign={campaign} initialReward={checkout.reward} usableMp={usableMp ?? 0} onDone={() => { setCheckout(null); reload(); }} />}
       </DialogContent>
     </Dialog>
   </>;
 }
 
-function CheckoutForm({campaign, initialReward, onDone}: {campaign: FundingCampaign; initialReward: FundingReward | null; onDone: () => void}) {
+/** Community evidence for the source IDEA: the differentiator backers read before pledging. */
+function ValidationReport({ideaId, validation, highlights}: {ideaId: string; validation: CommunityValidation | null; highlights: ReviewHighlight[]}) {
+  if (!validation || validation.status === "sample_excluded") return null;
+  const met = validation.status === "criteria_met";
+  return <section aria-labelledby="funding-validation-title" className="funding-validation-report" data-met={met}>
+    <h2 id="funding-validation-title"><ShieldCheck size={18} aria-hidden="true" /> 커뮤니티 검증 리포트</h2>
+    <p className="funding-muted">펀딩 전에 원본 IDEA의 현재 버전(v{validation.idea_version})이 받은 커뮤니티 평가입니다.</p>
+    <dl className="funding-validation-metrics">
+      <div><dt>유효 평가자</dt><dd>{validation.reviewers}명</dd></div>
+      <div><dt>구매·이용 의향</dt><dd>{validation.purchase_percent === null ? "응답 없음" : validation.purchase_percent + "%"}</dd></div>
+      <div><dt>검증 상태</dt><dd>{met ? "검증 기준 충족" : validation.status === "collecting_reviews" ? "평가 수집 중" : validation.status === "reverification" ? "재검증 중" : "기준 미달"}</dd></div>
+    </dl>
+    {highlights.length > 0 && <ul className="funding-validation-feedback">{highlights.map(review => <li key={review.id}>
+      <p><b>좋은 점</b> {review.good}</p>
+      <p><b>개선 제안</b> {review.improve}</p>
+      <small>{review.author} · {review.purchase}{review.helpfulCount > 0 ? ` · Helpful ${review.helpfulCount}` : ""}</small>
+    </li>)}</ul>}
+    <Link href={`/ideas/db-${ideaId}`}>전체 평가 보기 <ArrowRight size={13} aria-hidden="true" /></Link>
+  </section>;
+}
+
+/** All-or-Nothing outcome once recruiting ends. Derived from totals; DEMO / 실제 결제 없음. */
+function FundingOutcome({campaign, succeeded}: {campaign: FundingCampaign; succeeded: boolean}) {
+  const percent = Math.floor(campaign.raised * 100 / campaign.goalAmount);
+  return <section className="funding-outcome" data-succeeded={succeeded} aria-label="펀딩 결과">
+    <b>{succeeded ? `펀딩 성공 · ${percent}% 달성` : `목표 미달 · ${percent}%`}</b>
+    <p>{succeeded
+      ? `후원자 ${campaign.backers}명의 예약 ${money(campaign.raised)}원이 모의 결제로 확정됐습니다. 창작자는 약속한 일정에 따라 리워드를 준비합니다.`
+      : `목표 ${money(campaign.goalAmount)}원에 도달하지 못해 후원자 ${campaign.backers}명의 예약이 모두 취소되고 사용한 MP도 돌려받은 것으로 처리됩니다.`}</p>
+    <small>DEMO / 실제 결제·환불 없음</small>
+  </section>;
+}
+
+function pledgeStatusText(pledge: FundingPledge, phase: string) {
+  if (pledge.status === "cancelled") return "취소됨";
+  if (phase === "succeeded") return "모의 결제 확정";
+  if (phase === "failed") return "모의 환불(예약 취소)";
+  return "예약됨";
+}
+
+function CheckoutForm({campaign, initialReward, usableMp, onDone}: {campaign: FundingCampaign; initialReward: FundingReward | null; usableMp: number; onDone: () => void}) {
   const [rewardId, setRewardId] = useState(initialReward?.id ?? "");
   const [supportAmount, setSupportAmount] = useState(10000);
   const [method, setMethod] = useState<MockPaymentMethod>("mock_card");
@@ -258,14 +303,17 @@ function CheckoutForm({campaign, initialReward, onDone}: {campaign: FundingCampa
   const requestId = useRef("");
   const reward = campaign.rewards.find(item => item.id === rewardId) ?? null;
   const amount = reward ? reward.price : supportAmount;
+  const [mpInput, setMpInput] = useState(0);
+  const mpLimit = maxMpFor(amount, usableMp);
+  const useMp = Math.min(Math.max(0, Math.floor(mpInput || 0)), mpLimit);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
     setSaving(true);
     if (!requestId.current) requestId.current = crypto.randomUUID();
     try {
-      await send(`/api/funding/${campaign.id}/pledges`, "POST", {rewardId: reward?.id ?? null, amount, paymentMethod: method, requestId: requestId.current});
-      toast.success("모의 후원 예약을 완료했어요. 실제 결제는 발생하지 않았습니다.");
+      await send(`/api/funding/${campaign.id}/pledges`, "POST", {rewardId: reward?.id ?? null, amount, paymentMethod: method, requestId: requestId.current, useMp});
+      toast.success(useMp > 0 ? `${useMp} MP로 ${money(useMp * MP_WON)}원 할인받아 모의 후원을 예약했어요.` : "모의 후원 예약을 완료했어요. 실제 결제는 발생하지 않았습니다.");
       onDone();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "모의 후원을 완료하지 못했습니다.");
@@ -288,7 +336,12 @@ function CheckoutForm({campaign, initialReward, onDone}: {campaign: FundingCampa
       {mockPaymentMethods.map(option => <label key={option.id} className="check-label">
         <input type="radio" name="payment-method" value={option.id} checked={method === option.id} onChange={() => setMethod(option.id)} />{option.label}</label>)}
     </fieldset>
+    {usableMp > 0 && <label className="funding-mp">평가로 모은 MP 사용 <small>보유 {money(usableMp)} MP · 1 MP = {MP_WON}원 · 후원 금액의 절반까지</small>
+      <span><input type="number" min={0} max={mpLimit} step={1} value={mpInput} onChange={event => setMpInput(Number(event.target.value))} />
+        <button type="button" className="stitch-button" data-shape="pill" onClick={() => setMpInput(mpLimit)}>최대 {money(mpLimit)} MP</button></span></label>}
     <div className="checkout-total"><span>모의 후원 금액</span><strong>{money(amount)}원</strong></div>
+    {useMp > 0 && <div className="checkout-total"><span>MP 할인 ({money(useMp)} MP)</span><strong>-{money(useMp * MP_WON)}원</strong></div>}
+    {useMp > 0 && <div className="checkout-total"><span>모의 결제 금액</span><strong>{money(amount - useMp * MP_WON)}원</strong></div>}
     <DemoNotice />
     <p className="funding-muted">모집 중에는 언제든 예약을 취소할 수 있습니다. 리워드 제공 예정일: {dateText(campaign.rewardDeliveryDate)} (실제 배송 없음)</p>
     <label className="check-label"><input type="checkbox" required />실제 결제가 발생하지 않는 모의 후원임을 확인했습니다.</label>
@@ -416,7 +469,7 @@ function ApplicationEditor({campaign, ideas, onSaved}: {campaign?: FundingCampai
       <h1>{campaign ? "펀딩 신청서 수정" : "펀딩 신청"}</h1>
       <p>공개한 IDEA를 바탕으로 리워드형 모의 펀딩을 신청합니다. 운영자의 기본 심사를 통과하면 발행할 수 있습니다.</p>
       <ul className="funding-requirements">
-        <li><ShieldCheck size={15} aria-hidden="true" /> 커뮤니티 검증 우수 배지·최소 평가 인원은 신청 조건이 아닙니다.</li>
+        <li><ShieldCheck size={15} aria-hidden="true" /> 원본 IDEA의 커뮤니티 평가가 검증 리포트로 함께 공개됩니다. 배지·최소 평가 인원은 신청 조건이 아닙니다.</li>
         <li><ShieldCheck size={15} aria-hidden="true" /> 구체적인 실행·제작 계획과 결과물을 이해할 수 있는 자료가 필요합니다.</li>
         <li><ShieldCheck size={15} aria-hidden="true" /> 작동하는 프로토타입은 필수가 아니며, 보유를 주장하면 증빙을 검토합니다.</li>
       </ul>
@@ -482,11 +535,52 @@ export function FundingReviewQueue() {
     <h2>{remote.status === 403 ? "운영자 권한이 필요합니다" : "심사 목록을 불러오지 못했습니다"}</h2>
     <p>{remote.status === 403 ? "운영자 권한은 가입 화면이 아니라 서버에서 별도로 부여됩니다." : remote.error}</p></div>;
   return <section className="funding-review-queue" aria-labelledby="review-queue-title">
-    <h1 id="review-queue-title">펀딩 신청 심사</h1>
+    <h1 id="review-queue-title">운영자 심사</h1>
     <p className="funding-muted">운영자의 기본 적정성 심사입니다. 검증 우수 배지 여부와 관계없이 계획·자료·증빙·리워드 적정성을 확인합니다.</p>
-    <h2>심사 대기 {remote.data.queue.length}건</h2>
+    <h2>펀딩 신청 심사 대기 {remote.data.queue.length}건</h2>
     {remote.data.queue.length ? <ul>{remote.data.queue.map(campaign => <QueueRow key={campaign.id} campaign={campaign} />)}</ul> : <p className="info-note">심사를 기다리는 신청이 없습니다.</p>}
     {remote.data.decided.length > 0 && <><h2>최근 처리</h2><ul>{remote.data.decided.map(campaign => <QueueRow key={campaign.id} campaign={campaign} />)}</ul></>}
+    <IdeaVersionQueue />
+  </section>;
+}
+
+type VersionRequest = {ideaId: string; revision: number; version: number; changeKind: string; reason: string; createdAt: string; author: string;
+  changes: {field: string; before: string; after: string}[]};
+const versionFieldLabels: Record<string, string> = {title: "제목", category: "카테고리", summary: "한 줄 소개", problem: "해결하려는 문제",
+  solution: "해결 방법", target_audience: "대상 사용자", development_stage: "개발 단계", details: "상세 설명", evidence_url: "근거 링크"};
+
+/** Material IDEA edits wait here until an operator applies them as a new version. */
+function IdeaVersionQueue() {
+  const [revision, setRevision] = useState(0);
+  const remote = useRemote<{queue: VersionRequest[]}>("/api/admin/idea-versions", revision);
+  const [busy, setBusy] = useState(false);
+  async function decide(item: VersionRequest, approve: boolean) {
+    const note = approve ? null : window.prompt("반려 사유를 적어주세요. 창작자에게 보입니다.");
+    if (!approve && (!note || note.trim().length < 2)) return;
+    setBusy(true);
+    try {
+      await send("/api/admin/idea-versions", "POST", {ideaId: item.ideaId, revision: item.revision, approve, note});
+      toast.success(approve ? `v${item.version}로 적용했어요. 이후 평가는 새 버전으로 집계됩니다.` : "수정 요청을 반려했어요.");
+      setRevision(value => value + 1);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "처리하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
+  if (!remote) return <p role="status">IDEA 수정 심사를 불러오는 중입니다.</p>;
+  if (!remote.data) return <p role="alert">{remote.error}</p>;
+  return <section aria-labelledby="version-queue-title" className="funding-version-queue">
+    <h2 id="version-queue-title">IDEA 중요 수정 심사 {remote.data.queue.length}건</h2>
+    <p className="funding-muted">중요·본질적 수정은 적용하면 새 버전이 되고, 커뮤니티 검증은 새 버전의 평가로 다시 집계됩니다.</p>
+    {remote.data.queue.length ? <ul>{remote.data.queue.map(item => <li key={`${item.ideaId}-${item.revision}`} className="funding-queue-row">
+      <div><h3><Link href={`/ideas/db-${item.ideaId}`}>{item.changes.find(change => change.field === "title")?.after || "IDEA 수정 요청"}</Link> → v{item.version}</h3>
+        <p>{item.author} · {item.changeKind === "fundamental" ? "본질적 수정" : "중요한 수정"} · {new Date(item.createdAt).toLocaleString("ko-KR")}</p>
+        <p><b>사유</b> {item.reason}</p>
+        <dl className="funding-version-diff">{item.changes.map(change => <div key={change.field}><dt>{versionFieldLabels[change.field] ?? change.field}</dt>
+          <dd><del>{change.before || "(비어 있음)"}</del><ins>{change.after || "(비어 있음)"}</ins></dd></div>)}</dl></div>
+      <span className="funding-version-actions">
+        <button type="button" className="stitch-button" data-tone="primary" data-shape="pill" disabled={busy} onClick={() => void decide(item, true)}>적용</button>
+        <button type="button" className="stitch-button" data-shape="pill" disabled={busy} onClick={() => void decide(item, false)}>반려</button>
+      </span>
+    </li>)}</ul> : <p className="info-note">심사를 기다리는 IDEA 수정이 없습니다.</p>}
   </section>;
 }
 
@@ -506,7 +600,7 @@ export function MyFundingActivity() {
   if (!remote.data.ready) return <p className="info-note">펀딩 신청과 모의 후원은 준비 중입니다.</p>;
   const {applications, pledges, isOperator} = remote.data;
   return <div className="funding-activity">
-    {isOperator && <Link className="stitch-button" data-tone="primary" data-shape="pill" href="/admin/funding"><ClipboardCheck size={15} aria-hidden="true" /> 운영자 펀딩 심사</Link>}
+    {isOperator && <Link className="stitch-button" data-tone="primary" data-shape="pill" href="/admin/funding"><ClipboardCheck size={15} aria-hidden="true" /> 운영자 심사</Link>}
     <section aria-labelledby="my-funding-applications"><div className="section-heading"><h2 id="my-funding-applications">내 펀딩 신청</h2>
       <Link href="/funding/apply">새로 신청 <ArrowRight size={16} /></Link></div>
       {applications.length ? <ul>{applications.map(campaign => <li key={campaign.id} className="funding-queue-row">

@@ -42,8 +42,8 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
       status:"criteria_met", reason:"issuance_disabled"};
     await page.reload();
     await expect(panel.getByText("60%", {exact:true})).toBeVisible();
-    await expect(panel.getByText("지표 기준 충족", {exact:true})).toBeVisible();
-    await expect(panel.getByText(/배지 발급은 준비 중/)).toBeVisible();
+    await expect(panel.getByText("검증 기준 충족", {exact:true})).toBeVisible();
+    await expect(panel.getByText(/긍정 구매·이용 의향 40% 이상을 충족했습니다/)).toBeVisible();
 
     metrics = {...metrics, status:"reverification", reason:"suspected_manipulation", benefits_held:true};
     await page.reload();

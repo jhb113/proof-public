@@ -55,7 +55,7 @@ export const toEvent = (row: FundingEventRow): FundingEvent => ({
 
 export const toPledge = (row: FundingPledgeRow): FundingPledge => ({
   id: row.id, campaignId: row.campaign_id, rewardId: row.reward_id, amount: row.amount, paymentMethod: row.payment_method,
-  status: row.status, createdAt: row.created_at, cancelledAt: row.cancelled_at,
+  status: row.status, createdAt: row.created_at, cancelledAt: row.cancelled_at, mpUsed: row.mp_used ?? 0,
 });
 
 export async function viewerRole(context: RequestClient) {

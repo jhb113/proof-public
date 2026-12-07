@@ -20,10 +20,12 @@ export async function POST(request: NextRequest, route: RouteContext) {
     if (validated.error) return context.json({error: validated.error}, 400);
     const input = validated.data!;
     const {data, error} = await context.supabase.rpc("funding_pledge", {
-      target: id, target_reward: input.rewardId, pledge_amount: input.amount, method: input.paymentMethod, request_id: input.requestId,
+      target: id, target_reward: input.rewardId, pledge_amount: input.amount, method: input.paymentMethod, request_id: input.requestId, use_mp: input.useMp,
     });
     if (error || !data) {
-      const failure = fundingWriteError(error?.code, "모집이 끝났거나 리워드 수량이 마감됐습니다. 금액과 리워드를 다시 확인해주세요.");
+      const failure = fundingWriteError(error?.code, input.useMp > 0
+        ? "사용할 수 있는 MP가 부족하거나, 모집이 끝났거나 리워드 수량이 마감됐습니다. 다시 확인해주세요."
+        : "모집이 끝났거나 리워드 수량이 마감됐습니다. 금액과 리워드를 다시 확인해주세요.");
       return context.json({error: error?.code === "42501" ? "모집 중인 펀딩이 아니거나, 자신의 펀딩에는 후원할 수 없습니다." : failure.error}, failure.status);
     }
     return context.json({id: data, status: "reserved"}, 201);

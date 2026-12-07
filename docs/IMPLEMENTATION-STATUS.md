@@ -7,6 +7,19 @@
 > **정책 기준:** [`PROOF-POLICIES.md`](./PROOF-POLICIES.md)
 > **목표:** 대학 과제에서 실제 계정·DB로 핵심 흐름을 시연할 수 있는 Proof 웹사이트 완성. 모든 금전 거래·보상은 Mock.
 
+## 2026-12-08 사업 시연 방향 전환 — 검증 판정·펀딩 검증 리포트 (Draft)
+
+- 기준을 과제 시연에서 **사업 아이디어 시연**으로 바꿨다. 장면과 작업 순서는 [시연 시나리오](./DEMO-SCENARIO.md)를 따른다.
+- `20261208090000_validation_quality_optional`: AI 채점이 꺼진 상태에서 모든 IDEA가 영구 '품질 미판정'이던 문제를 고쳤다. AI 품질 조건은 `proof_private.validation_settings.require_quality`(기본 false)로 켤 때만 적용한다. 유효 평가자 15명·긍정 의향 40%는 유지, 배지 발급은 비활성 그대로다.
+- 펀딩 상세에 원본 IDEA의 **커뮤니티 검증 리포트**(평가자 수·구매 의향·검증 상태·대표 피드백 3건)를 추가했다. 신청 조건은 바꾸지 않았다.
+- 로컬 PostgreSQL 16: community_validation 48/48(품질 조건 켠 상태), 신규 validation_quality_optional 12/12, funding 61/61, rewards 42/42.
+- **시연 데이터 운영 적용(소유자 승인):** `supabase/seeds/demo-case.sql`로 시연 계정 22개(이름이 '시연'으로 시작, 비밀번호 없음, `@demo.proof.invalid`), 대표 사례 '물 줄 때를 알려주는 화분 받침'(v1 평가 12건 33% → v2 평가 18건 61%), 평가 수집 중 IDEA 2건, 발행 캠페인 2건(모의 예약 20명 502,000원 / 4명 156,000원)을 넣었다. 운영자 승인은 djdb852 운영자 이름으로 기록됐다. 검증 마이그레이션 적용 전이라 대표 사례는 아직 '품질 미판정'으로 보인다.
+- **발견한 공백:** IDEA의 major 수정은 운영자 적용(`idea_versions.decision='pending'`)을 기다리는데 이를 처리하는 화면·함수가 없어 실제 사용자는 v2로 올라갈 수 없다. 시연 데이터는 SQL로 적용했다.
+- `20261208100000_demo_flow`: ① 잠정 MP로 모의 후원 할인(1 MP=100원, 후원 금액의 절반까지, 예약 중 보류·취소 시 반환, 모금액은 정가 기준, 원장 불변) ② 운영자 IDEA 중요 수정 적용·반려(`idea_version_queue`, `idea_version_decide`, `/admin/funding` 하단 화면, 자기 IDEA 심사 금지, 반려 사유 기록) — pgTAP demo_flow 22/22.
+- 펀딩 종료 결과: 모집 종료 후 목표 달성 시 '펀딩 성공 · 모의 결제 확정', 미달 시 '모의 예약 전액 취소' 화면(모금 합계에서 계산, 상태 변경 없음). 시연용 종료 사례 `supabase/seeds/demo-case-ended.sql`(목표 80만 원, 90.4만 원·113%).
+- 공개 화면 메뉴에서 Marketplace·Investors를 숨겼다(개발용 데모 모드에서만 표시). '대학 과제' 문구를 정리했다.
+- 마이그레이션 운영 적용·병합·배포는 승인 대기(소유자: 모아서 한 번에 승인). 순서: 마이그레이션 2개 → 종료 사례 시드 → 병합·배포. 앱이 `mp_used` 컬럼을 읽으므로 마이그레이션을 먼저 적용해야 한다.
+
 ## 2026-12-07 운영 적용 결과 — FUNDING, 재시도 버그 수정, 데이터 초기화
 
 - **FUNDING 운영 적용:** PR #14(`f6f6ef3`) 병합·Production 배포, 운영 DB에 `20261207120000_funding_campaigns` 적용(이력 기록, RLS 강제 테이블 4개·함수 7개 확인). 운영자는 `proof_private.operators`에 SQL로만 지정한다.
