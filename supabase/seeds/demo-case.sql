@@ -67,7 +67,7 @@ begin
     'target_audience', '식물을 처음 키우는 1인 가구, 바빠서 물 주기를 자주 잊는 직장인',
     'development_stage', '프로토타입 제작',
     'visibility', 'published'), null, null);
-  update public.ideas set image_path = '/images/photo-1558788353-f76d92427f16.jpg' where id = pot;
+  update public.ideas set image_path = '/images/photo-1497215728101-856f4ea42174.jpg' where id = pot;
 
   -- v1 평가 12건: 구매 의향 4건(33%)
   for n in 1..12 loop
@@ -137,7 +137,7 @@ begin
     'target_audience', '퇴근길에 장을 보는 사람, 가방을 가볍게 다니고 싶은 사람',
     'development_stage', '아이디어 구상',
     'visibility', 'published'), null, null);
-  update public.ideas set image_path = '/images/photo-1600857544200-b2f666a9a2ec.jpg' where id = tote;
+  update public.ideas set image_path = '/project-fallback.svg' where id = tote;
   for n in 1..7 loop
     reviewer := md5('proof:demo:v1:reviewer:' || (n + 12))::uuid;
     perform set_config('request.jwt.claim.sub', reviewer::text, true);
