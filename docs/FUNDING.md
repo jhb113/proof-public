@@ -1,6 +1,6 @@
 # FUNDING 신청 · 운영자 심사 · 발행 · 모의 후원
 
-> **상태:** Draft 브랜치 `codex/proof-funding-review`. 운영 DB 미적용, Production 미배포.
+> **상태:** 2026-12-07 운영 적용·배포 검증 완료(PR #14, #15). 오래된 revision 충돌은 `PT409`(HTTP 409)로 응답한다.
 > **정책 기준:** [`PROOF-POLICIES.md`](./PROOF-POLICIES.md) §1, §2.1, §8.1–8.3, §10, §14-4
 > **모든 금액은 대학 과제용 Mock이다.** 카드번호·계좌 등 결제정보를 받지 않고, 결제 승인·송금·배송·정산을 하지 않는다.
 
