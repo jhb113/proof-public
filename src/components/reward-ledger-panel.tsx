@@ -20,7 +20,7 @@ export function RewardLedgerPanel({rewards, loading = false}: {rewards?: RewardS
         <div><dt>후원 할인에 쓸 수 있는 MP</dt><dd className="font-semibold">{rewards.usable_mp === null || rewards.usable_mp === undefined ? "확인할 수 없음" : number.format(rewards.usable_mp) + " MP"}</dd></div>
       </dl>
       <p className="info-note">REP와 잠정 MP는 원장 도입 이후 인정된 활동부터 반영합니다. 기존 평가와 Helpful은 활동 내역에 남습니다. MP는 모의 포인트입니다. 모의 후원 때 1 MP = 100원으로 후원 금액의 절반까지 할인받을 수 있고, 예약을 취소하면 돌려받습니다. 현금 교환은 없습니다.</p>
-      {!rewards.entries.some(entry => entry.kind === "ai_quality") && <p>AI 품질 보상 · 미판정</p>}
+      {!rewards.entries.some(entry => entry.kind === "ai_quality") && <p>AI 품질 보상 · 아직 없음 (평가가 75점 이상이면 +10 REP·+10 MP)</p>}
       <h3 className="font-semibold stitch-ledger-title">최근 적립·정정</h3>
       {rewards.entries.length ? <ul className="stitch-ledger" aria-label="최근 적립과 정정 내역">
         {rewards.entries.map(entry => <li className="grid gap-1 border-t border-border py-3 sm:grid-cols-[1fr_auto]" key={entry.id}>

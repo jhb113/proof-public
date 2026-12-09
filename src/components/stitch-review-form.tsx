@@ -94,6 +94,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
           }
         />
       </label>
+      <p className="info-note">AI 품질 분석이 켜져 있으면 제출한 평가 내용(아이디어 제목·문제·해결 방법 포함)이 점수 산정을 위해 Google Gemini로 전송됩니다. 75점 이상이면 +10 REP·+10 MP가 추가로 적립됩니다.</p>
       <Button data-slot="button" type="submit" disabled={reviewSaving}>
         평가 제출하기
       </Button>

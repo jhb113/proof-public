@@ -116,6 +116,7 @@ export function IdeaDetail({
             </div>
           </div>
           <h1>{i.title}</h1>
+          {communityValidation?.badge_awarded && <p className="validated-badge"><ShieldCheck size={15} aria-hidden="true" /> 커뮤니티 검증 우수 · v{communityValidation.idea_version}</p>}
           {(i.summary || i.sample?.summary) ? <p>{i.summary || i.sample?.summary}</p> : !story && <p>{i.description}</p>}
           <figure className="idea-concept">
             <StitchImage
@@ -313,7 +314,7 @@ export function IdeaDetail({
             )}
           </Button>
             </>}
-            {!demoMetrics && i.visibility === "published" && !i.sample && <p className="stitch-detail-funding-note">리워드 펀딩은 검증 우수 배지와 별도로 운영자 심사를 거쳐 발행됩니다. 작성자는 이 IDEA로 펀딩을 신청할 수 있습니다.</p>}
+            {!demoMetrics && i.visibility === "published" && !i.sample && <p className="stitch-detail-funding-note">리워드 펀딩은 운영자 심사를 거쳐 발행되며, 커뮤니티 검증 결과가 펀딩 페이지에 함께 공개됩니다. 작성자는 이 IDEA로 펀딩을 신청할 수 있습니다.</p>}
           </section>
         </div>
         <section className="idea-about stitch-detail-story">

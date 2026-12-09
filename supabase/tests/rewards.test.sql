@@ -141,11 +141,8 @@ select throws_ok($$select proof_private.correct_reward_event(current_setting('re
   'P0001','Correction exceeds the remaining award','operator cannot correct more than originally granted');
 select ok(not has_function_privilege('authenticated','proof_private.correct_reward_event(bigint,uuid,smallint,smallint,text)','EXECUTE'),
   'ordinary members cannot request arbitrary corrections');
-select throws_ok($$insert into public.reward_events
-  (recipient_id,kind,state,idea_id,review_id,idea_version,review_edit_count,requested_rep,requested_mp,
-    rep_delta,pending_mp_delta,reward_day,created_at)
-  values (pg_temp.reward_user(2),'ai_quality','recorded',pg_temp.reward_idea(1),current_setting('rewards.review')::uuid,
-    1,0,10,10,10,10,current_date,now())$$,'23514',null,'deferred AI award is blocked by the database');
+select ok(not has_table_privilege('authenticated','public.reward_events','INSERT'),
+  'members cannot write AI awards directly; they come only from completed quality scores');
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub',pg_temp.reward_user(2)::text,true);

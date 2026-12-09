@@ -10,7 +10,8 @@ export type IdeaInput = { title: string; problem: string; solution: string; cate
 export type IdeaSample = { slug: string; summary: string; targetAudience: string; developmentStage: string; allowReviews: boolean };
 export type DatabaseIdea = Idea & { source: "database"; authorId: string; problem: string; solution: string; visibility: "published" | "draft"; updatedAt: string; sample?: IdeaSample;
   summary?: string; targetAudience?: string; developmentStage?: string; details?: string; evidenceUrl?: string; mediaPaths?: string[]; mediaUrls?: string[];
-  richContent?: RichDocument; coverPath?: string; mediaUrlsByPath?: Record<string,string>; revision?: number; version?: number; deletedAt?: string; canRestore?:boolean };
+  richContent?: RichDocument; coverPath?: string; mediaUrlsByPath?: Record<string,string>; revision?: number; version?: number; deletedAt?: string; canRestore?:boolean;
+  /** Community validation badge for the current version (database view). */ validated?: boolean };
 export const developmentStages = ["아이디어 구상", "설계·디자인", "프로토타입 제작", "MVP·베타 테스트", "제품·서비스 출시"] as const;
 export const ideaCategories = ["생산성", "테크·가전", "홈리빙", "라이프스타일", "친환경", "푸드"] as const;
 export const databaseIdeaId = (id: string) => /^db-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.slice(3) : null;

@@ -66,7 +66,7 @@ reset role;
 select is(pg_temp.validation_metric(1,'reviewers')::integer,15,'fifteen distinct accounts are counted');
 select is(pg_temp.validation_metric(1,'status'),'criteria_met','reviewers and positive intent alone meet the criteria while scoring is off');
 select is(pg_temp.validation_metric(1,'quality_percent'),null::text,'unscored reviews still never report a quality share');
-select is(pg_temp.validation_metric(1,'badge_awarded')::boolean,false,'badge issuance stays disabled');
+select is(pg_temp.validation_metric(1,'badge_awarded')::boolean,true,'the badge is awarded once the criteria are met');
 
 set local role authenticated;
 select pg_temp.write_validation_review(2,actor,actor<=7) from generate_series(2,16) actor;

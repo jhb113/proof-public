@@ -19,7 +19,7 @@ test("Stitch shared navigation stays reachable at supported widths", async ({pag
   const desktopNavigation = page.getByRole("navigation", {name:"주 메뉴"});
   const funding = desktopNavigation.getByRole("link", {name:"FUNDING"});
   await expect(funding).toBeVisible();
-  await expect(desktopNavigation.getByRole("link", {name:"MARKETPLACE"})).toHaveCount(0);
+  await expect(desktopNavigation.getByRole("link", {name:"MARKETPLACE"})).toBeVisible();
   await funding.focus();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
