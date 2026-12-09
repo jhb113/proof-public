@@ -23,7 +23,7 @@ const fallbackImage = "/project-fallback.svg";
 
 type DetailResponse = {campaign: FundingCampaign; viewer: {signedIn: boolean; isCreator: boolean; isOperator: boolean; emailConfirmed: boolean};
   history: FundingEvent[] | null; myPledges: FundingPledge[];
-  validation?: CommunityValidation | null; highlights?: ReviewHighlight[]; usableMp?: number};
+  validation?: CommunityValidation | null; highlights?: ReviewHighlight[]; usableMp?: number; mpRate?: number; tier?: string | null};
 type ReviewHighlight = {id: string; author: string; purchase: string; good: string; improve: string; helpfulCount: number};
 
 async function readJson<T>(response: Response): Promise<T> {
@@ -133,7 +133,7 @@ export function FundingCampaignView({id}: {id: string}) {
   if (remote.error || !remote.data) return <div className="empty stitch-empty-state"><HandHeart size={27} aria-hidden="true" />
     <h2>{remote.status === 404 ? "펀딩을 찾을 수 없어요" : "펀딩을 불러오지 못했습니다"}</h2><p>{remote.error}</p>
     <Link className="stitch-button" data-shape="pill" href="/funding">펀딩 둘러보기</Link></div>;
-  const {campaign, viewer, history, myPledges, validation, highlights, usableMp} = remote.data;
+  const {campaign, viewer, history, myPledges, validation, highlights, usableMp, mpRate, tier} = remote.data;
   const phase = fundingPhase(campaign);
   const lastOperatorNote = [...(history ?? [])].reverse().find(event => event.actorRole === "operator" && event.note);
   const canBack = phase.open && viewer.signedIn && !viewer.isCreator;
@@ -213,11 +213,18 @@ export function FundingCampaignView({id}: {id: string}) {
           <h2 id="funding-rewards-title">리워드</h2>
           {campaign.rewards.map(reward => {
             const soldOut = reward.quantityLimit !== null && reward.reserved >= reward.quantityLimit;
-            return <button type="button" key={reward.id} className="funding-reward-option" disabled={!canBack || soldOut} onClick={() => setCheckout({reward})}>
-              <span><b>{reward.title}</b><small>{reward.description}</small>
-                {reward.quantityLimit !== null && <small>{soldOut ? "수량 마감" : `남은 수량 ${reward.quantityLimit - reward.reserved}/${reward.quantityLimit}`}</small>}</span>
-              <strong>{money(reward.price)}원</strong>
-            </button>;
+            const mpLeft = reward.mpPrice && reward.mpQuantity ? reward.mpQuantity - (reward.mpExchanged ?? 0) : 0;
+            return <div key={reward.id} className="funding-reward-entry">
+              <button type="button" className="funding-reward-option" disabled={!canBack || soldOut} onClick={() => setCheckout({reward})}>
+                <span><b>{reward.title}</b><small>{reward.description}</small>
+                  {reward.quantityLimit !== null && <small>{soldOut ? "수량 마감" : `남은 수량 ${reward.quantityLimit - reward.reserved}/${reward.quantityLimit}`}</small>}</span>
+                <strong>{money(reward.price)}원</strong>
+              </button>
+              {reward.mpPrice ? <MpRewardExchange campaignId={campaign.id} reward={reward} left={mpLeft} usableMp={usableMp ?? 0}
+                disabled={!canBack || soldOut || mpLeft <= 0} onDone={reload} /> : null}
+              {viewer.isCreator && phase.key !== "succeeded" && phase.key !== "failed" && ["submitted", "changes_requested", "approved", "published"].includes(campaign.status) &&
+                <MpOfferForm campaignId={campaign.id} reward={reward} onDone={reload} />}
+            </div>;
           })}
         </section>
         {canBack ? <button type="button" className="stitch-button full" data-shape="pill" onClick={() => setCheckout({reward: null})}>리워드 없이 응원하기</button>
@@ -228,7 +235,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <h2 id="my-pledges-title">내 모의 후원</h2>
           <ul>{myPledges.map(pledge => <li key={pledge.id}>
             <span><b>{pledge.rewardId ? campaign.rewards.find(reward => reward.id === pledge.rewardId)?.title ?? "리워드" : "순수 응원"}</b>
-              <small>{money(pledge.amount)}원{pledge.mpUsed > 0 ? ` (MP ${money(pledge.mpUsed)} 할인 -${money(pledge.mpUsed * MP_WON)}원)` : ""} · {mockPaymentMethods.find(method => method.id === pledge.paymentMethod)?.label} · {pledgeStatusText(pledge, phase.key)}</small></span>
+              <small>{money(pledge.amount)}원{pledge.mpUsed > 0 ? ` (MP ${money(pledge.mpUsed)} 할인 -${money(pledge.mpUsed * (pledge.mpRate ?? MP_WON))}원)` : ""} · {mockPaymentMethods.find(method => method.id === pledge.paymentMethod)?.label} · {pledgeStatusText(pledge, phase.key)}</small></span>
             {pledge.status === "reserved" && phase.open && <button type="button" className="stitch-button" data-shape="pill" disabled={busy} onClick={() => void cancelPledge(pledge)}>예약 취소</button>}
           </li>)}</ul>
         </section>}
@@ -248,7 +255,7 @@ export function FundingCampaignView({id}: {id: string}) {
       <DialogContent className="proof-dialog funding-checkout-dialog">
         <DialogHeader><DialogTitle>모의 후원 주문서</DialogTitle>
           <DialogDescription>{campaign.title} · DEMO / 실제 결제 없음</DialogDescription></DialogHeader>
-        {checkout && <CheckoutForm campaign={campaign} initialReward={checkout.reward} usableMp={usableMp ?? 0} onDone={() => { setCheckout(null); reload(); }} />}
+        {checkout && <CheckoutForm campaign={campaign} initialReward={checkout.reward} usableMp={usableMp ?? 0} mpRate={mpRate ?? MP_WON} tier={tier ?? null} onDone={() => { setCheckout(null); reload(); }} />}
       </DialogContent>
     </Dialog>
   </>;
@@ -294,7 +301,61 @@ function pledgeStatusText(pledge: FundingPledge, phase: string) {
   return "예약됨";
 }
 
-function CheckoutForm({campaign, initialReward, usableMp, onDone}: {campaign: FundingCampaign; initialReward: FundingReward | null; usableMp: number; onDone: () => void}) {
+/** A backer takes one MP-only unit of a reward. Mock: the code is not redeemable and nothing ships. */
+function MpRewardExchange({campaignId, reward, left, usableMp, disabled, onDone}: {campaignId: string; reward: FundingReward; left: number; usableMp: number; disabled: boolean; onDone: () => void}) {
+  const [busy, setBusy] = useState(false);
+  const requestId = useRef("");
+  const price = reward.mpPrice ?? 0;
+  async function exchange() {
+    if (!window.confirm(`${money(price)} MP로 '${reward.title}' 리워드를 교환할까요? 펀딩이 목표에 미달하면 MP를 돌려받습니다.`)) return;
+    setBusy(true);
+    if (!requestId.current) requestId.current = crypto.randomUUID();
+    try {
+      const data = await send<{code: string}>(`/api/funding/${campaignId}/mp-exchange`, "POST", {rewardId: reward.id, requestId: requestId.current});
+      toast.success(`MP로 리워드를 교환했어요. 교환 코드 ${data.code} (모의)`);
+      requestId.current = "";
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "교환하지 못했습니다.");
+      if (!(error instanceof TypeError)) requestId.current = "";
+    } finally { setBusy(false); }
+  }
+  return <button type="button" className="funding-mp-exchange" disabled={disabled || busy || usableMp < price} onClick={() => void exchange()}>
+    <span>MP로 교환 <b>{money(price)} MP</b></span>
+    <small>{left > 0 ? `평가자 전용 ${left}개 남음` : "MP 교환 마감"}{usableMp < price && left > 0 ? ` · 보유 ${money(usableMp)} MP` : ""}</small>
+  </button>;
+}
+
+/** The creator sets aside units of a reward that reviewers can take with MP only. */
+function MpOfferForm({campaignId, reward, onDone}: {campaignId: string; reward: FundingReward; onDone: () => void}) {
+  const [open, setOpen] = useState(false);
+  const [price, setPrice] = useState(reward.mpPrice ?? 20);
+  const [quantity, setQuantity] = useState(reward.mpQuantity ?? 5);
+  const [busy, setBusy] = useState(false);
+  async function save(clear: boolean) {
+    setBusy(true);
+    try {
+      await send(`/api/funding/${campaignId}/rewards`, "PATCH", {rewardId: reward.id, mpPrice: clear ? null : price, mpQuantity: clear ? null : quantity});
+      toast.success(clear ? "MP 교환을 껐어요." : "MP 교환 조건을 저장했어요.");
+      setOpen(false); onDone();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "저장하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
+  if (!open) return <button type="button" className="funding-mp-offer-toggle" onClick={() => setOpen(true)}>
+    {reward.mpPrice ? `MP 교환 설정 변경 (${money(reward.mpPrice)} MP · ${reward.mpQuantity}개)` : "평가자에게 MP 교환으로 내놓기"}</button>;
+  return <div className="funding-mp-offer">
+    <label>필요 MP<input type="number" min={1} max={100000} value={price} onChange={event => setPrice(Number(event.target.value))} /></label>
+    <label>MP 교환 수량<input type="number" min={1} max={reward.quantityLimit ?? 10000} value={quantity} onChange={event => setQuantity(Number(event.target.value))} /></label>
+    <span>
+      <button type="button" className="stitch-button" data-tone="primary" data-shape="pill" disabled={busy} onClick={() => void save(false)}>저장</button>
+      {reward.mpPrice ? <button type="button" className="stitch-button" data-shape="pill" disabled={busy} onClick={() => void save(true)}>MP 교환 끄기</button> : null}
+      <button type="button" className="stitch-button" data-shape="pill" onClick={() => setOpen(false)}>닫기</button>
+    </span>
+    <small>MP 교환분도 리워드 전체 수량에 포함되며, 이미 교환된 뒤에는 필요 MP를 바꿀 수 없습니다.</small>
+  </div>;
+}
+
+function CheckoutForm({campaign, initialReward, usableMp, mpRate, tier, onDone}: {campaign: FundingCampaign; initialReward: FundingReward | null; usableMp: number; mpRate: number; tier: string | null; onDone: () => void}) {
   const [rewardId, setRewardId] = useState(initialReward?.id ?? "");
   const [supportAmount, setSupportAmount] = useState(10000);
   const [method, setMethod] = useState<MockPaymentMethod>("mock_card");
@@ -304,7 +365,7 @@ function CheckoutForm({campaign, initialReward, usableMp, onDone}: {campaign: Fu
   const reward = campaign.rewards.find(item => item.id === rewardId) ?? null;
   const amount = reward ? reward.price : supportAmount;
   const [mpInput, setMpInput] = useState(0);
-  const mpLimit = maxMpFor(amount, usableMp);
+  const mpLimit = maxMpFor(amount, usableMp, mpRate);
   const useMp = Math.min(Math.max(0, Math.floor(mpInput || 0)), mpLimit);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -313,7 +374,7 @@ function CheckoutForm({campaign, initialReward, usableMp, onDone}: {campaign: Fu
     if (!requestId.current) requestId.current = crypto.randomUUID();
     try {
       await send(`/api/funding/${campaign.id}/pledges`, "POST", {rewardId: reward?.id ?? null, amount, paymentMethod: method, requestId: requestId.current, useMp});
-      toast.success(useMp > 0 ? `${useMp} MP로 ${money(useMp * MP_WON)}원 할인받아 모의 후원을 예약했어요.` : "모의 후원 예약을 완료했어요. 실제 결제는 발생하지 않았습니다.");
+      toast.success(useMp > 0 ? `${useMp} MP로 ${money(useMp * mpRate)}원 할인받아 모의 후원을 예약했어요.` : "모의 후원 예약을 완료했어요. 실제 결제는 발생하지 않았습니다.");
       onDone();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "모의 후원을 완료하지 못했습니다.");
@@ -336,12 +397,12 @@ function CheckoutForm({campaign, initialReward, usableMp, onDone}: {campaign: Fu
       {mockPaymentMethods.map(option => <label key={option.id} className="check-label">
         <input type="radio" name="payment-method" value={option.id} checked={method === option.id} onChange={() => setMethod(option.id)} />{option.label}</label>)}
     </fieldset>
-    {usableMp > 0 && <label className="funding-mp">평가로 모은 MP 사용 <small>보유 {money(usableMp)} MP · 1 MP = {MP_WON}원 · 후원 금액의 절반까지</small>
+    {usableMp > 0 && <label className="funding-mp">평가로 모은 MP 사용 <small>보유 {money(usableMp)} MP · {tier ? `${tier} 등급 ` : ""}1 MP = {mpRate}원 · 후원 금액의 절반까지</small>
       <span><input type="number" min={0} max={mpLimit} step={1} value={mpInput} onChange={event => setMpInput(Number(event.target.value))} />
         <button type="button" className="stitch-button" data-shape="pill" onClick={() => setMpInput(mpLimit)}>최대 {money(mpLimit)} MP</button></span></label>}
     <div className="checkout-total"><span>모의 후원 금액</span><strong>{money(amount)}원</strong></div>
-    {useMp > 0 && <div className="checkout-total"><span>MP 할인 ({money(useMp)} MP)</span><strong>-{money(useMp * MP_WON)}원</strong></div>}
-    {useMp > 0 && <div className="checkout-total"><span>모의 결제 금액</span><strong>{money(amount - useMp * MP_WON)}원</strong></div>}
+    {useMp > 0 && <div className="checkout-total"><span>MP 할인 ({money(useMp)} MP)</span><strong>-{money(useMp * mpRate)}원</strong></div>}
+    {useMp > 0 && <div className="checkout-total"><span>모의 결제 금액</span><strong>{money(amount - useMp * mpRate)}원</strong></div>}
     <DemoNotice />
     <p className="funding-muted">모집 중에는 언제든 예약을 취소할 수 있습니다. 리워드 제공 예정일: {dateText(campaign.rewardDeliveryDate)} (실제 배송 없음)</p>
     <label className="check-label"><input type="checkbox" required />실제 결제가 발생하지 않는 모의 후원임을 확인했습니다.</label>

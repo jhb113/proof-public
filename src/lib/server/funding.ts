@@ -5,7 +5,7 @@ import type { FundingCampaign, FundingEvent, FundingPledge } from "@/lib/funding
 import { publicIdeaSelection, toIdea, withReviewMetrics } from "@/lib/ideas/adapter";
 
 export const campaignSelection = "id,idea_id,creator_id,status,title,summary,plan,schedule,material_urls,has_working_prototype,prototype_evidence_url,goal_amount,duration_days,reward_delivery_date,revision,submitted_at,published_at,ends_at,created_at,updated_at" as const;
-const rewardSelection = "id,campaign_id,position,title,description,price,quantity_limit" as const;
+const rewardSelection = "id,campaign_id,position,title,description,price,quantity_limit,mp_price,mp_quantity" as const;
 
 /** Missing FUNDING objects mean the additive migration is not applied yet. */
 export const fundingMissing = (code?: string) => code === "PGRST205" || code === "PGRST202" || code === "42P01" || code === "42883";
@@ -15,12 +15,14 @@ export async function hydrateCampaigns(context: RequestClient, rows: FundingCamp
   const ids = rows.map(row => row.id);
   const creatorIds = [...new Set(rows.map(row => row.creator_id))];
   const ideaIds = [...new Set(rows.map(row => row.idea_id))];
-  const [rewards, totals, profiles, ideas] = await Promise.all([
+  const [rewards, totals, profiles, ideas, mpCounts] = await Promise.all([
     context.supabase.from("funding_rewards").select(rewardSelection).in("campaign_id", ids).order("position"),
     context.supabase.rpc("funding_campaign_totals", {target_campaigns: ids}),
     context.supabase.from("profiles").select("id,display_name").in("id", creatorIds),
     context.supabase.from("ideas").select(publicIdeaSelection).in("id", ideaIds),
+    context.supabase.rpc("funding_mp_exchange_counts", {target_campaigns: ids}),
   ]);
+  const exchangedByReward = new Map<string, number>((mpCounts.error ? [] : mpCounts.data ?? []).map((row): [string, number] => [row.reward_id, Number(row.exchanged)]));
   if (rewards.error || totals.error) throw new Error("FUNDING data unavailable");
   // An IDEA hidden later (draft, deleted or not visible to this viewer) leaves the campaign readable with a fallback image.
   const ideaCards = ideas.error ? [] : await withReviewMetrics(context, (ideas.data ?? []).map(toIdea)).catch(() => []);
@@ -43,6 +45,7 @@ export async function hydrateCampaigns(context: RequestClient, rows: FundingCamp
       rewards: (rewardsByCampaign.get(row.id) ?? []).map(reward => ({
         id: reward.id, position: reward.position, title: reward.title, description: reward.description, price: reward.price,
         quantityLimit: reward.quantity_limit, reserved: Number(total?.reward_counts?.[reward.id] ?? 0),
+        mpPrice: reward.mp_price ?? null, mpQuantity: reward.mp_quantity ?? null, mpExchanged: exchangedByReward.get(reward.id) ?? 0,
       })),
       idea: idea ? {title: idea.title, image: idea.image, category: idea.category, validated: Boolean(idea.validated)} : null,
     };
@@ -55,7 +58,7 @@ export const toEvent = (row: FundingEventRow): FundingEvent => ({
 
 export const toPledge = (row: FundingPledgeRow): FundingPledge => ({
   id: row.id, campaignId: row.campaign_id, rewardId: row.reward_id, amount: row.amount, paymentMethod: row.payment_method,
-  status: row.status, createdAt: row.created_at, cancelledAt: row.cancelled_at, mpUsed: row.mp_used ?? 0,
+  status: row.status, createdAt: row.created_at, cancelledAt: row.cancelled_at, mpUsed: row.mp_used ?? 0, mpRate: row.mp_rate ?? 100,
 });
 
 export async function viewerRole(context: RequestClient) {

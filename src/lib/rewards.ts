@@ -8,6 +8,15 @@ export const rewardTiers = [
 
 export type RewardTier = typeof rewardTiers[number]["name"];
 
+/** Tier benefits. Mirrors proof_private.tier_mp_rate in the database. */
+export const tierBenefits: Record<RewardTier, {mpRate: number; perks: string}> = {
+  Newcomer: {mpRate: 100, perks: "MP 할인 1 MP = 100원"},
+  Contributor: {mpRate: 110, perks: "1 MP = 110원"},
+  Skilled: {mpRate: 120, perks: "1 MP = 120원 · Skilled 전용 교환 상품"},
+  Advanced: {mpRate: 130, perks: "1 MP = 130원 · Advanced 전용 교환 상품"},
+  Master: {mpRate: 150, perks: "1 MP = 150원 · 모든 전용 교환 상품"},
+};
+
 export function rewardTierFor(rep: number): RewardTier {
   return (rewardTiers.findLast(tier => rep >= tier.minimum) ?? rewardTiers[0]).name;
 }
@@ -34,5 +43,7 @@ export type RewardSummary = {
   available_mp: number;
   /** Provisional MP not held by a reserved mock pledge; null when unavailable. */
   usable_mp?: number | null;
+  /** Won value of 1 MP for this member's REP tier. */
+  mp_rate?: number | null;
   entries: RewardEntry[];
 };

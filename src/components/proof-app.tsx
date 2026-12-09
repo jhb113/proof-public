@@ -71,6 +71,7 @@ import { AccountProfile } from "@/components/account-profile";
 import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import { DatabaseIdeaForm } from "@/components/database-idea-form";
 import { FundingApplicationForm, FundingCampaignView, FundingCatalog, FundingReviewQueue, MyFundingActivity } from "@/components/funding-campaigns";
+import { MpRewardsMall } from "@/components/mp-rewards";
 import { campaignUuid } from "@/lib/funding/types";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
@@ -615,6 +616,8 @@ export function ProofApp() {
     content = <FundingCampaignView key={fundingId} id={fundingId} />;
   } else if (!demoMode && path.startsWith("/funding/")) {
     content = <NotFound />;
+  } else if (path === "/rewards") {
+    content = <MpRewardsMall />;
   } else if (!demoMode && path === "/admin/funding") {
     content = <FundingReviewQueue />;
   } else if (pending) {
@@ -1218,7 +1221,7 @@ export function ProofApp() {
           {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>{allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}</Link>)}
         </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
       </section></TabsContent>
-      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /></TabsContent>
+      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /><p className="info-note"><Link href="/rewards">MP 교환소에서 MP를 상품·리워드로 바꾸기 →</Link></p></TabsContent>
       <TabsContent value="funding"><MyFundingActivity /></TabsContent>
       </Tabs>
     </>;

@@ -37,7 +37,8 @@ export type FundingApplicationInput = {
   rewards: FundingRewardInput[];
 };
 
-export type FundingReward = {id: string; position: number; title: string; description: string; price: number; quantityLimit: number | null; reserved: number};
+export type FundingReward = {id: string; position: number; title: string; description: string; price: number; quantityLimit: number | null; reserved: number;
+  /** MP-only units the creator set aside (mock exchange). */ mpPrice?: number | null; mpQuantity?: number | null; mpExchanged?: number};
 export type FundingCampaign = {
   id: string;
   ideaId: string;
@@ -66,7 +67,7 @@ export type FundingCampaign = {
 };
 export type FundingEvent = {id: number; actorRole: "creator" | "operator"; action: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string};
 export type FundingPledge = {id: string; campaignId: string; campaignTitle?: string; rewardId: string | null; rewardTitle?: string | null; amount: number;
-  paymentMethod: MockPaymentMethod; status: "reserved" | "cancelled"; createdAt: string; cancelledAt: string | null; mpUsed: number};
+  paymentMethod: MockPaymentMethod; status: "reserved" | "cancelled"; createdAt: string; cancelledAt: string | null; mpUsed: number; mpRate?: number};
 export type FundingViewer = {signedIn: boolean; isCreator: boolean; isOperator: boolean};
 
 export const fundingEventLabels: Record<string, string> = {
@@ -92,9 +93,9 @@ export function fundingPhase(campaign: Pick<FundingCampaign, "status" | "endsAt"
   return {key: "recruiting", label: "모집 중", open: true};
 }
 
-/** 1 MP = 100원, at most half of the pledge. Mirrors funding_pledge in the database. */
+/** Base value of 1 MP; higher REP tiers get more (see tierBenefits). At most half of the pledge. Mirrors funding_pledge. */
 export const MP_WON = 100;
-export const maxMpFor = (amount: number, usable: number) => Math.max(0, Math.min(usable, Math.floor(amount / 2 / MP_WON)));
+export const maxMpFor = (amount: number, usable: number, rate = MP_WON) => Math.max(0, Math.min(usable, Math.floor(amount / 2 / rate)));
 
 export function daysLeft(endsAt: string | null, now = Date.now()) {
   if (!endsAt) return null;
@@ -189,6 +190,6 @@ export function validatePledgeInput(value: unknown): {data: {rewardId: string | 
   const requestId = campaignUuid(input.requestId);
   if (!requestId) return {error: "요청 식별자를 확인해주세요."};
   const useMp = input.useMp === undefined ? 0 : typeof input.useMp === "number" && Number.isSafeInteger(input.useMp) ? input.useMp : NaN;
-  if (!(useMp >= 0 && useMp * MP_WON <= amount / 2)) return {error: "MP 할인은 후원 금액의 절반까지 쓸 수 있습니다."};
+  if (!(useMp >= 0 && useMp * MP_WON <= amount / 2 * 1.5)) return {error: "MP 할인은 후원 금액의 절반까지 쓸 수 있습니다."};
   return {data: {rewardId, amount, paymentMethod, requestId, useMp}};
 }

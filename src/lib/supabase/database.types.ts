@@ -16,10 +16,13 @@ type IdeaWrite = Pick<IdeaRow, "title" | "problem" | "solution" | "category"> & 
 export type FundingCampaignRow = {id:string; idea_id:string; creator_id:string; status:FundingStatus; title:string; summary:string; plan:string; schedule:string;
   material_urls:string[]; has_working_prototype:boolean; prototype_evidence_url:string|null; goal_amount:number; duration_days:number; reward_delivery_date:string;
   revision:number; submitted_at:string; published_at:string|null; ends_at:string|null; created_at:string; updated_at:string};
-export type FundingRewardRow = {id:string; campaign_id:string; position:number; title:string; description:string; price:number; quantity_limit:number|null};
+export type FundingRewardRow = {id:string; campaign_id:string; position:number; title:string; description:string; price:number; quantity_limit:number|null; mp_price?:number|null; mp_quantity?:number|null};
 export type FundingEventRow = {id:number; campaign_id:string; actor_role:"creator"|"operator"; action:string; from_status:string|null; to_status:string; note:string|null; created_at:string};
 export type IdeaVersionQueueRow = {idea_id:string; revision:number; version:number; change_kind:string; reason:string; created_at:string; author:string; before_content:Record<string, unknown>; after_content:Record<string, unknown>};
-export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|null; backer_id:string; amount:number; payment_method:MockPaymentMethod; status:"reserved"|"cancelled"; created_at:string; cancelled_at:string|null; mp_used:number};
+export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|null; backer_id:string; amount:number; payment_method:MockPaymentMethod; status:"reserved"|"cancelled"; created_at:string; cancelled_at:string|null; mp_used:number; mp_rate?:number};
+export type MpShopItemRow = {id:string; title:string; description:string; kind:"coupon"|"gift_card"|"goods"; mp_price:number; stock:number|null; min_tier:string; active:boolean; created_at:string; updated_at:string};
+export type MpExchangeRow = {id:string; member_id:string; kind:"shop"|"reward"; item_id:string|null; campaign_id:string|null; reward_id:string|null; mp_spent:number; code:string; status:"issued"|"cancelled"; created_at:string; cancelled_at:string|null};
+export type MpStatus = {usable_mp:number; tier:string; mp_rate:number};
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
@@ -35,6 +38,8 @@ export type Database = {public: {Tables: {
   funding_rewards: {Row:FundingRewardRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_rewards_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]}]};
   funding_campaign_events: {Row:FundingEventRow;Insert:never;Update:never;Relationships:[]};
   funding_pledges: {Row:FundingPledgeRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_pledges_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]},{foreignKeyName:"funding_pledges_reward_id_fkey";columns:["reward_id"];isOneToOne:false;referencedRelation:"funding_rewards";referencedColumns:["id"]}]};
+  mp_shop_items: {Row:MpShopItemRow;Insert:never;Update:never;Relationships:[]};
+  mp_exchanges: {Row:MpExchangeRow;Insert:never;Update:never;Relationships:[]};
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: {idea_community_validation: {Row:CommunityValidation;Relationships:[]}}; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
@@ -54,6 +59,13 @@ export type Database = {public: {Tables: {
   funding_publish: {Args:{target:string;expected_revision:number};Returns:string};
   funding_pledge: {Args:{target:string;target_reward:string|null;pledge_amount:number;method:string;request_id:string;use_mp?:number};Returns:string};
   my_usable_mp: {Args:Record<string,never>;Returns:number};
+  my_mp_status: {Args:Record<string,never>;Returns:MpStatus|null};
+  funding_mp_exchange_counts: {Args:{target_campaigns:string[]};Returns:{reward_id:string;exchanged:number}[]};
+  funding_reward_set_mp: {Args:{target_reward:string;offer_price:number|null;offer_quantity:number|null};Returns:undefined};
+  mp_exchange_reward: {Args:{target_reward:string;request_id:string};Returns:string};
+  mp_exchange_item: {Args:{target_item:string;request_id:string};Returns:string};
+  mp_shop_stock: {Args:Record<string,never>;Returns:{item_id:string;exchanged:number}[]};
+  mp_shop_save: {Args:{target:string|null;input:Json};Returns:string};
   idea_version_queue: {Args:Record<string,never>;Returns:IdeaVersionQueueRow[]};
   idea_version_decide: {Args:{target:string;target_revision:number;approve:boolean;note:string|null};Returns:undefined};
   funding_cancel_pledge: {Args:{target:string};Returns:undefined};
