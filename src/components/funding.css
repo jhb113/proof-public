@@ -174,3 +174,26 @@
 .mp-history small { display: block; color: var(--stitch-muted); }
 .mp-history code { font-family: var(--stitch-mono); font-size: 13px; }
 @media (max-width: 560px) { .mp-mall-status { grid-template-columns: 1fr; } .mp-history li { grid-template-columns: 1fr; } }
+
+/* Marketplace and Investor Connect */
+.market-eligible { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; }
+.market-assets { display: grid; gap: 6px; }
+.market-assets li { display: flex; gap: 6px; align-items: center; }
+.market-assets small { color: var(--stitch-muted); }
+.market-price { display: grid; gap: 10px; }
+.market-price dt { font-size: 13px; color: var(--stitch-muted); }
+.market-price dd { font: 700 20px/1.3 var(--stitch-heading); }
+.market-seller { display: grid; gap: 10px; }
+.market-seller h2 { font: 700 17px/1.3 var(--stitch-heading); }
+.market-seller ul { display: grid; gap: 12px; }
+.market-seller li { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--stitch-border); }
+.market-seller small { color: var(--stitch-muted); }
+.market-my-offer { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--stitch-border); border-radius: var(--stitch-radius); }
+.market-my-offer small { color: var(--stitch-muted); }
+.market-offer-form h2 { font: 700 17px/1.3 var(--stitch-heading); }
+.market-deal { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--stitch-primary); border-radius: var(--stitch-radius-lg); }
+.market-deal ol { display: grid; gap: 6px; counter-reset: step; }
+.market-deal li { padding-left: 28px; position: relative; color: var(--stitch-muted); }
+.market-deal li::before { counter-increment: step; content: counter(step); position: absolute; left: 0; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--stitch-border); text-align: center; font-size: 12px; line-height: 18px; }
+.market-deal li[data-done] { color: inherit; font-weight: 600; }
+.market-deal li[data-done]::before { background: var(--stitch-primary); color: var(--stitch-on-primary, #fff); border-color: var(--stitch-primary); }

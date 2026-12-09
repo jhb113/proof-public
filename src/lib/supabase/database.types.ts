@@ -23,6 +23,12 @@ export type FundingPledgeRow = {id:string; campaign_id:string; reward_id:string|
 export type MpShopItemRow = {id:string; title:string; description:string; kind:"coupon"|"gift_card"|"goods"; mp_price:number; stock:number|null; min_tier:string; active:boolean; created_at:string; updated_at:string};
 export type MpExchangeRow = {id:string; member_id:string; kind:"shop"|"reward"; item_id:string|null; campaign_id:string|null; reward_id:string|null; mp_spent:number; code:string; status:"issued"|"cancelled"; created_at:string; cancelled_at:string|null};
 export type MpStatus = {usable_mp:number; tier:string; mp_rate:number};
+export type MarketListingRow = {id:string; idea_id:string; seller_id:string; sale_type:"best_offer"|"buy_now"|"timed"; asking_price:number|null; reserve_price:number|null; offer_deadline:string|null; stage:string; business_model:string; progress:string; included_assets:string[]; excluded_assets:string[]; status:"active"|"transfer_pending"|"sold"|"withdrawn"; created_at:string; updated_at:string};
+export type MarketOfferRow = {id:string; listing_id:string; buyer_id:string; kind:"offer"|"buy_now"; price:number; organization:string; purpose:string; intended_use:string; requested_assets:string[]; conditions:string; message:string; status:"pending"|"accepted"|"rejected"|"withdrawn"; created_at:string; decided_at:string|null};
+export type MarketAccessRow = {id:string; listing_id:string; buyer_id:string; status:"pending"|"approved"|"rejected"; created_at:string; decided_at:string|null};
+export type MarketTransactionRow = {id:string; listing_id:string; offer_id:string; seller_id:string; buyer_id:string; price:number; status:"offer_accepted"|"contract_preparation"|"payment_pending"|"transfer_in_progress"|"buyer_confirmation"|"completed"; created_at:string; updated_at:string};
+export type InvestorProjectRow = {id:string; idea_id:string; owner_id:string; investment_stage:"Pre-Seed"|"Seed"|"Series A"; desired_amount:number; team_size:number; market:string; business_model:string; progress:string; team:string; use_of_funds:string; status:"open"|"closed"; created_at:string; updated_at:string};
+export type InvestorInterestRow = {id:string; project_id:string; investor_id:string; organization:string; amount:number|null; message:string; status:"sent"|"meeting_requested"|"declined"; reply:string|null; created_at:string; responded_at:string|null};
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
@@ -40,6 +46,12 @@ export type Database = {public: {Tables: {
   funding_pledges: {Row:FundingPledgeRow;Insert:never;Update:never;Relationships:[{foreignKeyName:"funding_pledges_campaign_id_fkey";columns:["campaign_id"];isOneToOne:false;referencedRelation:"funding_campaigns";referencedColumns:["id"]},{foreignKeyName:"funding_pledges_reward_id_fkey";columns:["reward_id"];isOneToOne:false;referencedRelation:"funding_rewards";referencedColumns:["id"]}]};
   mp_shop_items: {Row:MpShopItemRow;Insert:never;Update:never;Relationships:[]};
   mp_exchanges: {Row:MpExchangeRow;Insert:never;Update:never;Relationships:[]};
+  market_listings: {Row:MarketListingRow;Insert:never;Update:never;Relationships:[]};
+  market_offers: {Row:MarketOfferRow;Insert:never;Update:never;Relationships:[]};
+  market_access_requests: {Row:MarketAccessRow;Insert:never;Update:never;Relationships:[]};
+  market_transactions: {Row:MarketTransactionRow;Insert:never;Update:never;Relationships:[]};
+  investor_projects: {Row:InvestorProjectRow;Insert:never;Update:never;Relationships:[]};
+  investor_interests: {Row:InvestorInterestRow;Insert:never;Update:never;Relationships:[]};
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: {idea_community_validation: {Row:CommunityValidation;Relationships:[]}}; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
@@ -60,6 +72,19 @@ export type Database = {public: {Tables: {
   funding_pledge: {Args:{target:string;target_reward:string|null;pledge_amount:number;method:string;request_id:string;use_mp?:number};Returns:string};
   my_usable_mp: {Args:Record<string,never>;Returns:number};
   my_mp_status: {Args:Record<string,never>;Returns:MpStatus|null};
+  market_listing_stats: {Args:{target_listings:string[]};Returns:{listing_id:string;offers:number;top_offer:number|null}[]};
+  investor_project_stats: {Args:{target_projects:string[]};Returns:{project_id:string;interests:number}[]};
+  market_create_listing: {Args:{input:Json};Returns:string};
+  market_withdraw_listing: {Args:{target:string};Returns:undefined};
+  market_submit_offer: {Args:{target:string;input:Json;request_id:string};Returns:string};
+  market_withdraw_offer: {Args:{target:string};Returns:undefined};
+  market_decide_offer: {Args:{target:string;accept:boolean};Returns:string|null};
+  market_request_access: {Args:{target:string};Returns:undefined};
+  market_decide_access: {Args:{target:string;approve:boolean};Returns:undefined};
+  market_advance: {Args:{target:string};Returns:string};
+  investor_save_project: {Args:{target:string|null;input:Json};Returns:string};
+  investor_send_interest: {Args:{target:string;input:Json};Returns:string};
+  investor_respond: {Args:{target:string;meeting:boolean;reply:string};Returns:undefined};
   funding_mp_exchange_counts: {Args:{target_campaigns:string[]};Returns:{reward_id:string;exchanged:number}[]};
   funding_reward_set_mp: {Args:{target_reward:string;offer_price:number|null;offer_quantity:number|null};Returns:undefined};
   mp_exchange_reward: {Args:{target_reward:string;request_id:string};Returns:string};

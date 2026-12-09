@@ -7,14 +7,11 @@ import type { AuthUser } from "@/lib/ideas/types";
 const coreDestinations = [
   {href:"/ideas", label:"IDEAS", short:"IDEAS", icon:Lightbulb},
   {href:"/funding", label:"FUNDING", short:"FUNDING", icon:HandHeart},
-  {href:"/rewards", label:"REWARDS", short:"MP", icon:Gift},
-] as const;
-// Marketplace and Investor Connect are browser-only demos; the public site keeps the core validation → funding loop.
-const extendedDestinations = [
-  ...coreDestinations,
   {href:"/marketplace", label:"MARKETPLACE", short:"MARKET", icon:Store},
   {href:"/investors", label:"INVESTORS", short:"INVEST", icon:Handshake},
+  {href:"/rewards", label:"REWARDS", short:"MP", icon:Gift},
 ] as const;
+const extendedDestinations = coreDestinations;
 
 type NavigationProps = {
   path: string;
