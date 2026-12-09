@@ -3,13 +3,14 @@ import { useEffect, useRef } from "react";
 import { Asterisk, Gift, HandHeart, Handshake, Lightbulb, Menu, Rocket, Search, Store, UserRound, X } from "lucide-react";
 import { StitchAvatar } from "@/components/stitch-ui";
 import type { AuthUser } from "@/lib/ideas/types";
+import { areas, formatRep, terms } from "@/lib/terms";
 
 const coreDestinations = [
-  {href:"/ideas", label:"IDEAS", short:"IDEAS", icon:Lightbulb},
-  {href:"/funding", label:"FUNDING", short:"FUNDING", icon:HandHeart},
-  {href:"/marketplace", label:"MARKETPLACE", short:"MARKET", icon:Store},
-  {href:"/investors", label:"INVESTORS", short:"INVEST", icon:Handshake},
-  {href:"/rewards", label:"REWARDS", short:"MP", icon:Gift},
+  {...areas.ideas, icon:Lightbulb},
+  {...areas.funding, icon:HandHeart},
+  {...areas.marketplace, icon:Store},
+  {...areas.investors, icon:Handshake},
+  {...areas.rewards, icon:Gift},
 ] as const;
 const extendedDestinations = coreDestinations;
 
@@ -52,6 +53,9 @@ export function StitchNavigation({path, user, loading, rep, profileHref, menuOpe
           }}>
             {destinations.map(item => <Link key={item.href} href={item.href}
               aria-current={active(item.href) ? "location" : undefined} onClick={onNavigate}>{item.label}</Link>)}
+            <Link href={areas.guide.href} aria-current={active(areas.guide.href) ? "location" : undefined} onClick={onNavigate}>
+              {areas.guide.label}
+            </Link>
             <Link href={profileHref} aria-current={active("/profile") ? "location" : undefined} onClick={onNavigate}>
               {profileHref === "/profile/me" ? "내 프로필" : "평가자"}
             </Link>
@@ -69,7 +73,7 @@ export function StitchNavigation({path, user, loading, rep, profileHref, menuOpe
             <>
               <Link href="/dashboard" aria-label="내 대시보드" className="stitch-account" onClick={onNavigate}>
                 <StitchAvatar name={user.displayName} />
-                {typeof rep === "number" ? <span className="stitch-header-rep">{rep.toLocaleString("ko-KR")} REP</span> : <span>내 활동</span>}
+                {typeof rep === "number" ? <span className="stitch-header-rep">{terms.rep} {formatRep(rep)}</span> : <span>내 활동</span>}
               </Link>
               <button type="button" className="stitch-auth" disabled={signingOut} onClick={onLogout}>
                 {signingOut ? "처리 중" : "로그아웃"}

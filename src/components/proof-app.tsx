@@ -82,15 +82,18 @@ import type { IdeaReview } from "@/lib/ideas/reviews";
 import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
+import { formatMp, formatRep, tierLabel } from "@/lib/terms";
+import { HomeJourney } from "@/components/home-journey";
+import { ServiceGuide } from "@/components/service-guide";
 import "./editorial.css";
 import "./stitch-system.css";
 import "./stitch-surfaces.css";
 const isDatabaseIdea = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 const demoMode = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_PROOF_DEMO === "1";
 const pendingAreas = {
-  funding: { icon: HandHeart, title: "FUNDING", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
-  marketplace: { icon: StoreIcon, title: "Marketplace", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
-  investors: { icon: Handshake, title: "Investor Connect", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
+  funding: { icon: HandHeart, title: "펀딩", description: "공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다." },
+  marketplace: { icon: StoreIcon, title: "거래소", description: "공개된 판매 프로젝트가 없습니다. 모의 제안과 거래는 준비 중입니다." },
+  investors: { icon: Handshake, title: "투자 연결", description: "공개된 프로젝트가 없습니다. 투자 관심 연결은 준비 중입니다." },
 } as const;
 
 type Review = {
@@ -206,7 +209,7 @@ function IdeaCard({
             fill={store.likes.includes(item.id) ? "currentColor" : "none"}
           />
         </button>}
-        <span className="image-label">IDEA</span>
+        <span className="image-label">아이디어</span>
       </div>
       <div className="card-body">
         <div className="card-meta">
@@ -620,6 +623,8 @@ export function ProofApp() {
     content = <NotFound />;
   } else if (path === "/rewards") {
     content = <MpRewardsMall />;
+  } else if (path === "/guide") {
+    content = <ServiceGuide />;
   } else if (!demoMode && path === "/marketplace") {
     content = <MarketCatalog />;
   } else if (!demoMode && path.startsWith("/marketplace/new/")) {
@@ -686,9 +691,10 @@ export function ProofApp() {
     );
     content = (
       <div className="discovery-home">
+        {!demoMode && <HomeJourney signedIn={Boolean(backend.user)} displayName={backend.user?.displayName} />}
         <section className="discovery-tools" aria-labelledby="discovery-title">
           <div className="stitch-home-intro">
-            <h1 id="discovery-title">프로젝트 탐색</h1>
+            {demoMode ? <h1 id="discovery-title">프로젝트 탐색</h1> : <h2 id="discovery-title">아이디어 둘러보기</h2>}
             {!demoMode && <p>아이디어를 발견하고, 실제 사용 경험을 바탕으로 평가를 나눠보세요.</p>}
           </div>
           <form className="discovery-search" action="/ideas" method="get">
@@ -1202,21 +1208,21 @@ export function ProofApp() {
           <div><h1 id="dashboard-title">{backend.user?.displayName ?? "내 대시보드"}</h1><Link href="/profile/me">내 프로필 관리 <ArrowRight size={14} aria-hidden="true" /></Link></div>
         </div>
         {accountActivity?.rewards && <dl className="stitch-dashboard-balances">
-          <div><dt>누적 REP · {rewardTierFor(accountActivity.rewards.rep)}</dt><dd>{money(accountActivity.rewards.rep)} REP</dd></div>
-          <div><dt>잠정 활동 포인트</dt><dd>{money(accountActivity.rewards.pending_mp)} MP</dd></div>
+          <div><dt>활동 점수 · {tierLabel(rewardTierFor(accountActivity.rewards.rep))} 등급</dt><dd>{formatRep(accountActivity.rewards.rep)}</dd></div>
+          <div><dt>보유 포인트</dt><dd>{formatMp(accountActivity.rewards.pending_mp)}</dd></div>
         </dl>}
       </section>
       <dl className="stitch-dashboard-stats" aria-label="내 활동 요약">
         <div><dt>등록한 아이디어</dt><dd>{own.length}건</dd></div>
         <div><dt>공개한 아이디어</dt><dd>{own.filter(idea => idea.visibility === "published" && !idea.deletedAt).length}건</dd></div>
         <div><dt>작성한 평가</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.reviews.length}건` : "—"}</dd></div>
-        <div><dt>받은 Helpful</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.helpful}회` : "—"}</dd></div>
+        <div><dt>받은 &lsquo;도움돼요&rsquo;</dt><dd>{accountActivity && !accountActivity.error ? `${accountActivity.helpful}회` : "—"}</dd></div>
       </dl>
       <Tabs className="stitch-dashboard-tabs" defaultValue="ideas">
         <TabsList data-slot="tabs-list" aria-label="대시보드 보기">
           <TabsTrigger data-slot="tabs-trigger" value="ideas">내 아이디어 현황</TabsTrigger>
           <TabsTrigger data-slot="tabs-trigger" value="reviews">내가 평가한 프로젝트</TabsTrigger>
-          <TabsTrigger data-slot="tabs-trigger" value="ledger">REP · MP 내역</TabsTrigger>
+          <TabsTrigger data-slot="tabs-trigger" value="ledger">활동 점수 · 포인트 내역</TabsTrigger>
           <TabsTrigger data-slot="tabs-trigger" value="funding">펀딩 · 모의 후원</TabsTrigger>
         </TabsList>
       <TabsContent value="ideas"><section className="live-discovery" aria-label="내 아이디어">
@@ -1231,11 +1237,11 @@ export function ProofApp() {
       <TabsContent value="reviews"><section className="panel" aria-label="계정 평가 활동">
         <h2>계정 평가 활동</h2>
         {accountActivity?.error ? <p role="alert">{accountActivity.error}</p> : accountActivity ? <>
-          <p>작성한 평가 {accountActivity.reviews.length}건 · 받은 Helpful {accountActivity.helpful}회</p>
+          <p>작성한 평가 {accountActivity.reviews.length}건 · 받은 &lsquo;도움돼요&rsquo; {accountActivity.helpful}회</p>
           {accountActivity.reviews.map(review => <Link key={review.ideaId} className="activity-row" href={"/ideas/" + review.ideaId}>{allIdeas.find(idea => idea.id === review.ideaId)?.title ?? "평가한 아이디어"} · {review.good}</Link>)}
         </> : <p role="status">평가 활동을 불러오는 중입니다.</p>}
       </section></TabsContent>
-      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /><p className="info-note"><Link href="/rewards">MP 교환소에서 MP를 상품·리워드로 바꾸기 →</Link></p></TabsContent>
+      <TabsContent value="ledger"><RewardLedgerPanel rewards={accountActivity?.rewards} loading={!accountActivity} /><p className="info-note"><Link href="/rewards">포인트 교환소에서 포인트를 상품·리워드로 바꾸기 →</Link></p></TabsContent>
       <TabsContent value="funding"><MyFundingActivity /></TabsContent>
       </Tabs>
     </>;

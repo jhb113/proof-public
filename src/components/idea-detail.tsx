@@ -96,7 +96,7 @@ export function IdeaDetail({
     <div className="idea-workspace stitch-idea-detail">
       <div className="stitch-detail-context">
         <Link className="back" href="/ideas">
-          <ArrowLeft size={18} /><span className="stitch-detail-context-desktop">IDEAS 탐색으로 돌아가기</span><span className="stitch-detail-context-mobile">IDEAS</span>
+          <ArrowLeft size={18} /><span className="stitch-detail-context-desktop">아이디어 목록으로 돌아가기</span><span className="stitch-detail-context-mobile">아이디어</span>
         </Link>
         <div className="stitch-detail-context-meta">
           <StitchBadge className="stitch-detail-status" tone="tertiary">
@@ -246,7 +246,7 @@ export function IdeaDetail({
             <div><dt>긍정 평가율</dt><dd>{i.positive}%</dd></div>
             <div><dt>구매 의향</dt><dd>{i.purchase}%</dd></div>
           </dl>}
-          {i.sample?.allowReviews === false ? <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p> : i.sample ? <p className="info-note">체험 평가 · 이 프로젝트의 평가와 Helpful은 샘플 화면에 표시되며, 정식 평가 활동과 REP·MP 보상에는 반영되지 않습니다.</p> : null}
+          {i.sample?.allowReviews === false ? <p className="info-note">샘플 프로젝트는 현재 평가를 받지 않습니다.</p> : i.sample ? <p className="info-note">체험 평가 · 이 프로젝트의 평가와 &lsquo;도움돼요&rsquo;는 샘플 화면에 표시되며, 정식 평가 활동과 활동 점수·포인트 보상에는 반영되지 않습니다.</p> : null}
           {demoMetrics && <><button
             className="secondary-action stitch-detail-support"
             aria-pressed={liked}
@@ -385,7 +385,7 @@ export function IdeaDetail({
                   onClick={() => { if (r.id) onHelpful(r.id); }}>
                   <ThumbsUp size={14} /> 도움이 됐어요 {r.helpfulCount ?? 0}
                 </button>
-                {(r.mine ?? !r.id) && <small className="self-helpful-note">내 평가에는 Helpful을 누를 수 없어요.</small>}
+                {(r.mine ?? !r.id) && <small className="self-helpful-note">내 평가에는 &lsquo;도움돼요&rsquo;를 누를 수 없어요.</small>}
                 {r.mine && <div className="flex flex-wrap gap-2 mt-3">
                   {r.canEdit && <Button type="button" variant="outline" size="sm" onClick={() => onEditReview?.(r)}>평가 수정</Button>}
                   {r.canDelete && <Button type="button" variant="outline" size="sm" onClick={onDeleteReview}>평가 삭제</Button>}
