@@ -36,7 +36,7 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     await expect(panel.getByText("미판정", {exact:true})).toBeVisible();
     await expect(page.getByText("Community Validated", {exact:true})).toHaveCount(0);
     await expect(page.getByRole("progressbar", {name:"Funding Score"})).toHaveCount(0);
-    await expect(page.getByText(/검증 우수 배지와 별도로 운영자 심사/)).toBeVisible();
+    await expect(page.getByText(/리워드 펀딩은 운영자 심사를 거쳐 발행되며/)).toBeVisible();
 
     metrics = {...validation, scored_reviews:15, high_quality_reviews:9, quality_percent:60,
       status:"criteria_met", reason:"issuance_disabled"};

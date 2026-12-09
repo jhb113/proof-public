@@ -205,11 +205,12 @@ body:has(.stitch-main) .footer p { margin: 0; color: inherit; font: inherit; }
 body:has(.stitch-main) .footer > div:last-child { font-family: var(--stitch-mono); }
 
 @media (max-width: 1199px) {
-  .stitch-header-left { gap: 16px; }
+  .stitch-header-left { gap: 12px; }
   .stitch-header-actions { gap: 8px; }
-  .stitch-desktop-nav { gap: 4px; }
-  .stitch-desktop-nav a { padding-inline: 8px; font-size: 12px; }
-  .stitch-header-search { width: 135px; }
+  /* Five destinations plus the profile link must still fit at 1024px. */
+  .stitch-desktop-nav { gap: 2px; }
+  .stitch-desktop-nav a { padding-inline: 6px; font-size: 12px; }
+  .stitch-header-search { width: 120px; }
 }
 @media (max-width: 1023px) {
   .stitch-header-search:not([data-idea-search]) { display: none; }
