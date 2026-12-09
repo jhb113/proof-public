@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(29);
+select plan(31);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_user_meta_data,created_at,updated_at)
 values
@@ -93,6 +93,12 @@ select is((select count(*) from public.idea_review_quality where review_id=curre
 set local role service_role;
 select ok(not public.finish_review_quality(current_setting('test.review')::uuid,1,1::smallint,current_setting('test.token')::uuid,
   '{"specificity":20,"reasoning":25,"usefulness":30,"relevance":10,"explanation":"삭제 뒤 완료된 결과입니다."}','fixture'),'stale worker cannot publish a score after deletion');
+-- PostgREST loads pg_safeupdate, which rejects UPDATE without WHERE (it cannot be LOADed here).
+select ok(not exists (select 1 from pg_proc p
+  cross join lateral regexp_matches(p.prosrc,'update\s+public\.idea_review_quality_dispatch[^;]*;','gi') m
+  where p.proname in ('claim_review_quality','finish_review_quality') and m[1] !~* '\mwhere\M'),
+  'worker RPCs never update the pacing row without WHERE');
+select is((select count(*) from public.idea_review_quality_dispatch),1::bigint,'pacing row exists');
 reset role;
 select * from finish();
 rollback;
