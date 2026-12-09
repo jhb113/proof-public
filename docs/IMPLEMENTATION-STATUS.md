@@ -7,6 +7,16 @@
 > **정책 기준:** [`PROOF-POLICIES.md`](./PROOF-POLICIES.md)
 > **목표:** 대학 과제에서 실제 계정·DB로 핵심 흐름을 시연할 수 있는 Proof 웹사이트 완성. 모든 금전 거래·보상은 Mock.
 
+## 2026-12-10 AI 품질 보상·검증 배지, MP 교환, Marketplace·Investor 실제 DB (Draft)
+
+- `20261209090000_ai_quality_and_badges`: AI 품질 75점 이상이면 +10 REP·+10 MP(평가·IDEA 버전당 1회, 일일 한도 공통, 샘플 제외). 검증 기준을 충족한 현재 버전에 **검증 우수 배지 실제 발급**(`validation_settings.issue_badges`, 재검증 보류 시 숨김). IDEA 카드·상세·펀딩 카드에 배지 표시, 평가 폼에 Gemini 전송 고지.
+- `20261209100000_mp_exchange`: **MP 교환소**(`/rewards`, 운영자 등록 모의 상품·모의 쿠폰 코드·등급 제한·재고), **평가자 전용 MP 리워드**(창작자가 리워드 일부를 MP 교환분으로 지정, 전체 수량 공유), **REP 등급 혜택**(1 MP = 100/110/120/130/150원). 펀딩이 목표 미달로 끝나면 걸려 있던 MP가 자동 반환된다.
+- `20261209110000_marketplace_investors`: **Marketplace**(검증 배지 IDEA만 판매, 가격 제안·즉시 구매·기간 경쟁, 데이터룸 요청·승인, 6단계 모의 양도, 구매자 인수 확인 후 SOLD)와 **Investor Connect**(배지 IDEA 소개, 투자 관심, 창작자 미팅 요청·거절 답장). 공개 메뉴에 MARKETPLACE·INVESTORS·REWARDS를 다시 노출했다.
+- 시연 데이터 `supabase/seeds/demo-case-exchange.sql`: 교환소 상품 4종, 화분 받침 평가자 얼리버드 MP 교환 5개(20 MP), 케이블 클립 판매와 제안 3건, 화분 받침 투자 소개와 관심 2건.
+- 로컬 pgTAP: ai_quality_badges 10, mp_exchange 18, marketplace_investors 21, demo_flow 22, funding 61, community_validation 48, validation_quality_optional 12, rewards 42, rich_content 18 — 모두 통과. Vercel Preview 빌드 통과. lint·Playwright 미실행.
+- **AI 실제 채점 켜기(소유자 작업):** Vercel Production 환경변수 `PROOF_QUALITY_GEMINI_KEY`, `PROOF_QUALITY_GEMINI_MODEL`(예: `gemini-2.5-flash`), `PROOF_QUALITY_ALLOW_LIVE_TEXT=1`을 넣고 재배포한다. `PROOF_QUALITY_SUPABASE_SECRET`은 Production에 이미 있다.
+- 운영 적용(마이그레이션 3개 → 시드 → 병합·배포)은 승인 대기.
+
 ## 2026-12-07 운영 적용 — 사업 시연 흐름 (PR #17)
 
 - 소유자 승인 후 운영 DB에 `20261208090000_validation_quality_optional`·`20261208100000_demo_flow`와 종료 사례 시드를 한 트랜잭션으로 적용했다(본문 해시 확인, 마이그레이션 이력 기록). PR #17을 main `1359eb4`로 병합했고 Production 배포가 완료됐다.
