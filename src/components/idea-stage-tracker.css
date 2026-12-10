@@ -1,0 +1,37 @@
+/* Idea detail: which of the four stages this idea is in, and what it still needs. */
+.idea-stage-tracker {
+  margin: 0 0 20px; padding: 16px 18px; display: grid; gap: 12px;
+  border: 1px solid var(--stitch-border); border-radius: var(--stitch-radius-lg);
+  background: var(--stitch-surface); box-shadow: var(--stitch-shadow);
+}
+.idea-stage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.idea-stage-head h2 { margin: 0; font-size: 15px; color: var(--stitch-ink); }
+.idea-stage-head a { font-size: 13px; font-weight: 600; color: var(--stitch-primary); }
+
+.idea-stage-tracker ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.idea-stage-tracker li {
+  position: relative; display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 12px; border-radius: var(--stitch-radius-md, 12px); background: var(--stitch-low);
+  color: var(--stitch-outline);
+}
+.idea-stage-marker {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+  border: 1.5px solid currentColor;
+}
+.idea-stage-text { display: grid; gap: 2px; min-width: 0; }
+.idea-stage-text b { font-size: 14px; color: inherit; }
+.idea-stage-text small { font-size: 12px; line-height: 1.4; word-break: keep-all; }
+
+.idea-stage-tracker li[data-state="done"] { color: var(--stitch-muted); }
+.idea-stage-tracker li[data-state="done"] .idea-stage-marker { border-color: var(--stitch-primary); background: var(--stitch-primary); color: var(--stitch-on-primary, #fff); }
+.idea-stage-tracker li[data-state="current"] { background: var(--stitch-primary-container); color: var(--stitch-ink); box-shadow: inset 0 0 0 1.5px var(--stitch-primary); }
+.idea-stage-tracker li[data-state="current"] .idea-stage-marker { color: var(--stitch-primary); }
+.idea-stage-tracker li[data-state="current"] small { color: var(--stitch-on-primary-container); font-weight: 600; }
+.idea-stage-tracker li[data-state="held"] { color: var(--stitch-muted); border: 1px dashed var(--stitch-outline); }
+
+.idea-stage-next { margin: 0; font-size: 14px; font-weight: 600; color: var(--stitch-ink); word-break: keep-all; }
+
+@media (max-width: 767px) {
+  .idea-stage-tracker { padding: 14px; }
+  .idea-stage-tracker ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
