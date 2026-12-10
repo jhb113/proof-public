@@ -26,6 +26,8 @@ type BackendValue = {
   user: AuthUser | null;
   ideas: DatabaseIdea[];
   recentReviewIds: string[] | null;
+  /** Ideas the signed-in user has reviewed (null when unknown). */
+  reviewedIdeaIds: string[] | null;
   reload: () => Promise<void>;
 };
 
@@ -36,6 +38,7 @@ const defaultValue: BackendValue = {
   user: null,
   ideas: [],
   recentReviewIds: null,
+  reviewedIdeaIds: null,
   reload: async () => {},
 };
 
@@ -61,13 +64,14 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
     user: null,
     ideas: [],
     recentReviewIds: null,
+  reviewedIdeaIds: null,
   });
   const generation = useRef(0);
   const path = usePathname();
 
   const reload = useCallback(async () => {
     const current = ++generation.current;
-    setState((previous) => ({ ...previous, loading: true, error: "", user: null, ideas: [], recentReviewIds: null }));
+    setState((previous) => ({ ...previous, loading: true, error: "", user: null, ideas: [], recentReviewIds: null, reviewedIdeaIds: null }));
 
     try {
       const [sessionResponse, ideasResponse] = await Promise.all([
@@ -85,6 +89,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
         configured: boolean;
         ideas: DatabaseIdea[];
         recentReviewIds?: string[] | null;
+        reviewedIdeaIds?: string[] | null;
         error?: string;
       }>(ideasResponse);
       const currentPath = window.location.pathname;
@@ -102,6 +107,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
         user: session.user,
         ideas: ideas.ideas,
         recentReviewIds: ideas.recentReviewIds ?? null,
+        reviewedIdeaIds: ideas.reviewedIdeaIds ?? null,
       });
     } catch (error) {
       if (current !== generation.current) return;
@@ -116,6 +122,7 @@ export function IdeaBackendProvider({ children }: { children: ReactNode }) {
         user: null,
         ideas: [],
         recentReviewIds: null,
+  reviewedIdeaIds: null,
       }));
     }
   }, []);

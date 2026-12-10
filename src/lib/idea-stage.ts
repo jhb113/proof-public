@@ -54,3 +54,32 @@ export function ideaStage(visibility: "published" | "draft" | undefined, v: Comm
 
   return { stages, next };
 }
+
+/** What an idea card shows at a glance: a stage chip and, while reviews are coming in, progress toward the badge. */
+export type CardStage = "sample" | "draft" | "deleted" | "collecting" | "checking" | "validated";
+export type CardStatus = { stage: CardStage; chip: string; meter?: { value: number; max: number; label: string } };
+
+export function cardStatus(idea: {
+  sample?: unknown; visibility?: "published" | "draft"; deletedAt?: string; validated?: boolean; validationReviewers?: number;
+}): CardStatus {
+  if (idea.sample) return { stage: "sample", chip: "샘플 프로젝트" };
+  if (idea.deletedAt) return { stage: "deleted", chip: "삭제 요청" };
+  if (idea.visibility === "draft") return { stage: "draft", chip: "초안" };
+  if (idea.validated) return { stage: "validated", chip: "검증 완료" };
+  const reviewers = idea.validationReviewers;
+  if (reviewers === undefined) return { stage: "collecting", chip: "평가 모집 중" };
+  if (reviewers >= minReviewers) {
+    return { stage: "checking", chip: "검증 확인 중",
+      meter: { value: minReviewers, max: minReviewers, label: `평가자 ${reviewers}명 · 검증 조건 확인 중` } };
+  }
+  return { stage: "collecting", chip: "평가 모집 중",
+    meter: { value: reviewers, max: minReviewers, label: `검증까지 평가자 ${reviewers}/${minReviewers}명` } };
+}
+
+/** The review button's label: the first-review reward is shown only where it can actually be earned. */
+export function reviewCallToAction(idea: { sample?: unknown; authorId?: string; visibility?: "published" | "draft" }, viewerId?: string, reviewed = false) {
+  if (idea.sample) return { label: "체험 평가", reward: undefined };
+  if (idea.visibility === "draft" || (viewerId && idea.authorId === viewerId)) return null;
+  if (reviewed) return { label: "내 평가 보기", reward: undefined };
+  return { label: "평가하기", reward: `+${rewardRules.firstReview.mp}P` };
+}

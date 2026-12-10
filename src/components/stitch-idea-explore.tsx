@@ -5,6 +5,8 @@ import { ArrowRight, ArrowUp, MessageSquare, Search } from "lucide-react";
 import type { Idea } from "@/lib/mock";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { StitchAvatar, StitchBadge, StitchImage } from "./stitch-ui";
+import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "./idea-card-status";
+import { cardStatus } from "@/lib/idea-stage";
 import "./stitch-idea-explore.css";
 
 type Props = {
@@ -17,6 +19,8 @@ type Props = {
   loading: boolean;
   error: boolean;
   likes: string[];
+  viewerId?: string;
+  reviewedIds?: string[] | null;
   onCategory: (category: string) => void;
   onQuery: (query: string) => void;
   onSort: (sort: string) => void;
@@ -50,24 +54,23 @@ function Creator({idea, spotlight = false}: {idea: Idea; spotlight?: boolean}) {
   </div>;
 }
 
-function IdeaCard({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (id: string) => void}) {
+function IdeaCard({idea, liked, onLike, viewerId, reviewed}: {idea: Idea; liked: boolean; onLike: (id: string) => void; viewerId?: string; reviewed?: boolean}) {
   const live = isDatabase(idea);
+  const status = live ? cardStatus(idea) : null;
   return <article className="stitch-feed-card" data-stitch-idea-card>
     <div className="stitch-feed-media">
       <Link href={detailHref(idea)} aria-label={idea.title + " 상세 보기"}>
         <StitchImage src={idea.image} alt="" loading="lazy" />
       </Link>
-      {(!live || isSample(idea)) && <StitchBadge tone={live ? "tertiary" : "neutral"}>{live ? "샘플 프로젝트" : "데모"}</StitchBadge>}
-      {isDatabase(idea) && idea.validated && <StitchBadge tone="primary">검증 우수</StitchBadge>}
+      {status ? <IdeaStageChip status={status}/> : <StitchBadge tone="neutral">데모</StitchBadge>}
     </div>
     <div className="stitch-feed-content">
       <Creator idea={idea}/>
       <Link href={detailHref(idea)}><h3>{idea.title}</h3></Link>
       <p className="stitch-feed-summary">{summary(idea)}</p>
+      {status && <IdeaStageMeter status={status}/>}
       <div className="stitch-feed-stats">
-        {live ? <Link className="stitch-vote" href={reviewHref(idea)} aria-label={idea.title + " 평가 보기"}>
-          <ArrowUp size={15}/> 평가
-        </Link> : <button type="button" className="stitch-vote" aria-pressed={liked} aria-label={idea.title + " 좋아요"} onClick={() => onLike(idea.id)}>
+        {live ? <IdeaReviewLink idea={idea} href={reviewHref(idea)} viewerId={viewerId} reviewed={reviewed} title={idea.title}/> : <button type="button" className="stitch-vote" aria-pressed={liked} aria-label={idea.title + " 좋아요"} onClick={() => onLike(idea.id)}>
           <ArrowUp size={15}/> {number.format(idea.likes)}
         </button>}
         <div className="stitch-feed-numbers">
@@ -88,6 +91,7 @@ function Spotlight({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (
       </Link>
       <div className="stitch-spotlight-tags">
         <span className="stitch-spotlight-label">{isSample(idea) ? "샘플 프로젝트" : "주목할 아이디어"}</span>
+        {live && !isSample(idea) && <IdeaStageChip status={cardStatus(idea)}/>}
         {!live && <StitchBadge>데모</StitchBadge>}
       </div>
     </div>
@@ -110,7 +114,7 @@ function Spotlight({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (
 
 export function StitchIdeaExplore({
   ideas, recentReviewIds, categories, category, query, sort, loading, error, likes,
-  onCategory, onQuery, onSort, onLike, onRetry, onReset,
+  onCategory, onQuery, onSort, onLike, onRetry, onReset, viewerId, reviewedIds,
 }: Props) {
   const filtering = Boolean(query) || category !== "전체";
   const newest = (items: Idea[]) => [...items].sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""))[0];
@@ -151,7 +155,7 @@ export function StitchIdeaExplore({
           <button className="stitch-explore-button stitch-explore-outline" type="button" onClick={onReset}>필터 초기화</button>
         </div>}
         <div className="stitch-explore-grid editorial-idea-list">
-          {cards.map(idea => <IdeaCard key={idea.id} idea={idea} liked={likes.includes(idea.id)} onLike={onLike}/>)}
+          {cards.map(idea => <IdeaCard key={idea.id} idea={idea} liked={likes.includes(idea.id)} onLike={onLike} viewerId={viewerId} reviewed={reviewedIds?.includes(idea.id)}/>)}
         </div>
       </section>
       <aside className="stitch-explore-side">

@@ -31,7 +31,7 @@ export async function withReviewMetrics(context: RequestClient, ideas: DatabaseI
     context.supabase.rpc("idea_review_metrics", {target_ideas: ids}),
     context.supabase.from("idea_samples").select("idea_id,slug,summary,target_audience,development_stage,allow_reviews").in("idea_id", ids),
     lifecycleMetadata(context, ids),
-    context.supabase.from("idea_community_validation").select("idea_id,badge_awarded").in("idea_id", ids).eq("badge_awarded", true),
+    context.supabase.from("idea_community_validation").select("idea_id,badge_awarded,reviewers").in("idea_id", ids),
   ]);
   // Either migration can be absent during a staged rollout.
   if (error && error.code !== "PGRST202") throw new Error("Idea review metrics unavailable");
@@ -39,15 +39,17 @@ export async function withReviewMetrics(context: RequestClient, ideas: DatabaseI
   if (lifecycle.error && !["PGRST204", "42703"].includes(lifecycle.error.code)) throw new Error("Idea lifecycle unavailable");
   const byIdea = new Map((data ?? []).map(row => [`db-${row.idea_id}`, row]));
   const samplesByIdea = new Map((samples.data ?? []).map(row => [`db-${row.idea_id}`, row]));
-  // Badges are optional decoration: a failed lookup shows no badge rather than failing the list.
-  const badged = new Set((badges.error ? [] : badges.data ?? []).map(row => `db-${row.idea_id}`));
+  // Validation is optional decoration: a failed lookup shows no badge or progress rather than failing the list.
+  const validation = new Map((badges.error ? [] : badges.data ?? []).map(row => [`db-${row.idea_id}`, row]));
   const lifecycleByIdea = new Map((lifecycle.data ?? []).map(row => [`db-${row.id}`, row]));
   const paths = [...new Set((lifecycle.data ?? []).filter(row => !row.deleted_at)
     .flatMap(row => [...(row.media_paths ?? []), ...(("cover_path" in row && row.cover_path) ? [row.cover_path] : [])]))];
   const signed = paths.length ? await context.supabase.storage.from("idea-media").createSignedUrls(paths, 120) : null;
   const urls = new Map((signed?.data ?? []).map(item => [item.path, item.signedUrl]));
   return ideas.map(idea => {
-    if (badged.has(idea.id)) idea = {...idea, validated: true};
+    const check = validation.get(idea.id);
+    if (check) idea = {...idea, validated: Boolean(check.badge_awarded), validationReviewers: check.reviewers};
+    else if (!badges.error) idea = {...idea, validationReviewers: 0};
     const meta = lifecycleByIdea.get(idea.id);
     if (meta) {
       const mediaPaths = meta.media_paths ?? [];
