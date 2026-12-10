@@ -33,6 +33,8 @@ type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_
 export type Database = {public: {Tables: {
   profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
   reward_rep_totals: {Row: {recipient_id:string;tier:RewardTier}; Insert:never; Update:never; Relationships:[]};
+  /** Readable columns only; members see their own rows. */
+  reward_events: {Row: {id:number;recipient_id:string;kind:"first_review"|"helpful"|"ai_quality"|"adjustment";state:"recorded"|"cap_pending";idea_id:string;review_id:string;requested_rep:number;requested_mp:number;rep_delta:number;pending_mp_delta:number;created_at:string}; Insert:never; Update:never; Relationships:[]};
   account_deletion_requests: {Row:{user_id:string;status:string;requested_at:string};Insert:never;Update:never;Relationships:[]};
   ideas: {Row: IdeaRow; Insert: IdeaWrite; Update: Partial<Omit<IdeaWrite,"legacy_source_id">>; Relationships: [{foreignKeyName: "ideas_author_id_fkey"; columns: ["author_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"]}]};
   idea_reviews: {Row: ReviewRow; Insert: ReviewInput & {idea_id: string}; Update: Partial<ReviewInput & {deleted_at:string}>; Relationships: []};

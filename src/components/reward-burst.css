@@ -1,0 +1,16 @@
+/* The earned points rise mid-screen, then fly into the account link (desktop) or the points tab (mobile). */
+.reward-burst-layer { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; pointer-events: none; }
+.reward-burst {
+  display: grid; justify-items: center; gap: 2px; padding: 14px 22px; border-radius: 999px;
+  background: var(--stitch-primary); color: #fff; box-shadow: 0 10px 30px rgb(168 51 0 / 30%); opacity: 0;
+}
+.reward-burst b { font-family: var(--stitch-heading); font-size: 30px; line-height: 1; }
+.reward-burst span:not(.sr-only) { font-size: 13px; font-weight: 600; opacity: .9; }
+
+.reward-target-pulse { animation: reward-target-pulse .7s ease-out; }
+@keyframes reward-target-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); box-shadow: 0 0 0 6px rgb(168 51 0 / 18%); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(168 51 0 / 0%); }
+}
+@media (prefers-reduced-motion: reduce) { .reward-target-pulse { animation: none; } }

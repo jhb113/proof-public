@@ -84,6 +84,7 @@ import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
 import { formatMp, formatRep, tierLabel } from "@/lib/terms";
 import { HomeTop } from "@/components/home-top";
+import { RewardBurst, celebrateReward, type EarnedReward } from "@/components/reward-burst";
 import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "@/components/idea-card-status";
 import { cardStatus } from "@/lib/idea-stage";
 import { ServiceGuide } from"@/components/service-guide";
@@ -359,7 +360,7 @@ export function ProofApp() {
     return () => abort.abort();
   }, [detailId, reviewKey, reviewUrl, backend.loading, reviewRevision]);
   const currentReviews = remoteReviews?.key === reviewKey ? remoteReviews : null;
-  async function saveReview(method: "POST" | "PATCH" | "PUT" | "DELETE", payload: object) {
+  async function saveReview(method: "POST" | "PATCH" | "PUT" | "DELETE", payload: object): Promise<false | true | {reward: EarnedReward | null}> {
     if (reviewLock.current) return false;
     reviewLock.current = true;
     setReviewSaving(true);
@@ -368,7 +369,7 @@ export function ProofApp() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "요청을 저장하지 못했습니다.");
       setReviewRevision(previous => previous + 1);
-      return true;
+      return body && typeof body === "object" && "reward" in body ? {reward: body.reward as EarnedReward | null} : true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "서버 연결을 확인해주세요.");
       return false;
@@ -578,13 +579,18 @@ export function ProofApp() {
     if (isDatabaseIdea(activeIdea)) {
       const {ideaId: _ideaId, ...payload} = review;
       void _ideaId;
-      if (!await saveReview(editingReview ? "PUT" : "POST", payload)) return;
+      const saved = await saveReview(editingReview ? "PUT" : "POST", payload);
+      if (!saved) return;
       setEvaluation(false);
       form.reset();
       setEditingReview(null);
       setDeepEvaluation(false);
-      toast.success("평가를 저장했어요.");
-      void backend.reload();
+      const earned = saved === true ? null : saved.reward;
+      if (earned?.capped) toast.success("평가를 저장했어요. 오늘 적립 한도를 채워서 이번 평가는 포인트가 쌓이지 않았어요.");
+      else if (!earned || earned.mp <= 0) toast.success("평가를 저장했어요.");
+      // Reloading swaps the header for a moment, so the points fly only once the account link is back.
+      if (earned && !earned.capped && earned.mp > 0) void backend.reload().finally(() => celebrateReward(earned));
+      else void backend.reload();
       return;
     }
     update({ ...store, reviews: [...store.reviews, review] });
@@ -1631,6 +1637,7 @@ export function ProofApp() {
         </DialogContent>
       </Dialog>
       <Toaster position="bottom-right" richColors />
+      <RewardBurst />
     </>
   );
 }
