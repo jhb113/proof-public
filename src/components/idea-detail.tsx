@@ -22,7 +22,7 @@ import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas
 import { CommunityValidationPanel } from "@/components/community-validation-panel";
 import { IdeaStageTracker } from "@/components/idea-stage-tracker";
 import { RichIdeaContent } from "@/components/rich-idea-content";
-import { IdeaQuestions, MethodActivity, MethodLocked } from "@/components/idea-method";
+import { IdeaQuestions, MethodActivity, MethodLocked, QuestionResultsView } from "@/components/idea-method";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 
@@ -340,6 +340,7 @@ export function IdeaDetail({
             {i.questions && i.questions.length > 0 && <div className="stitch-story-block">
               <span>QUESTIONS</span><h2>창작자가 묻고 싶은 것</h2>
               <IdeaQuestions questions={i.questions} />
+{i.id.startsWith("db-") && <QuestionResultsView ideaId={i.id} owner={owner} refresh={reviews.map(review => `${review.id}:${review.editCount ?? 0}`).join(",")} />}
             </div>}
           </> : <div className="stitch-story-block"><h2>어떤 아이디어인가요?</h2><p>{i.description}</p></div>}
           {owner && i.id && i.solutionAccess && <MethodActivity ideaId={i.id} access={i.solutionAccess} />}

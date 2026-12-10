@@ -41,11 +41,16 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
     .select("review_id,edit_count,status,total,specificity,reasoning,usefulness,relevance,explanation,attempts")
     .eq("idea_id", ideaId) : null;
   const byReview = new Map((quality?.data ?? []).map(row => [row.review_id, row]));
+  // The reader's own answers prefill the form when they edit. Row security returns only their own.
+  const mine = data.find(review => review.mine);
+  const own = mine ? await context.supabase.from("idea_review_answers").select("experience,answers").eq("review_id", mine.id).maybeSingle() : null;
+  const myAnswers = own?.data ? {experience: own.data.experience, answers: own.data.answers} : null;
   return context.json({validation: metrics, validationStatus, reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,...review}) => {
     const analysis = byReview.get(review.id);
     return {
       ...review, helpfulCount:helpful_count,ideaId:id,updatedAt:updated_at,editCount:edit_count,editableUntil:editable_until,canEdit:can_edit,canDelete:can_delete,
       ...(analysis && analysis.edit_count === edit_count ? { quality: analysis, qualityAvailable: review.mine } : {}),
+      ...(review.mine && myAnswers ? {answers: myAnswers} : {}),
     };
   })});
 }

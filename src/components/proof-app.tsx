@@ -46,6 +46,7 @@ import {
 
 import { IdeaDetail } from "@/components/idea-detail";
 import { StitchReviewForm } from "@/components/stitch-review-form";
+import { readReviewAnswers } from "@/lib/ideas/questions";
 import { StitchIdeaExplore } from "@/components/stitch-idea-explore";
 import {
   getDemoIdeaConditions,
@@ -370,6 +371,8 @@ export function ProofApp() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "요청을 저장하지 못했습니다.");
       setReviewRevision(previous => previous + 1);
+      // The review is saved even when its answers are refused; say so rather than hide it.
+      if (body && typeof body === "object" && typeof body.answerError === "string") toast.warning(body.answerError);
       return body && typeof body === "object" && "reward" in body ? {reward: body.reward as EarnedReward | null} : true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "서버 연결을 확인해주세요.");
@@ -460,6 +463,9 @@ export function ProofApp() {
     };
   });
   const activeIdea = allIdeas.find((i) => i.id === path.split("/")[2]);
+  // Database ideas ask whether the reader has met the problem, plus the creator's own questions.
+  const reviewAsks = activeIdea && isDatabaseIdea(activeIdea) && !activeIdea.sample
+    ? {experience: true, questions: activeIdea.questions ?? []} : {experience: false, questions: []};
   const activeFunding = demoMode ? fundings.find((f) => f.id === path.split("/")[2]) : undefined;
   const investorItems = [...investorProjects, ...store.investorListings.filter(p => !investorProjects.some(seed => seed.id === p.id))].flatMap(project => {
     const idea = allIdeas.find(i => i.id === project.ideaId);
@@ -581,7 +587,8 @@ export function ProofApp() {
     if (isDatabaseIdea(activeIdea)) {
       const {ideaId: _ideaId, ...payload} = review;
       void _ideaId;
-      const saved = await saveReview(editingReview ? "PUT" : "POST", payload);
+      const answers = readReviewAnswers(fd, activeIdea.questions ?? []);
+      const saved = await saveReview(editingReview ? "PUT" : "POST", answers ? {...payload, answers} : payload);
       if (!saved) return;
       setEvaluation(false);
       form.reset();
@@ -909,7 +916,7 @@ export function ProofApp() {
     const canInlineEvaluate = !evaluation && (!isDatabaseIdea(i) || Boolean(backend.user));
     content = (
       <IdeaDetail
-        inlineEvaluation={canInlineEvaluate ? <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} /> : undefined}
+        inlineEvaluation={canInlineEvaluate ? <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} askExperience={reviewAsks.experience} questions={reviewAsks.questions} /> : undefined}
         controls={isDatabaseIdea(i) && (backend.user?.id === i.authorId || currentReviews?.error) ? (
           <div className="stitch-detail-controls">
             {currentReviews?.error ? <><p role="alert">{currentReviews.error}</p><Button variant="outline" onClick={() => setReviewRevision(n => n + 1)}>평가 다시 불러오기</Button></> : <p>자신의 아이디어는 평가할 수 없습니다.</p>}
@@ -1453,7 +1460,7 @@ export function ProofApp() {
               {activeIdea && isDatabaseIdea(activeIdea) ? "제출한 평가는 서버에 저장되며 다른 사용자도 볼 수 있습니다." : "제출한 평가는 이 브라우저의 체험 데이터에만 반영됩니다."}
             </DialogDescription>
           </DialogHeader>
-          {evaluation && <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} />}
+          {evaluation && <StitchReviewForm editingReview={editingReview} deepEvaluation={deepEvaluation} reviewSaving={reviewSaving} setDeepEvaluation={setDeepEvaluation} onSubmit={submitEvaluation} askExperience={reviewAsks.experience} questions={reviewAsks.questions} />}
         </DialogContent>
       </Dialog>
       <Dialog

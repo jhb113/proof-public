@@ -78,3 +78,15 @@ export function parseReviewAnswers(value: unknown, questions?: IdeaQuestion[]): 
   }
   return {experience: experience as Experience | null, answers: clean};
 }
+
+/** Answers as the review form collects them: radios answer-N with the option index, inputs answer-note-N. */
+export function readReviewAnswers(form: FormData, questions: IdeaQuestion[]): ReviewAnswers | null {
+  const experience = experienceLevels.find(level => level === form.get("experience")) ?? null;
+  const answers: QuestionAnswer[] = questions.flatMap((question, index) => {
+    const picked = form.get(`answer-${index}`);
+    const choice = typeof picked === "string" && /^\d+$/.test(picked) && Number(picked) < question.options.length ? Number(picked) : null;
+    const note = String(form.get(`answer-note-${index}`) ?? "").trim().slice(0, answerNoteMax) || null;
+    return choice === null && !note ? [] : [{question: index, choice, note}];
+  });
+  return experience || answers.length ? {experience, answers} : null;
+}
