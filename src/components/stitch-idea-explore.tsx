@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowRight, ArrowUp, MessageSquare, Search } from "lucide-react";
 import type { Idea } from "@/lib/mock";
 import type { DatabaseIdea } from "@/lib/ideas/types";
@@ -27,6 +28,8 @@ type Props = {
   onLike: (id: string) => void;
   onRetry: () => void;
   onReset: () => void;
+  /** Shown above the search; when given, it owns the page's h1. */
+  intro?: ReactNode;
 };
 
 const sortChoices = [
@@ -82,7 +85,7 @@ function IdeaCard({idea, liked, onLike, viewerId, reviewed}: {idea: Idea; liked:
   </article>;
 }
 
-function Spotlight({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (id: string) => void}) {
+function Spotlight({idea, liked, onLike, Title}: {idea: Idea; liked: boolean; onLike: (id: string) => void; Title: "h1" | "h2"}) {
   const live = isDatabase(idea);
   return <section className="stitch-spotlight" aria-label="주목할 아이디어" data-stitch-idea-card>
     <div className="stitch-spotlight-media">
@@ -97,7 +100,7 @@ function Spotlight({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (
     </div>
     <div className="stitch-spotlight-content">
       <Creator idea={idea} spotlight/>
-      <Link href={detailHref(idea)}><h1>{idea.title}</h1></Link>
+      <Link href={detailHref(idea)}><Title>{idea.title}</Title></Link>
       <p className="stitch-spotlight-summary">{summary(idea)}</p>
       <div className="stitch-spotlight-meter">
         <div><span>공개 평가 {number.format(idea.evaluations)}건</span><b>구매·사용 의향 {idea.evaluations ? number.format(idea.purchase) + "%" : "—"}</b></div>
@@ -114,8 +117,9 @@ function Spotlight({idea, liked, onLike}: {idea: Idea; liked: boolean; onLike: (
 
 export function StitchIdeaExplore({
   ideas, recentReviewIds, categories, category, query, sort, loading, error, likes,
-  onCategory, onQuery, onSort, onLike, onRetry, onReset, viewerId, reviewedIds,
+  onCategory, onQuery, onSort, onLike, onRetry, onReset, viewerId, reviewedIds, intro,
 }: Props) {
+  const Title = intro ? "h2" : "h1";
   const filtering = Boolean(query) || category !== "전체";
   const newest = (items: Idea[]) => [...items].sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""))[0];
   const featured = !filtering && ideas.length ? newest(ideas.filter(idea => !isSample(idea))) ?? newest(ideas) : undefined;
@@ -126,11 +130,12 @@ export function StitchIdeaExplore({
   });
 
   return <div className="stitch-explore">
+    {intro}
     <label className="stitch-explore-search">
       <Search size={18} aria-hidden="true"/>
       <input aria-label="아이디어 검색" placeholder="관심 있는 아이디어 검색" value={query} onChange={event => onQuery(event.target.value)}/>
     </label>
-    {featured ? <Spotlight idea={featured} liked={likes.includes(featured.id)} onLike={onLike}/> : <h1 className="stitch-explore-title">아이디어 둘러보기</h1>}
+    {featured ? <Spotlight idea={featured} liked={likes.includes(featured.id)} onLike={onLike} Title={Title}/> : <Title className="stitch-explore-title">아이디어 둘러보기</Title>}
     <div className="stitch-explore-columns">
       <section className="stitch-explore-results" aria-labelledby="stitch-results-heading">
         <h2 className="sr-only" id="stitch-results-heading">등록 아이디어</h2>
