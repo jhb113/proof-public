@@ -22,12 +22,17 @@
 .idea-stage-text b { font-size: 14px; color: inherit; }
 .idea-stage-text small { font-size: 12px; line-height: 1.4; word-break: keep-all; }
 
+/* Same stage colours as the idea cards (idea-card-status.css): collecting orange, checking blue, validated green. */
+.idea-stage-tracker li { --stage-fg: var(--stitch-primary); --stage-bg: var(--stitch-primary-container); }
+.idea-stage-tracker li[data-stage="checking"] { --stage-fg: var(--stitch-tertiary); --stage-bg: var(--stitch-tertiary-container); }
+.idea-stage-tracker li[data-stage="validated"] { --stage-fg: #1d6b45; --stage-bg: #e3f3ea; }
+
 .idea-stage-tracker li[data-state="done"] { color: var(--stitch-muted); }
-.idea-stage-tracker li[data-state="done"] .idea-stage-marker { border-color: var(--stitch-primary); background: var(--stitch-primary); color: var(--stitch-on-primary, #fff); }
-.idea-stage-tracker li[data-state="current"] { background: var(--stitch-primary-container); color: var(--stitch-ink); box-shadow: inset 0 0 0 1.5px var(--stitch-primary); }
-.idea-stage-tracker li[data-state="current"] .idea-stage-marker { color: var(--stitch-primary); }
-.idea-stage-tracker li[data-state="current"] small { color: var(--stitch-on-primary-container); font-weight: 600; }
-.idea-stage-tracker li[data-state="held"] { color: var(--stitch-muted); border: 1px dashed var(--stitch-outline); }
+.idea-stage-tracker li[data-state="done"] .idea-stage-marker { border-color: var(--stage-fg); background: var(--stage-fg); color: #fff; }
+.idea-stage-tracker li[data-state="current"] { background: var(--stage-bg); color: var(--stitch-ink); box-shadow: inset 0 0 0 1.5px var(--stage-fg); }
+.idea-stage-tracker li[data-state="current"] .idea-stage-marker { color: var(--stage-fg); }
+.idea-stage-tracker li[data-state="current"] small { color: var(--stage-fg); font-weight: 600; }
+.idea-stage-tracker li[data-state="held"] { color: var(--stage-fg); border: 1px dashed var(--stage-fg); }
 
 .idea-stage-next { margin: 0; font-size: 14px; font-weight: 600; color: var(--stitch-ink); word-break: keep-all; }
 
