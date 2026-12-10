@@ -17,7 +17,7 @@ export async function GET(request:NextRequest, route: RouteContext) {
     const {data,error} = await query.maybeSingle();
     if (error) return context.json({error:"아이디어를 조회할 수 없습니다."},503);
     if (!data) return context.json({error:"아이디어를 찾을 수 없거나 조회 권한이 없습니다."},404);
-    const [idea] = await withReviewMetrics(context, [toIdea(data)]);
+    const [idea] = await withReviewMetrics(context, [toIdea(data)], {open: true});
     return context.json({idea});
   } catch {return context.json({error:"IDEA 서버에 연결할 수 없습니다."},503);}
 }
@@ -50,7 +50,7 @@ async function mutate(request: NextRequest, route: RouteContext, operation: "edi
     const {error:writeError} = await context.supabase.rpc("write_idea_v2",{target:id,expected_revision:revision,input:validated.data! as unknown as Json,change_kind:changeKind,reason:reason.trim()});
     if (writeError) {
       if (writeError.code==="PT409"||writeError.code==="40001") return context.json({error:"다른 곳에서 먼저 수정했습니다. 새로고침 후 다시 시도해주세요."},409);
-      if (writeError.code==="22023") return context.json({error:"공개된 문제·해결 방법·분야·대상의 변경은 심사 대기로 제출해주세요."},400);
+      if (writeError.code==="22023") return context.json({error:"공개된 문제·지금의 대안·해결 방법·질문·분야·대상의 변경은 심사 대기로 제출해주세요."},400);
       return context.json({error:"아이디어를 수정하지 못했습니다."},writeError.code==="42501" ? 403 : 503);
     }
     const {data,error} = await context.supabase.from("ideas").select(publicIdeaSelection).eq("id",id).maybeSingle();

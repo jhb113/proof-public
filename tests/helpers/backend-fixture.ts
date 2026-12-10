@@ -11,6 +11,7 @@ function metadata(data: NonNullable<ReturnType<typeof validateIdeaInput>["data"]
     details:data.details ?? undefined,evidenceUrl:data.evidence_url ?? undefined,mediaPaths,
     mediaUrls:mediaPaths.flatMap(path=>mediaUrls[path] ? [mediaUrls[path]] : []),mediaUrlsByPath,
     richContent:data.content ?? undefined,coverPath:data.cover_path ?? undefined,
+    workaround:data.workaround ?? undefined,questions:data.questions,solutionAccess:data.solution_access,
   };
 }
 export async function installBackendFixture(page: Page, initialUser: AuthUser | null = fixtureUser) {
