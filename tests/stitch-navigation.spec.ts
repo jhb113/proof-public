@@ -12,6 +12,11 @@ test("Stitch shared navigation stays reachable at supported widths", async ({pag
     await expect(page.getByRole("link", {name:"아이디어 올리기"})).toHaveAttribute("href", "/ideas/new");
     await expect(page.getByRole("region", {name:"등록 아이디어"})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width < 768) {
+      // Every bottom-bar link sits on one row.
+      const rows = await navigation.getByRole("link").evaluateAll(links => new Set(links.map(link => Math.round(link.getBoundingClientRect().top))).size);
+      expect(rows).toBe(1);
+    }
   }
 
   const menu = page.getByRole("button", {name:"메뉴 열기"});
