@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, CircleDot, Circle, PauseCircle } from "lucide-react";
 import type { CommunityValidation } from "@/lib/ideas/community-validation";
-import { ideaStage, type StageState } from "@/lib/idea-stage";
+import { ideaStage, type IdeaStage, type StageState } from "@/lib/idea-stage";
 import "./idea-stage-tracker.css";
 
 const stateLabel: Record<StageState, string> = { done: "완료", current: "진행 중", upcoming: "예정", held: "보류" };
@@ -9,6 +9,14 @@ const StateIcon = ({ state }: { state: StageState }) =>
   state === "done" ? <Check size={14} aria-hidden="true" /> :
   state === "current" ? <CircleDot size={14} aria-hidden="true" /> :
   state === "held" ? <PauseCircle size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />;
+
+/**
+ * The card's colour for each step, so the detail page speaks the same colours as the list:
+ * collecting reviews is orange, the badge being checked is blue, and a validated idea is green.
+ */
+const tone = (stage: IdeaStage) =>
+  stage.key === "badge" ? (stage.state === "done" ? "validated" : "checking") :
+  stage.key === "next" ? "validated" : "collecting";
 
 /** Shows which of the four stages this idea is in and what it still needs. */
 export function IdeaStageTracker({ visibility, validation, loading }: {
@@ -25,7 +33,7 @@ export function IdeaStageTracker({ visibility, validation, loading }: {
       </div>
       <ol>
         {stages.map((stage, index) => (
-          <li key={stage.key} data-state={stage.state} aria-current={stage.state === "current" ? "step" : undefined}>
+          <li key={stage.key} data-state={stage.state} data-stage={tone(stage)} aria-current={stage.state === "current" ? "step" : undefined}>
             <span className="idea-stage-marker"><StateIcon state={stage.state} /></span>
             <span className="idea-stage-text">
               <b>{index + 1}. {stage.title}</b>

@@ -367,4 +367,5 @@
   .stitch-idea-detail .stitch-story-facts dd { min-width: 0; max-width: 130px; text-align: end; }
 }
 
-.stitch-idea-detail .validated-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 12px; border-radius: 999px; background: var(--stitch-primary); color: var(--stitch-on-primary, #fff); font-size: 13px; font-weight: 700; }
+/* The validated green from the idea cards; the doubled class outranks the detail page's paragraph colour. */
+.stitch-idea-detail .validated-badge.validated-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 12px; border-radius: 999px; background: #e3f3ea; color: #1d6b45; font-size: 13px; font-weight: 700; }
