@@ -24,7 +24,7 @@ test("모바일 리워드 선택과 취소는 Mock 후원 내역을 만들지 �
   await page.getByRole("link", { name: "리워드 보기" }).click();
   await page.locator(".reward-option").nth(1).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("DEMO / 실제 결제 없음")).toBeVisible();
+  await expect(dialog.getByText("시연용 · 실제 결제 없음")).toBeVisible();
   await expect(dialog.getByLabel("리워드")).toHaveValue("orbit-duo");
   await dialog.getByRole("button", { name: "선택 취소" }).click();
   await expect(dialog).toHaveCount(0);

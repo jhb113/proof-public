@@ -60,7 +60,7 @@ test.describe("공개 DB 화면", () => {
     await expect(page.getByText(sample.sample.targetAudience)).toBeVisible();
     await expect(page.getByText(sample.sample.developmentStage)).toBeVisible();
     await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeEnabled();
-    await expect(page.getByText(/체험 평가 · 이 프로젝트의 평가와 Helpful/)).toBeVisible();
+    await expect(page.getByText(/체험 평가 · 이 프로젝트의 평가와 ‘도움돼요’/)).toBeVisible();
     await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
   });
 

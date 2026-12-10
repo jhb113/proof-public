@@ -52,8 +52,8 @@ test('검증된 프로젝트만 노출하고 모바일 상세와 메뉴를 제�
   await page.goto('/investors');
   await expect(page.locator('.investor-card')).toHaveCount(3);
   await page.getByRole('button', {name: '메뉴 열기'}).click();
-  await expect(page.getByRole('navigation').getByRole('link', {name: 'INVESTORS'})).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', {name: 'INVESTORS'}).click();
+  await expect(page.getByRole('navigation').getByRole('link', {name: '투자 연결'})).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', {name: '투자 연결'}).click();
   await page.locator('.investor-card h3').first().click();
   await expect(page.getByRole('heading', {name: '사용자 검증 결과'})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

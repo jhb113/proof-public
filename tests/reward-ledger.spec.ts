@@ -66,15 +66,15 @@ test("프로필과 대시보드에 잠정 원장·미적립·미제공 상태 �
   }}));
   for (const path of ["/profile/me", "/dashboard"]) {
     await page.goto(path);
-    if (path === "/dashboard") await page.getByRole("tab", {name:"REP · MP 내역"}).click();
-    const section = page.getByRole("region", {name:"REP·MP 보상"});
-    await expect(section.getByText("Newcomer · 38 REP", {exact:true})).toBeVisible();
-    await expect(section.getByText("37 MP", {exact:true})).toBeVisible();
-    await expect(section.getByText("25 MP", {exact:true})).toBeVisible();
+    if (path === "/dashboard") await page.getByRole("tab", {name:"활동 점수 · 포인트 내역"}).click();
+    const section = page.getByRole("region", {name:"활동 점수·포인트 보상"});
+    await expect(section.getByText("새싹 · 활동 점수 38점", {exact:true})).toBeVisible();
+    await expect(section.getByText("37P", {exact:true})).toBeVisible();
+    await expect(section.getByText("25P", {exact:true})).toBeVisible();
     await expect(section.getByText("일일 한도 초과로 미적립 · 이월 없음", {exact:true})).toBeVisible();
     await expect(section.getByText(/원장 도입 이후 인정된 활동부터/)).toBeVisible();
     await expect(section.getByText("중복 적립 정정", {exact:true})).toBeVisible();
-    await expect(section.getByText("AI 품질 보상 · 아직 없음 (평가가 75점 이상이면 +10 REP·+10 MP)", {exact:true})).toBeVisible();
+    await expect(section.getByText("AI 품질 보상 · 아직 없음 (평가가 75점 이상이면 활동 점수 +10·포인트 +10P)", {exact:true})).toBeVisible();
   }
 });
 
@@ -88,13 +88,13 @@ test("공개 프로필은 등급만 표시하고 원장 미연결 상태에서�
   }}));
   await page.goto("/profile/" + profileId);
   await expect(page.getByText("평가자 등급 · Skilled", {exact:true})).toBeVisible();
-  await expect(page.getByRole("region", {name:"REP·MP 보상"})).toHaveCount(0);
+  await expect(page.getByRole("region", {name:"활동 점수·포인트 보상"})).toHaveCount(0);
 
   await page.route("**/api/auth/activity", route => route.fulfill({json:{helpful:6, reviews:[], rewards:null}}));
   await page.goto("/dashboard");
-  await page.getByRole("tab", {name:"REP · MP 내역"}).click();
+  await page.getByRole("tab", {name:"활동 점수 · 포인트 내역"}).click();
   await expect(page.getByText("보상 내역을 불러올 수 없습니다.", {exact:true})).toBeVisible();
   await page.getByRole("tab", {name:"내가 평가한 프로젝트"}).click();
-  await expect(page.getByText("작성한 평가 0건 · 받은 Helpful 6회", {exact:true})).toBeVisible();
-  await expect(page.getByText("0 MP", {exact:true})).toHaveCount(0);
+  await expect(page.getByText("작성한 평가 0건 · 받은 ‘도움돼요’ 6회", {exact:true})).toBeVisible();
+  await expect(page.getByText("0P", {exact:true})).toHaveCount(0);
 });
