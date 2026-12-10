@@ -52,6 +52,11 @@ export async function installBackendFixture(page: Page, initialUser: AuthUser | 
     Object.assign(idea,validation.data,meta,{image:(meta.coverPath && meta.mediaUrlsByPath[meta.coverPath]) || idea.image,description:`${validation.data!.problem} ${validation.data!.solution}`});
     return route.fulfill({json:{idea}});
   });
+  await page.route("**/api/ideas/db-*/solution",async route=>{
+    if(route.request().method()==="GET")return route.fulfill({json:{requests:[{id:"33333333-3333-4333-8333-333333333333",person:"도윤",note:"소품 가게를 하고 있어요",status:"pending",at:"2026-12-10T09:00:00Z"}],views:[{person:"하린",count:2,at:"2026-12-10T08:00:00Z"}]}});
+    if(route.request().method()==="POST")return route.fulfill({status:201,json:{status:"pending"}});
+    return route.fulfill({json:{saved:true}});
+  });
   await page.route("**/api/ideas/editor-draft*",async route=>{
     const url=new URL(route.request().url());
     const key=url.searchParams.get("key") ?? String((route.request().postDataJSON() as {key?:string}|null)?.key ?? "");

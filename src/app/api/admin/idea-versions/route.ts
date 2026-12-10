@@ -4,7 +4,11 @@ import { readBody, rejectCrossOrigin } from "@/lib/server/http";
 import { fundingWriteError, viewerRole } from "@/lib/server/funding";
 import { campaignUuid } from "@/lib/funding/types";
 
-const contentFields = ["title", "category", "summary", "problem", "solution", "target_audience", "development_stage", "details", "evidence_url"] as const;
+const contentFields = ["title", "category", "summary", "problem", "solution", "target_audience", "development_stage", "details", "evidence_url", "workaround", "questions"] as const;
+/** Questions are stored as JSON; operators read them as one line each. */
+const display = (value: unknown) => Array.isArray(value)
+  ? value.map(item => item && typeof item === "object" ? `${String((item as {text?: unknown}).text ?? "")}${Array.isArray((item as {options?: unknown}).options) && (item as {options: unknown[]}).options.length ? ` (${(item as {options: unknown[]}).options.join(" / ")})` : ""}` : String(item)).join("\n")
+  : String(value ?? "");
 
 /** Pending material IDEA changes. Only operators get rows; the function returns nothing for others. */
 export async function GET(request: NextRequest) {
@@ -19,8 +23,8 @@ export async function GET(request: NextRequest) {
       ideaId: row.idea_id, revision: row.revision, version: row.version, changeKind: row.change_kind, reason: row.reason,
       createdAt: row.created_at, author: row.author,
       changes: contentFields
-        .filter(field => (row.before_content?.[field] ?? null) !== (row.after_content?.[field] ?? null))
-        .map(field => ({field, before: String(row.before_content?.[field] ?? ""), after: String(row.after_content?.[field] ?? "")})),
+        .filter(field => display(row.before_content?.[field]) !== display(row.after_content?.[field]))
+        .map(field => ({field, before: display(row.before_content?.[field]), after: display(row.after_content?.[field])})),
     }))});
   } catch {
     return context.json({error: "서버에 연결할 수 없습니다."}, 503);

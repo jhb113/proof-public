@@ -10,6 +10,8 @@ import { legacyRichContent, richMediaPaths, richPlainText, validateRichContent, 
 import { ArrowLeft, ArrowRight, Database, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
+import { PublishGuide, QuestionsEditor, SolutionAccessPicker, WritingCheck, fromQuestionDrafts, toQuestionDrafts, type QuestionDraft } from "@/components/idea-writing-aids";
+import { isSolutionAccess, validateQuestions, type SolutionAccess } from "@/lib/ideas/questions";
 import "./stitch-idea-writer.css";
 import {
   ideaCategories,
@@ -53,7 +55,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState<{title:string;summary:string;problem:string;solution:string;target:string} | null>(null);
+  const [preview, setPreview] = useState<{title:string;summary:string;problem:string;workaround:string;solution:string;target:string} | null>(null);
+  const [questions, setQuestions] = useState<QuestionDraft[]>(() => toQuestionDrafts(idea?.questions));
+  const [access, setAccess] = useState<SolutionAccess>(idea?.solutionAccess ?? "public");
+  const [story, setStory] = useState({problem: idea?.problem ?? "", workaround: idea?.workaround ?? "", solution: idea?.solution ?? ""});
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [pending, setPending] = useState(false);
   const createKey = useRef<string | null>(null);
@@ -78,8 +83,9 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
   const capture = useCallback(()=>{
     if (!formRef.current) return null;
     const values = Object.fromEntries([...new FormData(formRef.current)].filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
-    return {...values,content,cover_path:coverPath,media_paths:[...new Set([...richMediaPaths(content),...(coverPath ? [coverPath] : [])])],details:richPlainText(content).slice(0,8000)};
-  },[content,coverPath]);
+    return {...values,content,cover_path:coverPath,media_paths:[...new Set([...richMediaPaths(content),...(coverPath ? [coverPath] : [])])],details:richPlainText(content).slice(0,8000),
+      questions:fromQuestionDrafts(questions),solution_access:access};
+  },[content,coverPath,questions,access]);
   useEffect(()=>{
     if (!localKey || loading || (editing && !ownsIdea)) return;
     let active=true;
@@ -128,6 +134,11 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     return()=>{active=false;window.clearInterval(timer);};
   },[pathsKey,user]);
 
+  function readStory() {
+    if(!formRef.current)return;
+    const data=new FormData(formRef.current);
+    setStory({problem:String(data.get("problem") ?? ""),workaround:String(data.get("workaround") ?? ""),solution:String(data.get("solution") ?? "")});
+  }
   function restoreDraft() {
     if(!savedDraft?.payload || !formRef.current)return;
     const payload=savedDraft.payload;
@@ -139,6 +150,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     if(document.data)setContent(withRichImageIds(document.data));
     setCoverPath(typeof payload.cover_path==="string" ? payload.cover_path : null);
     setVisibility(payload.visibility==="draft" ? "draft" : "published");
+    const restoredQuestions=validateQuestions(payload.questions ?? []);
+    if(restoredQuestions.data)setQuestions(toQuestionDrafts(restoredQuestions.data));
+    if(isSolutionAccess(payload.solution_access))setAccess(payload.solution_access);
+    readStory();
     setSavedDraft(null);setDirty(count=>count+1);setDraftStatus("임시 저장본을 불러왔습니다. 저장하기 전 내용을 확인해주세요.");
   }
   async function uploadImage(file:File,onProgress:(percent:number)=>void):Promise<{path:string;url:string}> {
@@ -250,6 +265,9 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       cover_path:coverPath,
       media_paths:currentPaths,
       evidence_url: String(form.get("evidence_url") ?? ""),
+      workaround: String(form.get("workaround") ?? ""),
+      questions: fromQuestionDrafts(questions),
+      solution_access: access,
     };
     const validation = validateIdeaInput(candidate);
     if (validation.error) {
@@ -339,12 +357,12 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       </header>
       <nav className="stitch-writer-steps" aria-label="등록 단계">
         <a href="#idea-basics-heading"><span>STEP 01</span><b>기본 정보</b></a>
-        <a href="#idea-story-heading"><span>STEP 02</span><b>문제 · 해결책 작성</b></a>
+        <a href="#idea-story-heading"><span>STEP 02</span><b>장면 · 대안 · 방법 · 질문</b></a>
         <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
       </nav>
       {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "최신 공개본과 다른 수정 번호입니다. 불러온 뒤 내용을 비교해주세요." : "직접 불러오기 전에는 현재 본문을 바꾸지 않습니다."}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
       <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 내 계정에 자동 임시 저장됩니다. 공개하려면 저장 버튼을 눌러주세요."}</p>
-      <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>setDirty(count=>count+1)} aria-busy={submitting || deleting}>
+      <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>{setDirty(count=>count+1);readStory();}} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
@@ -387,18 +405,32 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
 
         <section className="database-form-section" aria-labelledby="idea-story-heading">
           <div className="database-section-heading">
-            <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2><p>누구의 어떤 문제인지, 제안하는 변화가 무엇인지 구체적으로 적어주세요.</p></div>
+            <span>02</span><div><h2 id="idea-story-heading">생각의 순서대로 적어 보세요</h2><p>장면을 떠올리고, 사람들이 지금 어떻게 버티는지 보고, 내 방법을 적은 다음, 확인하고 싶은 것을 질문으로 남겨요.</p></div>
           </div>
-          <label>
-            어떤 불편을 해결하나요?
-            <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} placeholder="문제를 겪는 사람과 상황, 현재 대안의 한계를 설명해주세요." />
-            <small>구체적인 사용 장면을 포함하면 평가자가 더 정확히 판단할 수 있어요.</small>
-          </label>
-          <label>
-            어떻게 해결할 수 있나요?
-            <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="핵심 기능과 기존 방식과의 차이를 설명해주세요." />
-            <small>완성된 제품이 아니어도 괜찮아요. 검증하고 싶은 가설을 중심으로 작성해주세요.</small>
-          </label>
+          <div className="idea-story-layout">
+            <div className="idea-story-fields">
+              <label>
+                <span className="idea-story-step">1</span><span>이 문제를 마지막으로 겪은 장면</span>
+                <small>누가, 언제, 어디서 불편했는지 한 장면만 떠올려 보세요.</small>
+                <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} placeholder="지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요." />
+              </label>
+              <label>
+                <span className="idea-story-step">2</span><span>지금은 어떻게 버티고 있나요 <em>선택</em></span>
+                <small>사람들이 지금 쓰는 방법과, 그게 왜 부족한지 적어 주세요.</small>
+                <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} placeholder="달력 알림, 손가락으로 흙 찔러보기. 알림은 식물 상태와 상관없이 울려서 결국 꺼요." />
+              </label>
+              <label>
+                <span className="idea-story-step">3</span><span>내가 생각한 방법</span>
+                <small>완성된 제품이 아니어도 괜찮아요. 공개 범위는 아래 공개 설정에서 고를 수 있어요.</small>
+                <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="지금 쓰는 화분 아래 두는 받침. 흙이 마르면 불빛으로 알려줘요." />
+              </label>
+              <div className="idea-story-question-step">
+                <span className="idea-story-step">4</span>
+                <QuestionsEditor value={questions} onChange={next => {setQuestions(next);setDirty(count=>count+1);}} />
+              </div>
+            </div>
+            <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
+          </div>
           <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
@@ -419,6 +451,8 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <p className="database-visibility-note" role="status">
             {visibility === "draft" ? "초안은 내 계정에서만 볼 수 있으며 언제든 공개로 전환할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
           </p>
+          <SolutionAccessPicker value={access} onChange={next => {setAccess(next);setDirty(count=>count+1);}} />
+          <PublishGuide />
           {editing && <>
             <label>변경 유형<select name="changeKind"><option value="minor">경미한 수정</option><option value="major">중요한 수정 · 심사 대기</option><option value="fundamental">본질적인 수정 · 심사 대기</option></select></label>
             <label>변경 사유<input name="reason" minLength={3} maxLength={400} required /></label>
@@ -436,7 +470,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             if (!form) return;
             const data = new FormData(form);
             setPreview({title:String(data.get("title") ?? ""),summary:String(data.get("summary") ?? ""),
-              problem:String(data.get("problem") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
+              problem:String(data.get("problem") ?? ""),workaround:String(data.get("workaround") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
           }}>작성 중 미리보기</Button>
           <Button type="submit" disabled={submitting || deleting || uploading || coverProgress!==null || pending}>
             {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
@@ -457,7 +491,8 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       </form>
       {preview && <section className="panel backend-state" aria-label="작성 중 미리보기">
         <h2>{preview.title || "제목 없음"}</h2><p>{preview.summary}</p>
-        <dl className="editorial-story"><dt>문제</dt><dd>{preview.problem}</dd><dt>해결 방법</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
+        <dl className="editorial-story"><dt>이런 장면에서 불편해요</dt><dd>{preview.problem}</dd>{preview.workaround.trim() && <><dt>지금은 이렇게 버텨요</dt><dd>{preview.workaround}</dd></>}<dt>이렇게 풀어보려 해요</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
+        {fromQuestionDrafts(questions).length>0 && <><h3>창작자가 묻고 싶은 것</h3><ol>{fromQuestionDrafts(questions).map((question,n)=><li key={n}>{question.text}{question.options.length>0 && ` · ${question.options.join(" / ")}`}</li>)}</ol></>}
         {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지" width={900} height={600} unoptimized/>}
         <RichIdeaContent content={content} imageUrls={imageUrls}/>
         <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>

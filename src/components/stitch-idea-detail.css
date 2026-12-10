@@ -369,3 +369,30 @@
 
 /* The validated green from the idea cards; the doubled class outranks the detail page's paragraph colour. */
 .stitch-idea-detail .validated-badge.validated-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 12px; border-radius: 999px; background: #e3f3ea; color: #1d6b45; font-size: 13px; font-weight: 700; }
+
+/* A method the creator chose not to show to everyone, and the creator's view of who opened it. */
+.stitch-idea-detail .method-locked { display: grid; grid-template-columns: 20px 1fr; gap: 12px; margin-top: 10px; padding: 16px; border: 1px dashed var(--stitch-border, #e8d5ce); border-radius: 12px; background: #fff7f4; }
+.stitch-idea-detail .method-locked > svg { margin-top: 2px; color: var(--stitch-primary, #a83300); }
+.stitch-idea-detail .method-locked b { font-size: 15px; }
+.stitch-idea-detail .method-locked p { margin: 4px 0 10px; color: var(--stitch-muted); font-size: 13px; line-height: 1.6; }
+.stitch-idea-detail .method-request { display: grid; gap: 8px; }
+.stitch-idea-detail .method-request label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.stitch-idea-detail .method-request small { color: var(--stitch-muted); font-weight: 400; }
+.stitch-idea-detail .method-request input { min-height: 42px; padding: 0 12px; border: 1px solid var(--stitch-border, #e8d5ce); border-radius: 10px; background: #fff; }
+.stitch-idea-detail .method-request button { justify-self: start; }
+.stitch-idea-detail .idea-question-list { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: question; }
+.stitch-idea-detail .idea-question-list > li { counter-increment: question; padding: 12px 14px; border: 1px solid var(--stitch-border, #e8d5ce); border-radius: 12px; background: #fff; }
+.stitch-idea-detail .idea-question-list > li > b::before { content: "Q" counter(question) ". "; color: var(--stitch-primary, #a83300); }
+.stitch-idea-detail .idea-question-list ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.stitch-idea-detail .idea-question-list ul li { padding: 3px 10px; border: 1px solid var(--stitch-border, #e8d5ce); border-radius: 999px; font-size: 12.5px; }
+.stitch-idea-detail .idea-question-list small { display: block; margin-top: 6px; color: var(--stitch-muted); font-size: 12px; }
+.stitch-idea-detail .method-activity { margin-top: 24px; padding: 16px; border: 1px solid var(--stitch-border, #e8d5ce); border-radius: 12px; background: #fff; font-size: 13px; }
+.stitch-idea-detail .method-activity h3 { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.stitch-idea-detail .method-activity > p { margin: 6px 0; color: var(--stitch-muted); line-height: 1.6; }
+.stitch-idea-detail .method-activity h4 { margin: 14px 0 6px; font-size: 13px; }
+.stitch-idea-detail .method-activity ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stitch-idea-detail .method-activity li { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stitch-idea-detail .method-activity time { margin-left: 6px; color: var(--stitch-muted); font-size: 12px; }
+.stitch-idea-detail .method-activity-actions { display: flex; gap: 6px; }
+.stitch-idea-detail .method-activity details { margin-top: 12px; }
+.stitch-idea-detail .method-activity summary { cursor: pointer; color: var(--stitch-muted); }

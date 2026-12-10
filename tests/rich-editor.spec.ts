@@ -11,8 +11,8 @@ async function completeBasics(page: Page, title = "이미지 순서가 유지되
   await page.getByLabel("아이디어 이름").fill(title);
   await page.getByLabel("한 줄 소개").fill("필요한 모듈을 순서대로 조합하는 작업 도구");
   await page.getByLabel("대상 사용자").fill("작업 공간을 자주 바꾸는 개인 사용자");
-  await page.getByLabel("어떤 불편을 해결하나요?").fill("작업 도구가 흩어져 매번 배치를 다시 해야 하는 불편이 있습니다.");
-  await page.getByLabel("어떻게 해결할 수 있나요?").fill("자석식 모듈을 원하는 순서로 연결해 작업 환경을 빠르게 구성합니다.");
+  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("작업 도구가 흩어져 매번 배치를 다시 해야 하는 불편이 있습니다.");
+  await page.getByLabel("내가 생각한 방법").fill("자석식 모듈을 원하는 순서로 연결해 작업 환경을 빠르게 구성합니다.");
 }
 
 async function uploadBodyImage(page: Page, name: string, expectedCount: number) {
