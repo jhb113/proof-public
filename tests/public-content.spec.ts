@@ -22,10 +22,13 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[baseIdea,draft],recentReviewIds:[baseIdea.id]}}));
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.route("**/api/auth/activity", route => route.fulfill({json:{reviews:[],helpful:0,reputation:0}}));
+    // Home is the ideas page: flow strip on top, then the same list.
     await page.goto("/");
-    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
-    await expect(page.locator(".home-review-links")).toContainText(baseIdea.title);
-    await expect(page.locator(".idea-card")).toHaveCount(1);
+    await expect(page.getByRole("heading",{level:1,name:"아이디어를 함께 검증하는 곳"})).toBeVisible();
+    await expect(page.getByRole("heading",{level:1})).toHaveCount(1);
+    await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
+    await expect(page.getByRole("region",{name:"최근 커뮤니티 평가"})).toContainText(baseIdea.title);
+    await expect(page.getByText(draft.title)).toHaveCount(0);
     await expect(page.getByText("Trending Ideas")).toHaveCount(0);
     await page.goto("/ideas");
     await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
@@ -48,9 +51,8 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[sample,baseIdea],recentReviewIds:[]}}));
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.goto("/");
-    await expect(page.getByRole("region",{name:"새로 공개된 아이디어"})).toContainText(baseIdea.title);
-    await expect(page.getByRole("region",{name:"분야별 샘플 프로젝트"})).toContainText(sample.title);
-    await expect(page.getByRole("region",{name:"최근 평가된 아이디어"})).toHaveCount(0);
+    await expect(page.getByRole("region",{name:"주목할 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.locator("[data-stitch-idea-card]").filter({hasText:sample.title})).toHaveCount(1);
     await page.goto("/ideas");
     const row = page.locator("[data-stitch-idea-card]").filter({hasText:sample.title});
     await expect(row.getByText("샘플 프로젝트")).toBeVisible();
