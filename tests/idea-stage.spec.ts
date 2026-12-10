@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { CommunityValidation } from "../src/lib/ideas/community-validation";
-import { cardStatus, flowCounts, ideaStage, reviewCallToAction } from "../src/lib/idea-stage";
+import { cardStatus, flowCounts, flowStage, ideaStage, reviewCallToAction } from "../src/lib/idea-stage";
 import { pointsGoal } from "../src/lib/points-goal";
 
 const base: CommunityValidation = {
@@ -47,6 +47,8 @@ test("아이디어 카드 상태: 단계 칩·진행 막대·평가 버튼 보�
 test("홈 흐름 숫자와 포인트 목표", () => {
   expect(flowCounts([{validationReviewers: 3}, {validationReviewers: 16}, {validated: true}, {sample: {}}, {visibility: "draft"}]))
     .toEqual({collecting: 2, validated: 1});
+  expect([{validationReviewers: 16}, {validated: true}, {sample: {}}, {deletedAt: "x"}].map(flowStage))
+    .toEqual(["collecting", "validated", null, null]);
 
   const item = (id: string, price: number, extra: Partial<{stock: number | null; exchanged: number; min_tier: string | null; active: boolean}> = {}) =>
     ({id, title: id, mp_price: price, stock: null, exchanged: 0, min_tier: null, active: true, ...extra});

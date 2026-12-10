@@ -28,6 +28,8 @@ type Props = {
   onLike: (id: string) => void;
   onRetry: () => void;
   onReset: () => void;
+  /** True while the flow strip narrows the list to one step. */
+  staged?: boolean;
   /** Shown above the search; when given, it owns the page's h1. */
   intro?: ReactNode;
 };
@@ -117,10 +119,10 @@ function Spotlight({idea, liked, onLike, Title}: {idea: Idea; liked: boolean; on
 
 export function StitchIdeaExplore({
   ideas, recentReviewIds, categories, category, query, sort, loading, error, likes,
-  onCategory, onQuery, onSort, onLike, onRetry, onReset, viewerId, reviewedIds, intro,
+  onCategory, onQuery, onSort, onLike, onRetry, onReset, viewerId, reviewedIds, intro, staged = false,
 }: Props) {
   const Title = intro ? "h2" : "h1";
-  const filtering = Boolean(query) || category !== "전체";
+  const filtering = Boolean(query) || category !== "전체" || staged;
   const newest = (items: Idea[]) => [...items].sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""))[0];
   const featured = !filtering && ideas.length ? newest(ideas.filter(idea => !isSample(idea))) ?? newest(ideas) : undefined;
   const cards = ideas.filter(idea => idea.id !== featured?.id);

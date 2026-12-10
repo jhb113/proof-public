@@ -14,6 +14,28 @@ const baseIdea: DatabaseIdea = {
 test.describe("공개 DB 화면", () => {
   test.skip(process.env.PROOF_TEST_DEMO === "1", "개발 데모 실행과 별도로 검증합니다.");
 
+  test("흐름 띠를 누르면 그 단계의 아이디어만 남고, 다시 누르면 풀린다", async ({ page }) => {
+    await installBackendFixture(page);
+    const validated = {...baseIdea,id:"db-ffffffff-ffff-4fff-8fff-ffffffffffff",title:"검증을 마친 접이식 선반",validated:true,validationReviewers:18};
+    const collecting = {...baseIdea,title:"평가를 모으는 충전 도구",validationReviewers:4};
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[collecting,validated],recentReviewIds:[]}}));
+    await page.goto("/");
+    const flow = page.getByRole("navigation",{name:"아이디어 흐름"});
+    const done = flow.getByRole("button",{name:/검증 완료/});
+    await expect(done).toContainText("1");
+    await done.click();
+    await expect(done).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
+    await expect(page.locator("[data-stitch-idea-card]")).toContainText(validated.title);
+    await flow.getByRole("button",{name:/평가 중/}).click();
+    await expect(page.locator("[data-stitch-idea-card]")).toContainText(collecting.title);
+    await expect(done).toHaveAttribute("aria-pressed","false");
+    await flow.getByRole("button",{name:/평가 중/}).click();
+    await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(2);
+    await page.goto("/?stage=validated");
+    await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
+  });
+
   test("공개 DB IDEA만 발견되며 로컬 기록과 초안은 노출되지 않는다", async ({ page }) => {
     await installBackendFixture(page);
     const original = JSON.stringify({ideas:[{...baseIdea,id:"old-idea",title:"로컬 보관 아이디어"}],reviews:[],likes:[],helpful:[],pledges:[],applications:[]});
