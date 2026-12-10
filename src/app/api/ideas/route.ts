@@ -14,14 +14,17 @@ export async function GET(request: NextRequest) {
     let query = context.supabase.from("ideas").select(publicIdeaSelection).order("created_at",{ascending:false}).limit(200);
     if (!user) query = query.eq("visibility","published");
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const [{data,error}, recent] = await Promise.all([
+    const [{data,error}, recent, mine] = await Promise.all([
       query,
       context.supabase.from("idea_reviews").select("idea_id").gte("created_at", since)
         .order("created_at", {ascending:false}).limit(100),
+      // Lets cards stop advertising the first-review reward on ideas this user already reviewed.
+      user ? context.supabase.from("idea_reviews").select("idea_id").eq("author_id", user.id).limit(1000) : null,
     ]);
     if (error) return context.json({configured:true,ideas:[],error:"IDEA 데이터를 조회하지 못했습니다. 서버 연결과 DB 마이그레이션을 확인해주세요."},503);
     const recentReviewIds = recent.error ? null : [...new Set(recent.data.map(row => `db-${row.idea_id}`))];
-    return context.json({configured:true,ideas:await withReviewMetrics(context, (data ?? []).map(toIdea)),recentReviewIds});
+    const reviewedIdeaIds = !mine || mine.error ? null : [...new Set(mine.data.map(row => `db-${row.idea_id}`))];
+    return context.json({configured:true,ideas:await withReviewMetrics(context, (data ?? []).map(toIdea)),recentReviewIds,reviewedIdeaIds});
   } catch {return context.json({configured:true,ideas:[],error:"IDEA 서버에 연결할 수 없습니다."},503);}
 }
 

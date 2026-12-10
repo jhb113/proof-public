@@ -1,0 +1,33 @@
+/* Home: one line of identity, the points goal for members, and the flow with live counts. */
+.home-top { display: grid; gap: 14px; margin-bottom: 28px; }
+.home-top-title { margin: 0; font-family: var(--stitch-heading); font-size: clamp(22px, 3vw, 30px); line-height: 1.3; color: var(--stitch-ink); }
+
+.home-goal {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "points bar target" "hint hint hint";
+  align-items: center; gap: 6px 12px; padding: 14px 16px; border-radius: var(--stitch-radius-lg);
+  background: var(--stitch-primary-container); color: var(--stitch-on-primary-container); text-decoration: none;
+}
+.home-goal[data-kind="ready"] { grid-template-columns: auto 1fr; grid-template-areas: "points target" "hint hint"; }
+.home-goal-points { grid-area: points; font-family: var(--stitch-heading); font-size: 24px; font-weight: 800; color: var(--stitch-primary); }
+.home-goal-bar { grid-area: bar; height: 10px; border-radius: 999px; background: rgb(168 51 0 / 15%); overflow: hidden; }
+.home-goal-bar span { display: block; height: 100%; border-radius: 999px; background: var(--stitch-primary); }
+.home-goal-target { grid-area: target; display: inline-flex; align-items: center; gap: 4px; justify-self: end; font-size: 14px; font-weight: 700; color: var(--stitch-primary); }
+.home-goal-hint { grid-area: hint; font-size: 13px; color: var(--stitch-muted); }
+
+.home-flow { display: flex; align-items: stretch; gap: 6px; }
+.home-flow a {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 8px 10px;
+  border-radius: var(--stitch-radius-lg); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.home-flow b { font-family: var(--stitch-heading); font-size: 20px; }
+.home-flow [data-step="collecting"] { background: var(--stitch-primary-container); color: var(--stitch-primary); }
+.home-flow [data-step="validated"] { background: #e3f3ea; color: #1d6b45; }
+.home-flow [data-step="locked"] { border: 1.5px dashed var(--stitch-border); color: var(--stitch-muted); }
+.home-flow-arrow { align-self: center; flex: none; color: var(--stitch-outline); }
+
+@media (max-width: 639px) {
+  .home-flow { gap: 2px; }
+  .home-flow a { flex-direction: column; gap: 0; min-height: 64px; padding: 6px; font-size: 12px; }
+  .home-flow [data-step="locked"] svg:last-of-type { display: none; }
+  .home-flow-arrow { width: 14px; }
+}

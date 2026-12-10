@@ -83,8 +83,10 @@ import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
 import { formatMp, formatRep, tierLabel } from "@/lib/terms";
-import { HomeJourney } from "@/components/home-journey";
-import { ServiceGuide } from "@/components/service-guide";
+import { HomeTop } from "@/components/home-top";
+import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "@/components/idea-card-status";
+import { cardStatus } from "@/lib/idea-stage";
+import { ServiceGuide } from"@/components/service-guide";
 import "./editorial.css";
 import "./stitch-system.css";
 import "./stitch-surfaces.css";
@@ -187,11 +189,16 @@ function IdeaCard({
   item,
   store,
   like,
+  viewerId,
+  reviewed,
 }: {
   item: Idea;
   store: Store;
   like: (id: string) => void;
+  viewerId?: string;
+  reviewed?: boolean;
 }) {
+  const status = isDatabaseIdea(item) ? cardStatus(item) : null;
   return (
     <article className="project-card idea-card">
       <div className="card-image">
@@ -209,13 +216,11 @@ function IdeaCard({
             fill={store.likes.includes(item.id) ? "currentColor" : "none"}
           />
         </button>}
-        <span className="image-label">아이디어</span>
+        {status ? <IdeaStageChip status={status} /> : <span className="image-label">아이디어</span>}
       </div>
       <div className="card-body">
         <div className="card-meta">
-          {item.category}{isDatabaseIdea(item) && (item.sample
-            ? <span className="sample-mark">샘플 프로젝트</span>
-            : <span className="database-source">{item.deletedAt ? "삭제 요청" : item.visibility === "draft" ? "DB · 초안" : "DB · 공개"}</span>)}
+          {item.category}
           <span>{item.creator}</span>
         </div>
         <Link href={`/ideas/${item.id}`}>
@@ -227,13 +232,14 @@ function IdeaCard({
           <Score value={item.score} />
         </div>
         <Progress value={item.score} aria-label="Funding Score" className="idea-progress" /></>}
+        {status && <IdeaStageMeter status={status} reviewed={reviewed} />}
         <div className="card-bottom">
           <span>
             <Users size={13} /> {item.evaluations}명 평가
           </span>
-          <span>
+          {isDatabaseIdea(item) ? <IdeaReviewLink idea={item} href={`/ideas/${item.id}#idea-validation`} viewerId={viewerId} reviewed={reviewed} title={item.title} /> : <span>
             구매 의향 <b>{item.evaluations ? item.purchase + "%" : "—"}</b>
-          </span>
+          </span>}
         </div>
         {demoMode && !isDatabaseIdea(item) && item.eligible && (
           <div className="eligible">
@@ -691,7 +697,7 @@ export function ProofApp() {
     );
     content = (
       <div className="discovery-home">
-        {!demoMode && <HomeJourney signedIn={Boolean(backend.user)} displayName={backend.user?.displayName} />}
+        {!demoMode && <HomeTop ideas={backend.ideas} signedIn={Boolean(backend.user)} />}
         <section className="discovery-tools" aria-labelledby="discovery-title">
           <div className="stitch-home-intro">
             {demoMode ? <h1 id="discovery-title">프로젝트 탐색</h1> : <h2 id="discovery-title">아이디어 둘러보기</h2>}
@@ -707,21 +713,21 @@ export function ProofApp() {
         </section>
         {(!demoMode || latestIdeas.length > 0) && <section className="live-discovery" aria-labelledby="latest-ideas">
           <div className="section-heading"><div><h2 id="latest-ideas">새로 공개된 아이디어</h2><p>회원이 직접 등록한 공개 프로젝트입니다.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
-          <div className="card-grid">{latestIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          <div className="card-grid">{latestIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} viewerId={backend.user?.id} reviewed={backend.reviewedIdeaIds?.includes(item.id)} />)}</div>
           {latestIdeas.length === 0 && <p className="info-note">{backend.loading ? "공개 아이디어를 불러오는 중입니다." : backend.error || !backend.configured ? "공개 아이디어를 지금 조회할 수 없습니다." : "아직 공개된 아이디어가 없습니다."}</p>}
         </section>}
         {!demoMode && featuredSamples.length > 0 && <section className="live-discovery sample-discovery" aria-labelledby="sample-ideas">
           <div className="section-heading"><div><h2 id="sample-ideas">분야별 샘플 프로젝트</h2><p>어떤 아이디어를 제안할 수 있는지 살펴보세요.</p></div><Link href="/ideas">전체 보기 <ArrowRight size={16} /></Link></div>
-          <div className="card-grid">{featuredSamples.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+          <div className="card-grid">{featuredSamples.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} viewerId={backend.user?.id} reviewed={backend.reviewedIdeaIds?.includes(item.id)} />)}</div>
         </section>}
         {!demoMode && <>
           {rankedIdeas.length > 0 && <section className="live-discovery" aria-labelledby="most-reviewed">
             <div className="section-heading"><div><h2 id="most-reviewed">평가가 많이 모인 아이디어</h2><p>공개 IDEA의 누적 평가 수 기준</p></div></div>
-            <div className="card-grid">{rankedIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+            <div className="card-grid">{rankedIdeas.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} viewerId={backend.user?.id} reviewed={backend.reviewedIdeaIds?.includes(item.id)} />)}</div>
           </section>}
           {reviewShelf.length > 0 && <section className="live-discovery" aria-labelledby="recently-reviewed">
             <div className="section-heading"><div><h2 id="recently-reviewed">최근 평가된 아이디어</h2><p>최근 7일에 새 평가를 받은 공개 프로젝트입니다.</p></div></div>
-            <div className="card-grid">{reviewShelf.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} />)}</div>
+            <div className="card-grid">{reviewShelf.map(item => <IdeaCard key={item.id} item={item} store={store} like={like} viewerId={backend.user?.id} reviewed={backend.reviewedIdeaIds?.includes(item.id)} />)}</div>
           </section>}
           {reviewShelf.length === 0 && recentlyReviewed.length > 0 && <p className="home-review-links">최근 평가: {recentlyReviewed.slice(0,3).map(item => <Link key={item.id} href={`/ideas/${item.id}`}>{item.title}</Link>)}</p>}
           <div className="home-discovery-actions"><Button asChild><Link href="/ideas/new">아이디어 등록</Link></Button><Button asChild variant="outline"><Link href="/ideas">평가할 아이디어 찾기</Link></Button></div>
@@ -831,6 +837,8 @@ export function ProofApp() {
       loading={!demoMode && backend.loading}
       error={!demoMode && (!backend.configured || Boolean(backend.error))}
       likes={store.likes}
+      viewerId={backend.user?.id}
+      reviewedIds={backend.reviewedIdeaIds}
       onCategory={setCategory}
       onQuery={setQuery}
       onSort={setIdeaSort}
