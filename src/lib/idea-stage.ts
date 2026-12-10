@@ -1,0 +1,56 @@
+import type { CommunityValidation } from "@/lib/ideas/community-validation";
+import { rewardRules } from "@/lib/terms";
+
+/**
+ * Where one idea stands in the four-stage journey, worked out from its community validation row.
+ * The thresholds mirror community_validation_status() in the ai_quality_and_badges migration.
+ */
+export type StageState = "done" | "current" | "upcoming" | "held";
+export type IdeaStage = { key: "publish" | "reviews" | "badge" | "next"; title: string; state: StageState; detail: string };
+export type IdeaStageSummary = { stages: IdeaStage[]; next: string };
+
+const minReviewers = rewardRules.validation.reviewers;
+const minIntent = rewardRules.validation.purchaseIntent;
+const minQuality = 60;
+
+export function ideaStage(visibility: "published" | "draft" | undefined, v: CommunityValidation | null | undefined): IdeaStageSummary {
+  const draft = visibility === "draft";
+  const reviewers = v?.reviewers ?? 0;
+  const enough = reviewers >= minReviewers;
+  const badge = Boolean(v?.badge_awarded);
+  const rechecking = v?.status === "reverification";
+
+  const badgeDetail = (): string => {
+    if (badge) return "배지 받음";
+    if (rechecking) return "다시 집계하는 중";
+    if (!enough) return `구매 의향 ${minIntent}% 이상 필요`;
+    switch (v?.reason) {
+      case "positive_intent_below_target": return `구매 의향 ${v.purchase_percent ?? 0}% / ${minIntent}%`;
+      case "quality_unscored": return `AI 채점 ${v.scored_reviews}/${v.reviewers}건`;
+      case "high_quality_below_target": return `고품질 평가 ${v.quality_percent ?? 0}% / ${minQuality}%`;
+      default: return "기준 충족 · 발급 대기";
+    }
+  };
+
+  const stages: IdeaStage[] = [
+    { key: "publish", title: "공개", state: draft ? "current" : "done", detail: draft ? "아직 초안이에요" : "공개됨" },
+    { key: "reviews", title: "평가 모으기", state: draft ? "upcoming" : enough ? "done" : "current",
+      detail: `평가자 ${Math.min(reviewers, minReviewers)}/${minReviewers}명` },
+    { key: "badge", title: "검증 배지", state: badge ? "done" : rechecking ? "held" : draft || !enough ? "upcoming" : "current",
+      detail: badgeDetail() },
+    { key: "next", title: "펀딩·거래", state: badge ? "current" : "upcoming",
+      detail: badge ? "펀딩·거래소·투자 연결" : "펀딩은 언제든 신청 가능" },
+  ];
+
+  let next: string;
+  if (draft) next = "아이디어를 공개하면 평가를 받기 시작해요.";
+  else if (badge) next = "검증 배지를 받았어요. 펀딩을 신청하거나 거래소·투자 연결에 소개할 수 있어요.";
+  else if (rechecking) next = "아이디어 내용이 바뀌었거나 점검 중이라 평가를 다시 집계하고 있어요.";
+  else if (!enough) next = `검증 배지까지 평가자 ${minReviewers - reviewers}명이 더 필요해요.`;
+  else if (v?.reason === "positive_intent_below_target") next = `평가자는 충분해요. 긍정 구매 의향이 ${minIntent - (v.purchase_percent ?? 0)}%p 더 필요해요.`;
+  else if (v?.reason === "quality_unscored") next = "평가자는 충분해요. AI가 평가 품질을 채점하고 있어요.";
+  else if (v?.reason === "high_quality_below_target") next = `AI 품질 75점 이상 평가 비율이 ${minQuality - (v.quality_percent ?? 0)}%p 더 필요해요.`;
+  else next = "검증 기준을 충족했어요. 배지 발급을 기다리고 있어요.";
+
+  return { stages, next };
+}

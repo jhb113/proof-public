@@ -20,6 +20,7 @@ import { getDemoIdeaConditions } from "@/lib/idea-validation";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { CommunityValidationPanel } from "@/components/community-validation-panel";
+import { IdeaStageTracker } from "@/components/idea-stage-tracker";
 import { RichIdeaContent } from "@/components/rich-idea-content";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 
@@ -106,6 +107,8 @@ export function IdeaDetail({
         </div>
       </div>
       {controls}
+      {!demoMetrics && !i.sample && validationStatus !== "unavailable" &&
+        <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} />}
       <div className="stitch-detail-grid">
         <header className="idea-heading stitch-detail-intro">
           <div className="idea-byline">
