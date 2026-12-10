@@ -36,23 +36,3 @@ export const journeySteps = [
     ],
   },
 ] as const;
-
-/** Two ways in: people with ideas, and people who review them. */
-export const rolePaths = [
-  {
-    key: "creator",
-    title: "아이디어가 있어요",
-    steps: ["아이디어를 올려 공개해요", "평가로 수요를 확인해요", "검증되면 펀딩·거래·투자로 이어가요"],
-    cta: { href: "/ideas/new", label: "아이디어 올리기" },
-  },
-  {
-    key: "reviewer",
-    title: "평가하고 보상받을래요",
-    steps: [
-      `평가하면 ${terms.rep} +${rewardRules.firstReview.rep}·${terms.mp} +${rewardRules.firstReview.mp}P`,
-      `좋은 평가(AI 품질 ${rewardRules.aiQuality.threshold}점 이상)는 추가 +${rewardRules.aiQuality.mp}P`,
-      "모은 포인트로 상품 교환이나 후원 할인",
-    ],
-    cta: { href: areas.ideas.href, label: "평가할 아이디어 찾기" },
-  },
-] as const;

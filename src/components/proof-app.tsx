@@ -83,7 +83,7 @@ import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
 import { formatMp, formatRep, tierLabel } from "@/lib/terms";
-import { HomeJourney } from "@/components/home-journey";
+import { HomeTop } from "@/components/home-top";
 import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "@/components/idea-card-status";
 import { cardStatus } from "@/lib/idea-stage";
 import { ServiceGuide } from"@/components/service-guide";
@@ -232,7 +232,7 @@ function IdeaCard({
           <Score value={item.score} />
         </div>
         <Progress value={item.score} aria-label="Funding Score" className="idea-progress" /></>}
-        {status && <IdeaStageMeter status={status} />}
+        {status && <IdeaStageMeter status={status} reviewed={reviewed} />}
         <div className="card-bottom">
           <span>
             <Users size={13} /> {item.evaluations}명 평가
@@ -697,7 +697,7 @@ export function ProofApp() {
     );
     content = (
       <div className="discovery-home">
-        {!demoMode && <HomeJourney signedIn={Boolean(backend.user)} displayName={backend.user?.displayName} />}
+        {!demoMode && <HomeTop ideas={backend.ideas} signedIn={Boolean(backend.user)} />}
         <section className="discovery-tools" aria-labelledby="discovery-title">
           <div className="stitch-home-intro">
             {demoMode ? <h1 id="discovery-title">프로젝트 탐색</h1> : <h2 id="discovery-title">아이디어 둘러보기</h2>}

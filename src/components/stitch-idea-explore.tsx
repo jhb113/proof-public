@@ -68,7 +68,7 @@ function IdeaCard({idea, liked, onLike, viewerId, reviewed}: {idea: Idea; liked:
       <Creator idea={idea}/>
       <Link href={detailHref(idea)}><h3>{idea.title}</h3></Link>
       <p className="stitch-feed-summary">{summary(idea)}</p>
-      {status && <IdeaStageMeter status={status}/>}
+      {status && <IdeaStageMeter status={status} reviewed={reviewed}/>}
       <div className="stitch-feed-stats">
         {live ? <IdeaReviewLink idea={idea} href={reviewHref(idea)} viewerId={viewerId} reviewed={reviewed} title={idea.title}/> : <button type="button" className="stitch-vote" aria-pressed={liked} aria-label={idea.title + " 좋아요"} onClick={() => onLike(idea.id)}>
           <ArrowUp size={15}/> {number.format(idea.likes)}

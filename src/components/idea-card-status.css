@@ -1,30 +1,34 @@
-/* One colour per stage, used on every idea card: collecting = orange, checking = blue, validated = green. */
-.idea-stage-chip, .idea-stage-meter {
+/* One colour per stage on every idea card: collecting = orange, checking = blue, validated = green. */
+.idea-stage-chip, .idea-seat-meter {
   --stage-fg: var(--stitch-primary);
   --stage-bg: var(--stitch-primary-container);
 }
-:is(.idea-stage-chip, .idea-stage-meter)[data-stage="checking"] { --stage-fg: var(--stitch-tertiary); --stage-bg: var(--stitch-tertiary-container); }
-:is(.idea-stage-chip, .idea-stage-meter)[data-stage="validated"] { --stage-fg: #1d6b45; --stage-bg: #e3f3ea; }
-:is(.idea-stage-chip, .idea-stage-meter):is([data-stage="sample"], [data-stage="draft"], [data-stage="deleted"]) { --stage-fg: var(--stitch-muted); --stage-bg: var(--stitch-low); }
+:is(.idea-stage-chip, .idea-seat-meter)[data-stage="checking"] { --stage-fg: var(--stitch-tertiary); --stage-bg: var(--stitch-tertiary-container); }
+:is(.idea-stage-chip, .idea-seat-meter)[data-stage="validated"] { --stage-fg: #1d6b45; --stage-bg: #e3f3ea; }
+.idea-stage-chip:is([data-stage="sample"], [data-stage="draft"], [data-stage="deleted"]) { --stage-fg: var(--stitch-muted); --stage-bg: var(--stitch-low); }
 
 .idea-stage-chip {
-  display: inline-flex; align-items: center; min-height: 24px; padding: 2px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 10px; border-radius: 999px;
   background: var(--stage-bg); color: var(--stage-fg); font-size: 12px; font-weight: 700; white-space: nowrap;
 }
 /* On the image, keep the chip readable over any photo. */
 .stitch-feed-media .idea-stage-chip, .card-image .idea-stage-chip { position: absolute; top: 12px; left: 12px; box-shadow: 0 1px 4px rgb(0 0 0 / 12%); }
 
-.idea-stage-meter { display: grid; gap: 6px; margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--stage-fg); }
-p.idea-stage-meter { display: block; }
-.idea-stage-meter progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 999px; background: var(--stitch-low); overflow: hidden; }
-.idea-stage-meter progress::-webkit-progress-bar { background: var(--stitch-low); border-radius: 999px; }
-.idea-stage-meter progress::-webkit-progress-value { background: var(--stage-fg); border-radius: 999px; }
-.idea-stage-meter progress::-moz-progress-bar { background: var(--stage-fg); border-radius: 999px; }
+/* Fifteen seats filling toward the badge. */
+.idea-seat-meter { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin: 10px 0 0; color: var(--stage-fg); }
+.idea-seat { width: 8px; height: 8px; border-radius: 999px; border: 1.5px solid var(--stage-fg); opacity: .45; }
+.idea-seat[data-filled] { background: var(--stage-fg); opacity: 1; }
+.idea-seat[data-mine] { box-shadow: 0 0 0 2px var(--stitch-surface), 0 0 0 3.5px var(--stage-fg); }
+.idea-seat-goal { margin-left: 3px; }
+.idea-seat-meter[data-stage="validated"] { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: var(--stage-bg); }
 
-/* Doubled class beats the page-level `.stitch-explore a { color: inherit }`. */
 .idea-review-link.idea-review-link {
   display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 12px; border-radius: 999px;
   background: var(--stitch-primary); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none;
 }
 .idea-review-link.idea-review-link:hover { background: var(--stitch-primary-hover, var(--stitch-primary)); }
 .idea-review-link.idea-review-link b { color: inherit; padding: 0 6px; border-radius: 999px; background: rgb(255 255 255 / 22%); font-size: 12px; }
+@media (max-width: 639px) {
+  .idea-seat-meter { flex-wrap: nowrap; gap: 2px; }
+  .idea-seat { width: 6px; height: 6px; border-width: 1px; }
+}

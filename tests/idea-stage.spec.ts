@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { CommunityValidation } from "../src/lib/ideas/community-validation";
-import { cardStatus, ideaStage, reviewCallToAction } from "../src/lib/idea-stage";
+import { cardStatus, flowCounts, ideaStage, reviewCallToAction } from "../src/lib/idea-stage";
+import { pointsGoal } from "../src/lib/points-goal";
 
 const base: CommunityValidation = {
   idea_id: "i", idea_version: 1, reviewers: 0, scored_reviews: 0, high_quality_reviews: 0, positive_intent_reviews: 0,
@@ -30,7 +31,7 @@ test("아이디어 진행 단계: 초안·평가 모집·조건 미달·배지",
 });
 
 test("아이디어 카드 상태: 단계 칩·진행 막대·평가 버튼 보상", () => {
-  expect(cardStatus({validationReviewers: 4})).toEqual({stage: "collecting", chip: "평가 모집 중", meter: {value: 4, max: 15, label: "검증까지 평가자 4/15명"}});
+  expect(cardStatus({validationReviewers: 4})).toEqual({stage: "collecting", meter: {value: 4, max: 15, label: "검증 배지까지 평가자 4/15명"}});
   expect(cardStatus({validationReviewers: 16}).stage).toBe("checking");
   expect(cardStatus({validated: true, validationReviewers: 16})).toEqual({stage: "validated", chip: "검증 완료"});
   expect(cardStatus({sample: {}, validated: true}).stage).toBe("sample");
@@ -41,4 +42,16 @@ test("아이디어 카드 상태: 단계 칩·진행 막대·평가 버튼 보�
   expect(reviewCallToAction({authorId: "a"}, "a")).toBeNull();
   expect(reviewCallToAction({authorId: "a"}, "b", true)).toEqual({label: "내 평가 보기", reward: undefined});
   expect(reviewCallToAction({sample: {}})).toEqual({label: "체험 평가", reward: undefined});
+});
+
+test("홈 흐름 숫자와 포인트 목표", () => {
+  expect(flowCounts([{validationReviewers: 3}, {validationReviewers: 16}, {validated: true}, {sample: {}}, {visibility: "draft"}]))
+    .toEqual({collecting: 2, validated: 1});
+
+  const item = (id: string, price: number, extra: Partial<{stock: number | null; exchanged: number; min_tier: string | null; active: boolean}> = {}) =>
+    ({id, title: id, mp_price: price, stock: null, exchanged: 0, min_tier: null, active: true, ...extra});
+  const items = [item("커피", 50), item("굿즈", 120), item("고수 전용", 30, {min_tier: "Advanced"}), item("품절", 10, {stock: 1, exchanged: 1})];
+  expect(pointsGoal(32, "Newcomer", items)).toEqual({kind: "saving", title: "커피", price: 50, have: 32, reviews: 4});
+  expect(pointsGoal(60, "Newcomer", items)).toEqual({kind: "ready", title: "커피", price: 50});
+  expect(pointsGoal(60, "Newcomer", [])).toBeNull();
 });

@@ -55,9 +55,12 @@ export function ideaStage(visibility: "published" | "draft" | undefined, v: Comm
   return { stages, next };
 }
 
-/** What an idea card shows at a glance: a stage chip and, while reviews are coming in, progress toward the badge. */
+/**
+ * What an idea card shows at a glance. The dot meter carries the usual "collecting reviews" state on its own,
+ * so a chip appears only where dots can't say it: validated, checking, sample, draft, deleted.
+ */
 export type CardStage = "sample" | "draft" | "deleted" | "collecting" | "checking" | "validated";
-export type CardStatus = { stage: CardStage; chip: string; meter?: { value: number; max: number; label: string } };
+export type CardStatus = { stage: CardStage; chip?: string; meter?: { value: number; max: number; label: string } };
 
 export function cardStatus(idea: {
   sample?: unknown; visibility?: "published" | "draft"; deletedAt?: string; validated?: boolean; validationReviewers?: number;
@@ -67,13 +70,24 @@ export function cardStatus(idea: {
   if (idea.visibility === "draft") return { stage: "draft", chip: "초안" };
   if (idea.validated) return { stage: "validated", chip: "검증 완료" };
   const reviewers = idea.validationReviewers;
-  if (reviewers === undefined) return { stage: "collecting", chip: "평가 모집 중" };
+  if (reviewers === undefined) return { stage: "collecting" };
   if (reviewers >= minReviewers) {
-    return { stage: "checking", chip: "검증 확인 중",
-      meter: { value: minReviewers, max: minReviewers, label: `평가자 ${reviewers}명 · 검증 조건 확인 중` } };
+    return { stage: "checking", chip: "확인 중",
+      meter: { value: minReviewers, max: minReviewers, label: `평가자 ${reviewers}명이 모여 검증 조건을 확인하는 중` } };
   }
-  return { stage: "collecting", chip: "평가 모집 중",
-    meter: { value: reviewers, max: minReviewers, label: `검증까지 평가자 ${reviewers}/${minReviewers}명` } };
+  return { stage: "collecting",
+    meter: { value: reviewers, max: minReviewers, label: `검증 배지까지 평가자 ${reviewers}/${minReviewers}명` } };
+}
+
+/** Counts for the home page's flow strip. Samples, drafts and deleted ideas are not part of the flow. */
+export function flowCounts(ideas: Parameters<typeof cardStatus>[0][]) {
+  let collecting = 0, validated = 0;
+  for (const idea of ideas) {
+    const stage = cardStatus(idea).stage;
+    if (stage === "collecting" || stage === "checking") collecting++;
+    else if (stage === "validated") validated++;
+  }
+  return { collecting, validated };
 }
 
 /** The review button's label: the first-review reward is shown only where it can actually be earned. */
