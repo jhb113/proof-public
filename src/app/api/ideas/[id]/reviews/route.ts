@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { databaseIdeaId } from "@/lib/ideas/types";
 import type { CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { parseReview } from "@/lib/ideas/reviews";
+import { parseReviewAnswers } from "@/lib/ideas/questions";
+import type { Json } from "@/lib/supabase/database.types";
 import { readBody, rejectCrossOrigin } from "@/lib/server/http";
 import { noStore, requestClient, unavailable } from "@/lib/supabase/server";
 import { qualityConfigured, scheduleReviewQuality, scheduleSubmittedReviewQuality } from "@/lib/server/review-quality";
@@ -75,8 +77,18 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
     return json({saved:true},202);
   }
   if (request.method === "POST" || request.method === "PUT") {
-    const review = parseReview(body);
+    // Answers to the creator's questions travel with the review but are stored beside it.
+    const {answers: rawAnswers, ...fields} = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
+    const review = parseReview(fields);
     if (!review) return json({error: "평가 항목과 의견의 길이를 확인해주세요."}, 400);
+    const answers = rawAnswers === undefined ? null : parseReviewAnswers(rawAnswers);
+    if (rawAnswers !== undefined && !answers) return json({error: "질문에 대한 답을 확인해주세요."}, 400);
+    const saveAnswers = async () => {
+      if (!answers) return null;
+      const {error} = await supabase.rpc("save_review_answers", {target_idea: ideaId, experience: answers.experience, answers: answers.answers as unknown as Json});
+      // The review is saved either way; a refused answer is reported, not rolled back.
+      return error ? (error.code === "22023" ? "질문에 대한 답이 아이디어의 질문과 맞지 않아 저장하지 못했어요." : "질문에 대한 답을 저장하지 못했어요.") : null;
+    };
     const {data: idea, error: lookupError} = await supabase.from("ideas").select("author_id").eq("id", ideaId).eq("visibility", "published").maybeSingle();
     if (lookupError) return json({error: "아이디어를 조회하지 못했습니다."}, 503);
     if (!idea) return json({error: "공개 아이디어를 찾을 수 없습니다."}, 404);
@@ -92,7 +104,8 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
       if (error) return json({error:error.code==="P0001"?"작성 후 30일 이내 최대 3회까지 수정할 수 있습니다.":"평가를 수정하지 못했습니다."},error.code==="P0001"?409:error.code==="42501"?403:503);
       if (!data) return json({error:"수정할 내 평가를 찾을 수 없습니다."},404);
       if (!sample.data) scheduleSubmittedReviewQuality(ideaId, data.id, user.id, data.edit_count);
-      return json({saved:true});
+      const answerError = await saveAnswers();
+      return json({saved:true, ...(answerError ? {answerError} : {})});
     }
     const {data, error} = await supabase.from("idea_reviews").insert({idea_id: ideaId, ...review}).select("id,edit_count").single();
     if (error?.code === "23505") return json({error: "이미 평가한 아이디어입니다."}, 409);
@@ -103,7 +116,8 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
     const earned = data ? await supabase.from("reward_events").select("state,rep_delta,pending_mp_delta")
       .eq("review_id", data.id).eq("kind", "first_review").maybeSingle() : null;
     const reward = earned?.data ? {rep: earned.data.rep_delta, mp: earned.data.pending_mp_delta, capped: earned.data.state === "cap_pending"} : null;
-    return json({saved: true, reward}, 201);
+    const answerError = await saveAnswers();
+    return json({saved: true, reward, ...(answerError ? {answerError} : {})}, 201);
   }
   if (request.method === "DELETE") {
     const {data:own,error:lookupError}=await supabase.from("idea_reviews").select("id").eq("idea_id",ideaId)

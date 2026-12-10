@@ -4,6 +4,7 @@ import type { RichDocument } from "@/lib/ideas/rich-content";
 import type { RewardSummary, RewardTier } from "@/lib/rewards";
 import type { CommunityValidation } from "@/lib/ideas/community-validation";
 import type { FundingStatus, MockPaymentMethod } from "@/lib/funding/types";
+import type { Experience, IdeaQuestion, QuestionAnswer, QuestionResults, SolutionAccess } from "@/lib/ideas/questions";
 
 type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
@@ -11,7 +12,8 @@ type ReviewSummary = ReviewInput & {id: string; author: string; mine: boolean; h
 export type ProfileRow = {id: string; display_name: string; created_at: string; updated_at: string; bio?:string; avatar_path?:string|null; is_public?:boolean};
 export type IdeaRow = {id: string; author_id: string; title: string; problem: string; solution: string; category: string; image_path: string; visibility: "published" | "draft"; legacy_source_id: string | null; created_at: string; updated_at: string;
   summary?:string|null; target_audience?:string|null; development_stage?:string|null; details?:string|null; evidence_url?:string|null; media_paths?:string[];
-  content?:RichDocument|null; cover_path?:string|null; current_version?:number; revision?:number; deleted_at?:string|null};
+  content?:RichDocument|null; cover_path?:string|null; current_version?:number; revision?:number; deleted_at?:string|null;
+  workaround?:string|null; questions?:IdeaQuestion[]; solution_access?:SolutionAccess};
 type IdeaWrite = Pick<IdeaRow, "title" | "problem" | "solution" | "category"> & Partial<Pick<IdeaRow, "image_path" | "visibility" | "legacy_source_id">>;
 export type FundingCampaignRow = {id:string; idea_id:string; creator_id:string; status:FundingStatus; title:string; summary:string; plan:string; schedule:string;
   material_urls:string[]; has_working_prototype:boolean; prototype_evidence_url:string|null; goal_amount:number; duration_days:number; reward_delivery_date:string;
@@ -39,6 +41,8 @@ export type Database = {public: {Tables: {
   ideas: {Row: IdeaRow; Insert: IdeaWrite; Update: Partial<Omit<IdeaWrite,"legacy_source_id">>; Relationships: [{foreignKeyName: "ideas_author_id_fkey"; columns: ["author_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"]}]};
   idea_reviews: {Row: ReviewRow; Insert: ReviewInput & {idea_id: string}; Update: Partial<ReviewInput & {deleted_at:string}>; Relationships: []};
   idea_review_quality: {Row: ReviewQuality & {idea_id:string;idea_version:number}; Insert: never; Update: never; Relationships: []};
+  idea_solution_requests: {Row: {id:string; idea_id:string; requester_id:string; note:string|null; status:"pending"|"approved"|"declined"; created_at:string; decided_at:string|null}; Insert: never; Update: never; Relationships: []};
+  idea_review_answers: {Row: {review_id:string; experience:Experience|null; answers:QuestionAnswer[]; updated_at:string}; Insert: never; Update: never; Relationships: []};
   idea_review_helpful: {Row: HelpfulRow; Insert: Pick<HelpfulRow, "review_id">; Update: never; Relationships: []};
   idea_samples: {Row: {idea_id:string; slug:string; summary:string; target_audience:string; development_stage:string; allow_reviews:boolean}; Insert: never; Update: never; Relationships: []};
   idea_versions: {Row: {idea_id:string;revision:number;version:number;change_kind:string;decision:string;reason:string;before_content:Json;after_content:Json;created_at:string;decision_note:string|null;decided_at:string|null}; Insert: never; Update: never; Relationships: []};
@@ -57,6 +61,13 @@ export type Database = {public: {Tables: {
   idea_editor_drafts: {Row:IdeaEditorDraftRow;Insert:Pick<IdeaEditorDraftRow,"user_id"|"draft_key"|"payload"|"base_revision"|"updated_at">;Update:Partial<Pick<IdeaEditorDraftRow,"payload"|"base_revision"|"updated_at">>;Relationships:[]};
 }; Views: {idea_community_validation: {Row:CommunityValidation;Relationships:[]}}; Functions: {
   idea_review_summary: {Args: {target_idea: string}; Returns: ReviewSummary[]};
+  idea_open_solutions: {Args: {target_ideas: string[]}; Returns: {idea_id:string; solution:string; details:string|null; content:RichDocument|null}[]};
+  open_idea_solution: {Args: {target: string}; Returns: {access:SolutionAccess; granted:boolean; request_status:"pending"|"approved"|"declined"|null; solution:string|null; details:string|null; content:RichDocument|null}[]};
+  request_idea_solution: {Args: {target: string; note: string|null}; Returns: "pending"|"approved"|"declined"};
+  decide_idea_solution_request: {Args: {target: string; approve: boolean}; Returns: undefined};
+  idea_solution_activity: {Args: {target: string}; Returns: {kind:"request"|"view"; request_id:string|null; person:string; note:string|null; status:"pending"|"approved"|"declined"|null; view_count:number|null; happened_at:string}[]};
+  save_review_answers: {Args: {target_idea: string; experience: Experience|null; answers: Json}; Returns: undefined};
+  idea_question_results: {Args: {target_idea: string}; Returns: QuestionResults|null};
   authorize_review_quality: {Args:{target_idea:string;target_review:string;reviewer:string;target_edit:number};Returns:boolean};
   claim_review_quality: {Args:{target_idea?:string;target_review?:string;reviewer?:string;target_edit?:number};Returns:{review_id:string;idea_version:number;edit_count:number;claim_token:string;attempts:number;title:string;problem:string;solution:string;good:string;improve:string}[]};
   finish_review_quality: {Args:{target_review:string;target_version:number;target_edit:number;lease:string;result:Json;model_name:string;failure?:string;http_status?:number|null;delay_seconds?:number};Returns:boolean};
