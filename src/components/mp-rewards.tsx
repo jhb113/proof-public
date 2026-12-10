@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, ShieldCheck, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { rewardTiers, tierBenefits, type RewardTier } from "@/lib/rewards";
+import { formatMp, terms, tierLabel } from "@/lib/terms";
 import "./funding.css";
 
 type Item = {id: string; title: string; description: string; kind: "coupon" | "gift_card" | "goods"; mp_price: number; stock: number | null;
@@ -38,7 +39,7 @@ export function MpRewardsMall() {
   }, [revision]);
 
   async function exchange(item: Item) {
-    if (!window.confirm(`${number.format(item.mp_price)} MP로 '${item.title}'을(를) 교환할까요? 교환 후에는 취소할 수 없습니다.`)) return;
+    if (!window.confirm(`${formatMp(item.mp_price)}로 '${item.title}'을(를) 교환할까요? 교환 후에는 취소할 수 없습니다.`)) return;
     const requestId = requestIds.current.get(item.id) ?? crypto.randomUUID();
     requestIds.current.set(item.id, requestId);
     setBusy(item.id);
@@ -55,30 +56,30 @@ export function MpRewardsMall() {
   }
 
   if (error) return <p role="alert">{error}</p>;
-  if (!mall) return <div className="proof-skeleton" role="status"><span>MP 교환소를 불러오고 있어요</span><div aria-hidden="true" /></div>;
+  if (!mall) return <div className="proof-skeleton" role="status"><span>포인트 교환소를 불러오고 있어요</span><div aria-hidden="true" /></div>;
   const status = mall.status;
   return <section className="mp-mall" aria-labelledby="mp-mall-title">
     <header className="funding-catalog-head">
-      <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" /><span><b>DEMO / 실제 교환·배송 없음</b> 교환 코드는 시연용이며 어디에서도 사용할 수 없습니다.</span></p>
-      <h1 id="mp-mall-title">MP 교환소</h1>
-      <p>평가와 Helpful로 모은 MP를 상품, 펀딩 리워드, 후원 할인으로 바꿀 수 있습니다. REP 등급이 오르면 MP의 가치와 교환 가능한 상품이 늘어납니다.</p>
+      <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" /><span><b>시연용 · 실제 교환·배송 없음</b> 교환 코드는 시연용이며 어디에서도 사용할 수 없습니다.</span></p>
+      <h1 id="mp-mall-title">포인트 교환소</h1>
+      <p>평가와 &lsquo;{terms.helpful}&rsquo;로 모은 포인트를 상품, 펀딩 리워드, 후원 할인으로 바꿀 수 있습니다. 활동 점수가 쌓여 등급이 오르면 포인트의 가치와 교환 가능한 상품이 늘어납니다. <Link href="/guide">포인트 규칙 보기</Link></p>
     </header>
 
     {status ? <dl className="mp-mall-status">
-      <div><dt>사용 가능 MP</dt><dd>{number.format(status.usable_mp)} MP</dd></div>
-      <div><dt>REP 등급</dt><dd>{status.tier}</dd></div>
-      <div><dt>후원 할인 가치</dt><dd>1 MP = {status.mp_rate}원</dd></div>
-    </dl> : <p className="info-note"><Link href="/auth/login?next=/rewards">로그인</Link>하면 보유 MP와 등급 혜택을 확인하고 교환할 수 있습니다.</p>}
+      <div><dt>사용 가능 포인트</dt><dd>{formatMp(status.usable_mp)}</dd></div>
+      <div><dt>내 등급</dt><dd>{tierLabel(status.tier)}</dd></div>
+      <div><dt>후원 할인 가치</dt><dd>1P = {status.mp_rate}원</dd></div>
+    </dl> : <p className="info-note"><Link href="/auth/login?next=/rewards">로그인</Link>하면 보유 포인트와 등급 혜택을 확인하고 교환할 수 있습니다.</p>}
 
     <section aria-labelledby="mp-tier-title" className="mp-tier-table">
-      <h2 id="mp-tier-title"><ShieldCheck size={18} aria-hidden="true" /> REP 등급 혜택</h2>
+      <h2 id="mp-tier-title"><ShieldCheck size={18} aria-hidden="true" /> 등급별 혜택</h2>
       <table>
-        <thead><tr><th scope="col">등급</th><th scope="col">필요 REP</th><th scope="col">혜택</th></tr></thead>
+        <thead><tr><th scope="col">등급</th><th scope="col">필요 활동 점수</th><th scope="col">혜택</th></tr></thead>
         <tbody>{rewardTiers.map(tier => <tr key={tier.name} aria-current={status?.tier === tier.name ? "true" : undefined}>
-          <th scope="row">{tier.name}{status?.tier === tier.name ? " (내 등급)" : ""}</th><td>{number.format(tier.minimum)}</td><td>{tierBenefits[tier.name].perks}</td>
+          <th scope="row">{tierLabel(tier.name)}{status?.tier === tier.name ? " (내 등급)" : ""}</th><td>{number.format(tier.minimum)}</td><td>{tierBenefits[tier.name].perks}</td>
         </tr>)}</tbody>
       </table>
-      <p className="funding-muted">펀딩 리워드 중 창작자가 &lsquo;평가자 전용 MP 교환&rsquo;으로 내놓은 수량은 각 펀딩 페이지에서 MP로 바로 받을 수 있습니다. <Link href="/funding">펀딩 둘러보기</Link></p>
+      <p className="funding-muted">펀딩 리워드 중 창작자가 &lsquo;평가자 전용 포인트 교환&rsquo;으로 내놓은 수량은 각 펀딩 페이지에서 포인트로 바로 받을 수 있습니다. <Link href="/funding">펀딩 둘러보기</Link></p>
     </section>
 
     <section aria-labelledby="mp-items-title">
@@ -88,17 +89,17 @@ export function MpRewardsMall() {
         const locked = status ? tierRank(status.tier) < tierRank(item.min_tier) : false;
         const short = status ? status.usable_mp < item.mp_price : false;
         return <li key={item.id} className="mp-item" data-inactive={!item.active || undefined}>
-          <span className="mp-item-kind">{kindLabels[item.kind]}{item.min_tier !== "Newcomer" ? ` · ${item.min_tier} 이상` : ""}{!item.active ? " · 비공개" : ""}</span>
+          <span className="mp-item-kind">{kindLabels[item.kind]}{item.min_tier !== "Newcomer" ? ` · ${tierLabel(item.min_tier)} 이상` : ""}{!item.active ? " · 비공개" : ""}</span>
           <h3>{item.title}</h3>
           <p>{item.description}</p>
           <footer>
-            <b>{number.format(item.mp_price)} MP</b>
+            <b>{formatMp(item.mp_price)}</b>
             <small>{left === null ? "수량 제한 없음" : left > 0 ? `남은 수량 ${left}` : "품절"}</small>
           </footer>
           <button type="button" className="stitch-button full" data-tone="primary" data-shape="pill"
             disabled={!mall.signedIn || !item.active || busy === item.id || locked || short || left === 0}
             onClick={() => void exchange(item)}>
-            {!mall.signedIn ? "로그인 후 교환" : locked ? `${item.min_tier} 등급부터` : left === 0 ? "품절" : short ? "MP 부족" : "MP로 교환"}
+            {!mall.signedIn ? "로그인 후 교환" : locked ? `${tierLabel(item.min_tier)} 등급부터` : left === 0 ? "품절" : short ? "포인트 부족" : "포인트로 교환"}
           </button>
           {mall.isOperator && <ItemForm item={item} onSaved={() => setRevision(value => value + 1)} />}
         </li>;
@@ -111,7 +112,7 @@ export function MpRewardsMall() {
       {mall.exchanges.length ? <ul className="mp-history">{mall.exchanges.map(row => <li key={row.id}>
         <div><b>{row.title}</b><small>{row.kind === "shop" ? "교환 상품" : "펀딩 리워드"} · {new Date(row.created_at).toLocaleString("ko-KR")}</small></div>
         <code>{row.code}</code>
-        <span>-{number.format(row.mp_spent)} MP</span>
+        <span>-{formatMp(row.mp_spent)}</span>
         {row.campaign_id && <Link href={`/funding/${row.campaign_id}`}>펀딩 보기</Link>}
       </li>)}</ul> : <p className="info-note">아직 교환 내역이 없습니다.</p>}
     </section>}
@@ -142,9 +143,9 @@ function ItemForm({item, onSaved}: {item?: Item; onSaved: () => void}) {
     <label>상품명<input name="title" required minLength={2} maxLength={60} defaultValue={item?.title} /></label>
     <label>설명<input name="description" required minLength={5} maxLength={300} defaultValue={item?.description} /></label>
     <label>종류<select name="kind" defaultValue={item?.kind ?? "coupon"}>{Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-    <label>필요 MP<input name="mpPrice" type="number" min={1} max={100000} required defaultValue={item?.mp_price ?? 20} /></label>
+    <label>필요 포인트<input name="mpPrice" type="number" min={1} max={100000} required defaultValue={item?.mp_price ?? 20} /></label>
     <label>수량 (비우면 제한 없음)<input name="stock" type="number" min={1} max={100000} defaultValue={item?.stock ?? undefined} /></label>
-    <label>교환 가능 등급<select name="minTier" defaultValue={item?.min_tier ?? "Newcomer"}>{rewardTiers.map(tier => <option key={tier.name}>{tier.name}</option>)}</select></label>
+    <label>교환 가능 등급<select name="minTier" defaultValue={item?.min_tier ?? "Newcomer"}>{rewardTiers.map(tier => <option key={tier.name} value={tier.name}>{tierLabel(tier.name)}</option>)}</select></label>
     <label className="check-label"><input name="active" type="checkbox" defaultChecked={item?.active ?? true} />공개</label>
     <span><button type="submit" className="stitch-button" data-tone="primary" data-shape="pill" disabled={saving}>{item ? "수정 저장" : "등록"}</button>
       {item && <button type="button" className="stitch-button" data-shape="pill" onClick={() => setOpen(false)}>닫기</button>}</span>

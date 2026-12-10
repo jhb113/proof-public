@@ -54,7 +54,7 @@ function IdeaEvidence({idea}: {idea: IdeaSummary | null}) {
       <div><dt>구매·이용 의향</dt><dd>{idea.purchasePercent === null ? "—" : idea.purchasePercent + "%"}</dd></div>
       <div><dt>창작자</dt><dd>{idea.creator}</dd></div>
     </dl>
-    <Link href={`/ideas/db-${idea.id}`}>원본 IDEA와 평가 보기 <ArrowRight size={13} aria-hidden="true" /></Link>
+    <Link href={`/ideas/db-${idea.id}`}>원본 아이디어와 평가 보기 <ArrowRight size={13} aria-hidden="true" /></Link>
   </section>;
 }
 
@@ -64,17 +64,17 @@ type CatalogResponse = {listings: Listing[]; eligible: {id: string; title: strin
 
 export function MarketCatalog() {
   const remote = useRemote<CatalogResponse>("/api/market", 0);
-  if (!remote) return <Loading label="Marketplace를 불러오고 있어요" />;
-  if (!remote.data) return <Failure title="Marketplace를 불러오지 못했습니다" message={remote.error} />;
+  if (!remote) return <Loading label="거래소를 불러오고 있어요" />;
+  if (!remote.data) return <Failure title="거래소를 불러오지 못했습니다" message={remote.error} />;
   const {listings, eligible, signedIn} = remote.data;
   return <section className="funding-catalog" aria-labelledby="market-title">
     <header className="funding-catalog-head">
-      <MockNotice><b>DEMO / 실제 거래 없음</b> 계약·결제·에스크로·권리 이전은 일어나지 않는 모의 양도입니다.</MockNotice>
-      <h1 id="market-title">Marketplace</h1>
+      <MockNotice><b>시연용 · 실제 거래 없음</b> 계약·결제·에스크로·권리 이전은 일어나지 않는 모의 양도입니다.</MockNotice>
+      <h1 id="market-title">거래소</h1>
       <p>커뮤니티 검증 우수 배지를 받은 프로젝트의 사업계획·프로토타입 같은 실행 자산을 넘겨받을 사람을 찾습니다.</p>
-      {signedIn && (eligible.length ? <div className="market-eligible">판매 등록할 수 있는 내 IDEA: {eligible.map(idea =>
+      {signedIn && (eligible.length ? <div className="market-eligible">판매 등록할 수 있는 내 아이디어: {eligible.map(idea =>
         <Link key={idea.id} className="stitch-button" data-shape="pill" href={`/marketplace/new/${idea.id}`}>{idea.title} <ArrowRight size={14} aria-hidden="true" /></Link>)}</div>
-        : <p className="funding-muted">검증 우수 배지를 받은 내 공개 IDEA가 생기면 여기에서 판매를 등록할 수 있습니다.</p>)}
+        : <p className="funding-muted">검증 우수 배지를 받은 내 공개 아이디어가 생기면 여기에서 판매를 등록할 수 있습니다.</p>)}
     </header>
     {listings.length ? <div className="funding-grid">{listings.map(listing => <article key={listing.id} className="funding-campaign-card">
       <Link href={`/marketplace/${listing.id}`} className="funding-campaign-cover" aria-label={listing.idea?.title ?? "판매 프로젝트"}>
@@ -112,9 +112,9 @@ export function MarketCreateForm({ideaId}: {ideaId: string}) {
     finally { setSaving(false); }
   }
   return <section className="funding-apply" aria-labelledby="market-new-title">
-    <Link className="back" href="/marketplace"><ArrowLeft size={15} /> Marketplace</Link>
+    <Link className="back" href="/marketplace"><ArrowLeft size={15} /> 거래소</Link>
     <h1 id="market-new-title">프로젝트 판매 등록</h1>
-    <MockNotice><b>DEMO / 실제 거래 없음</b> 판매 등록은 검증 우수 배지가 있는 자신의 공개 IDEA만 가능하며, 펀딩 모집 중에는 등록할 수 없습니다.</MockNotice>
+    <MockNotice><b>시연용 · 실제 거래 없음</b> 판매 등록은 검증 우수 배지가 있는 자신의 공개 아이디어만 가능하며, 펀딩 모집 중에는 등록할 수 없습니다.</MockNotice>
     <form className="form" onSubmit={submit}>
       <fieldset className="funding-methods"><legend>판매 방식</legend>
         {(Object.keys(saleTypeLabels) as SaleType[]).map(type => <label key={type} className="check-label">
@@ -153,7 +153,7 @@ export function MarketListingView({id}: {id: string}) {
     finally { setBusy(false); }
   }
   return <>
-    <Link className="back" href="/marketplace"><ArrowLeft size={15} /> Marketplace</Link>
+    <Link className="back" href="/marketplace"><ArrowLeft size={15} /> 거래소</Link>
     <div className="funding-detail">
       <article className="funding-detail-story">
         <StitchImage className="funding-detail-image" src={listing.idea?.image || fallbackImage} alt="" />
@@ -179,7 +179,7 @@ export function MarketListingView({id}: {id: string}) {
           onAdvance={() => void run(() => send(`/api/market/deals/${deal.id}`, "POST", {}), "다음 단계로 진행했어요.")} />}
       </article>
       <aside className="funding-detail-aside" aria-label="거래">
-        <MockNotice><b>DEMO / 실제 거래 없음</b></MockNotice>
+        <MockNotice><b>시연용 · 실제 거래 없음</b></MockNotice>
         <dl className="market-price">
           <div><dt>{listing.saleType === "timed" ? "최저 수락 가격" : listing.saleType === "buy_now" ? "즉시 구매 가격" : "희망 가격"}</dt>
             <dd>{won(listing.saleType === "timed" ? listing.reservePrice : listing.askingPrice)}</dd></div>
@@ -290,17 +290,17 @@ type ProjectsResponse = {projects: InvestorProject[]; eligible: {id: string; tit
 
 export function InvestorCatalog() {
   const remote = useRemote<ProjectsResponse>("/api/investor-projects", 0);
-  if (!remote) return <Loading label="Investor Connect를 불러오고 있어요" />;
-  if (!remote.data) return <Failure title="Investor Connect를 불러오지 못했습니다" message={remote.error} />;
+  if (!remote) return <Loading label="투자 연결을 불러오고 있어요" />;
+  if (!remote.data) return <Failure title="투자 연결을 불러오지 못했습니다" message={remote.error} />;
   const {projects, eligible, signedIn} = remote.data;
   return <section className="funding-catalog" aria-labelledby="investors-title">
     <header className="funding-catalog-head">
-      <MockNotice><b>DEMO / 실제 투자 없음</b> 지분·투자 계약·자금 이동이 없는 관심 연결 기능입니다.</MockNotice>
-      <h1 id="investors-title">Investor Connect</h1>
+      <MockNotice><b>시연용 · 실제 투자 없음</b> 지분·투자 계약·자금 이동이 없는 관심 연결 기능입니다.</MockNotice>
+      <h1 id="investors-title">투자 연결</h1>
       <p>커뮤니티 검증을 통과한 프로젝트와 투자 관심을 연결합니다. 투자자는 검증 결과를 보고 미팅을 요청합니다.</p>
-      {signedIn && (eligible.length ? <div className="market-eligible">투자자에게 소개할 수 있는 내 IDEA: {eligible.map(idea =>
+      {signedIn && (eligible.length ? <div className="market-eligible">투자자에게 소개할 수 있는 내 아이디어: {eligible.map(idea =>
         <Link key={idea.id} className="stitch-button" data-shape="pill" href={`/investors/new/${idea.id}`}>{idea.title} <ArrowRight size={14} aria-hidden="true" /></Link>)}</div>
-        : <p className="funding-muted">검증 우수 배지를 받은 내 공개 IDEA가 생기면 여기에서 투자자에게 소개할 수 있습니다.</p>)}
+        : <p className="funding-muted">검증 우수 배지를 받은 내 공개 아이디어가 생기면 여기에서 투자자에게 소개할 수 있습니다.</p>)}
     </header>
     {projects.length ? <div className="funding-grid">{projects.map(project => <article key={project.id} className="funding-campaign-card">
       <Link href={`/investors/${project.id}`} className="funding-campaign-cover" aria-label={project.idea?.title ?? "프로젝트"}>
@@ -320,7 +320,7 @@ export function InvestorCatalog() {
 export function InvestorProjectForm({ideaId}: {ideaId: string | null}) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
-  if (!ideaId) return <Failure title="소개할 IDEA를 선택해주세요" message="Investor Connect 목록에서 내 검증 우수 IDEA를 고르세요." />;
+  if (!ideaId) return <Failure title="소개할 아이디어를 선택해주세요" message="투자 연결 목록에서 내 검증 우수 아이디어를 고르세요." />;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -335,9 +335,9 @@ export function InvestorProjectForm({ideaId}: {ideaId: string | null}) {
     finally { setSaving(false); }
   }
   return <section className="funding-apply" aria-labelledby="investor-new-title">
-    <Link className="back" href="/investors"><ArrowLeft size={15} /> Investor Connect</Link>
+    <Link className="back" href="/investors"><ArrowLeft size={15} /> 투자 연결</Link>
     <h1 id="investor-new-title">투자자에게 프로젝트 소개</h1>
-    <MockNotice><b>DEMO / 실제 투자 없음</b> 지분 제공이나 투자 계약을 약속하는 기능이 아닙니다.</MockNotice>
+    <MockNotice><b>시연용 · 실제 투자 없음</b> 지분 제공이나 투자 계약을 약속하는 기능이 아닙니다.</MockNotice>
     <form className="form" onSubmit={submit}>
       <label>투자 단계<select name="stage">{investmentStages.map(stage => <option key={stage}>{stage}</option>)}</select></label>
       <label>희망 금액 (원)<input name="amount" type="number" min={1000000} required defaultValue={150000000} /></label>
@@ -382,7 +382,7 @@ export function InvestorProjectView({id}: {id: string}) {
     finally { setBusy(false); }
   }
   return <>
-    <Link className="back" href="/investors"><ArrowLeft size={15} /> Investor Connect</Link>
+    <Link className="back" href="/investors"><ArrowLeft size={15} /> 투자 연결</Link>
     <div className="funding-detail">
       <article className="funding-detail-story">
         <StitchImage className="funding-detail-image" src={project.idea?.image || fallbackImage} alt="" />
@@ -396,7 +396,7 @@ export function InvestorProjectView({id}: {id: string}) {
           .map(([title, body]) => <section key={title}><h2>{title}</h2><p className="funding-prewrap">{body}</p></section>)}
       </article>
       <aside className="funding-detail-aside" aria-label="투자 관심">
-        <MockNotice><b>DEMO / 실제 투자 없음</b></MockNotice>
+        <MockNotice><b>시연용 · 실제 투자 없음</b></MockNotice>
         <dl className="market-price">
           <div><dt>희망 금액</dt><dd>{won(project.desiredAmount)}</dd></div>
           <div><dt>팀 규모</dt><dd>{project.teamSize}명</dd></div>

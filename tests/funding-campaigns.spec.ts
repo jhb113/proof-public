@@ -127,7 +127,7 @@ test.describe("FUNDING 신청·심사·발행·모의 후원 (API fixture)", () 
     await page.getByRole("link", {name: /리워드 펀딩 신청/}).click();
     await expect(page).toHaveURL(/\/funding\/apply\?idea=db-/);
     await expect(page.getByText(/검증 우수 배지·최소 평가 인원은 신청 조건이 아닙니다/)).toBeVisible();
-    await expect(page.getByLabel("펀딩할 IDEA")).toHaveValue(idea.id);
+    await expect(page.getByLabel("펀딩할 아이디어")).toHaveValue(idea.id);
     await page.getByLabel("펀딩 제목").fill("공개 아이디어의 첫 모의 펀딩");
     await page.getByLabel("한 줄 소개").fill("운영자 심사를 거쳐 발행되는 리워드 펀딩입니다.");
     await page.getByLabel(/실행·제작 계획/).fill("설계와 시제품 제작, 소량 생산, 리워드 포장까지 단계별로 진행합니다. ".repeat(3));
@@ -183,7 +183,7 @@ test.describe("FUNDING 신청·심사·발행·모의 후원 (API fixture)", () 
     await page.getByRole("link", {name: "공개 아이디어의 첫 모의 펀딩"}).first().click();
     await page.getByRole("button", {name: /얼리버드 세트/}).click();
     const dialog = page.getByRole("dialog", {name: "모의 후원 주문서"});
-    await expect(dialog.getByText("DEMO / 실제 결제 없음").first()).toBeVisible();
+    await expect(dialog.getByText("시연용 · 실제 결제 없음").first()).toBeVisible();
     await dialog.getByRole("radio", {name: "가상 계좌이체 (DEMO)"}).check();
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button", {name: "모의 후원 예약하기"}).click();

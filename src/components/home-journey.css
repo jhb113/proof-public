@@ -1,0 +1,60 @@
+/* Home: what Proof is, the four stages, and the two ways in. Also used by the guide page. */
+.home-journey { display: grid; gap: 28px; margin-bottom: 40px; }
+
+.home-hero {
+  padding: 32px 28px;
+  border-radius: var(--stitch-radius-xl);
+  background: var(--stitch-primary-container);
+  color: var(--stitch-on-primary-container);
+}
+.home-hero-eyebrow { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--stitch-primary); }
+.home-hero h1 { margin: 0; max-width: 22ch; font-family: var(--stitch-heading); font-size: clamp(26px, 3.4vw, 38px); line-height: 1.25; color: var(--stitch-ink); word-break: keep-all; }
+.home-hero-lead { margin: 14px 0 0; max-width: 60ch; font-size: 16px; line-height: 1.65; color: var(--stitch-muted); word-break: keep-all; }
+.home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+.home-hero-actions .stitch-button { gap: 6px; }
+.home-hero-actions .stitch-button:not([data-tone]) { background: var(--stitch-surface); }
+.home-hero-guide { margin-left: 4px; font-size: 14px; font-weight: 600; color: var(--stitch-primary); text-decoration: underline; text-underline-offset: 3px; }
+.home-hero-status { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid rgb(168 51 0 / 18%); font-size: 14px; color: var(--stitch-muted); }
+.home-hero-status a { color: var(--stitch-primary); font-weight: 600; }
+
+.home-steps h2, .home-roles h2 { margin: 0 0 14px; font-family: var(--stitch-heading); font-size: 20px; color: var(--stitch-ink); }
+.home-steps ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.home-steps li {
+  position: relative; display: flex; flex-direction: column; gap: 6px;
+  padding: 18px 16px 16px; border: 1px solid var(--stitch-border); border-radius: var(--stitch-radius-lg);
+  background: var(--stitch-surface); box-shadow: var(--stitch-shadow);
+}
+/* Arrow between stages on wide screens. */
+.home-steps li:not(:last-child)::after {
+  content: "→"; position: absolute; top: 50%; right: -12px; transform: translate(50%, -50%);
+  font-size: 16px; color: var(--stitch-outline);
+}
+.home-step-number {
+  position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 999px; background: var(--stitch-high);
+  font-size: 12px; font-weight: 700; color: var(--stitch-on-primary-container);
+}
+.home-step-icon { color: var(--stitch-primary); }
+.home-steps h3 { margin: 4px 0 0; font-size: 16px; color: var(--stitch-ink); }
+.home-steps p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--stitch-muted); word-break: keep-all; }
+.home-steps .home-step-detail { font-size: 13px; color: var(--stitch-outline); }
+.home-step-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: auto; padding-top: 8px; }
+.home-step-links a { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--stitch-primary); }
+
+.home-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-roles article { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--stitch-radius-lg); background: var(--stitch-low); border: 1px solid var(--stitch-border); }
+.home-roles h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
+.home-roles h2 svg { color: var(--stitch-primary); }
+.home-roles ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.55; color: var(--stitch-muted); }
+.home-roles .stitch-button { align-self: flex-start; gap: 6px; margin-top: auto; }
+
+@media (max-width: 1023px) {
+  .home-steps ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-steps li:nth-child(2)::after { content: none; }
+}
+@media (max-width: 639px) {
+  .home-hero { padding: 24px 18px; }
+  .home-steps ol, .home-roles { grid-template-columns: 1fr; }
+  .home-steps li:not(:last-child)::after { content: "↓"; top: auto; bottom: -12px; right: 50%; transform: translate(50%, 50%); }
+  .home-steps li:nth-child(2)::after { content: "↓"; }
+}

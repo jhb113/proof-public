@@ -10,11 +10,11 @@ export type RewardTier = typeof rewardTiers[number]["name"];
 
 /** Tier benefits. Mirrors proof_private.tier_mp_rate in the database. */
 export const tierBenefits: Record<RewardTier, {mpRate: number; perks: string}> = {
-  Newcomer: {mpRate: 100, perks: "MP 할인 1 MP = 100원"},
-  Contributor: {mpRate: 110, perks: "1 MP = 110원"},
-  Skilled: {mpRate: 120, perks: "1 MP = 120원 · Skilled 전용 교환 상품"},
-  Advanced: {mpRate: 130, perks: "1 MP = 130원 · Advanced 전용 교환 상품"},
-  Master: {mpRate: 150, perks: "1 MP = 150원 · 모든 전용 교환 상품"},
+  Newcomer: {mpRate: 100, perks: "후원 할인 1P = 100원"},
+  Contributor: {mpRate: 110, perks: "1P = 110원"},
+  Skilled: {mpRate: 120, perks: "1P = 120원 · 숙련 전용 교환 상품"},
+  Advanced: {mpRate: 130, perks: "1P = 130원 · 고수 전용 교환 상품"},
+  Master: {mpRate: 150, perks: "1P = 150원 · 모든 전용 교환 상품"},
 };
 
 export function rewardTierFor(rep: number): RewardTier {

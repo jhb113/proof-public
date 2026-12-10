@@ -127,7 +127,7 @@ test('검증 전·펀딩 진행 프로젝트는 SELL 불가, 모든 Marketplace 
   }
   await page.goto('/');
   await page.getByRole('button', {name:'메뉴 열기'}).click();
-  await page.getByRole('navigation').getByRole('link', {name:'MARKETPLACE'}).click();
+  await page.getByRole('navigation').getByRole('link', {name:'거래소'}).click();
   await expect(page).toHaveURL(/marketplace$/);
   await page.goto('/marketplace/focus-timer');
   await page.screenshot({path:'test-results/marketplace-mobile.png', fullPage:true});
