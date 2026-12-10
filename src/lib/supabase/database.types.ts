@@ -8,8 +8,8 @@ import type { Experience, IdeaQuestion, QuestionAnswer, QuestionResults, Solutio
 
 type ReviewRow = ReviewInput & {id: string; idea_id: string; author_id: string; created_at: string; idea_version:number; edit_count:number; deleted_at:string|null};
 type HelpfulRow = {review_id: string; voter_id: string};
-type ReviewSummary = ReviewInput & {id: string; author: string; mine: boolean; helpful_count: number; marked: boolean; updated_at?:string; edit_count?:number; editable_until?:string; can_edit?:boolean; can_delete?:boolean};
-export type ProfileRow = {id: string; display_name: string; created_at: string; updated_at: string; bio?:string; avatar_path?:string|null; is_public?:boolean};
+type ReviewSummary = ReviewInput & {id: string; author: string; mine: boolean; helpful_count: number; marked: boolean; updated_at?:string; edit_count?:number; editable_until?:string; can_edit?:boolean; can_delete?:boolean; author_work?:string|null; creator_reply?:string|null; replied_at?:string|null; applied_at?:string|null; can_respond?:boolean};
+export type ProfileRow = {id: string; display_name: string; created_at: string; updated_at: string; bio?:string; avatar_path?:string|null; is_public?:boolean; work_label?:string|null};
 export type IdeaRow = {id: string; author_id: string; title: string; problem: string; solution: string; category: string; image_path: string; visibility: "published" | "draft"; legacy_source_id: string | null; created_at: string; updated_at: string;
   summary?:string|null; target_audience?:string|null; development_stage?:string|null; details?:string|null; evidence_url?:string|null; media_paths?:string[];
   content?:RichDocument|null; cover_path?:string|null; current_version?:number; revision?:number; deleted_at?:string|null;
@@ -33,7 +33,7 @@ export type InvestorProjectRow = {id:string; idea_id:string; owner_id:string; in
 export type InvestorInterestRow = {id:string; project_id:string; investor_id:string; organization:string; amount:number|null; message:string; status:"sent"|"meeting_requested"|"declined"; reply:string|null; created_at:string; responded_at:string|null};
 type IdeaEditorDraftRow = {user_id:string; draft_key:string; payload:Json; base_revision:number|null; updated_at:string};
 export type Database = {public: {Tables: {
-  profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public">>; Relationships: []};
+  profiles: {Row: ProfileRow; Insert: Pick<ProfileRow,"id" | "display_name">; Update: Partial<Pick<ProfileRow,"display_name" | "bio" | "avatar_path" | "is_public" | "work_label">>; Relationships: []};
   reward_rep_totals: {Row: {recipient_id:string;tier:RewardTier}; Insert:never; Update:never; Relationships:[]};
   /** Readable columns only; members see their own rows. */
   reward_events: {Row: {id:number;recipient_id:string;kind:"first_review"|"helpful"|"ai_quality"|"adjustment";state:"recorded"|"cap_pending";idea_id:string;review_id:string;requested_rep:number;requested_mp:number;rep_delta:number;pending_mp_delta:number;created_at:string}; Insert:never; Update:never; Relationships:[]};
@@ -66,6 +66,7 @@ export type Database = {public: {Tables: {
   request_idea_solution: {Args: {target: string; note: string|null}; Returns: "pending"|"approved"|"declined"};
   decide_idea_solution_request: {Args: {target: string; approve: boolean}; Returns: undefined};
   idea_solution_activity: {Args: {target: string}; Returns: {kind:"request"|"view"; request_id:string|null; person:string; note:string|null; status:"pending"|"approved"|"declined"|null; view_count:number|null; happened_at:string}[]};
+  respond_to_review: {Args: {target_review: string; reply_text: string | null; applied: boolean}; Returns: Json};
   save_review_answers: {Args: {target_idea: string; experience: Experience|null; answers: Json}; Returns: undefined};
   idea_question_results: {Args: {target_idea: string}; Returns: QuestionResults|null};
   authorize_review_quality: {Args:{target_idea:string;target_review:string;reviewer:string;target_edit:number};Returns:boolean};

@@ -25,7 +25,18 @@ export type IdeaReview = Omit<ReviewInput, "deep"> & {
   qualityAvailable?: boolean;
   /** The reader's own answers to the creator's questions; only on their own review. */
   answers?: ReviewAnswers;
+  /** What the reviewer says they do for work. Self-declared; shown only on public profiles. */
+  authorWork?: string | null;
+  /** The creator's reply, and when they marked the review as acted on. */
+  creatorReply?: string | null;
+  repliedAt?: string | null;
+  appliedAt?: string | null;
+  /** The reader is the creator and may reply. */
+  canRespond?: boolean;
 };
+
+export const replyMax = 500;
+export const workLabelLength = {min: 2, max: 30} as const;
 
 export function parseReview(input: unknown): ReviewInput | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;

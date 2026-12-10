@@ -23,6 +23,7 @@ import { CommunityValidationPanel } from "@/components/community-validation-pane
 import { IdeaStageTracker } from "@/components/idea-stage-tracker";
 import { RichIdeaContent } from "@/components/rich-idea-content";
 import { IdeaQuestions, MethodActivity, MethodLocked, QuestionResultsView } from "@/components/idea-method";
+import { ReviewResponse, WorkLabel } from "@/components/review-response";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 
@@ -367,6 +368,7 @@ export function IdeaDetail({
                 <div className="review-author">
                   <StitchAvatar name={r.author ?? (r.mine ? "나" : "평가자")} />
                   <b>{r.author ?? (r.mine ? "나" : "평가자")}</b>
+                  <WorkLabel label={r.authorWork} />
                   <StitchBadge tone="tertiary">
                     {(r.mine ?? !r.id) ? "내 평가" : "커뮤니티 평가"}{r.deep ? " · 심층" : ""}
                   </StitchBadge>
@@ -382,6 +384,7 @@ export function IdeaDetail({
                   <dt>개선할 점</dt>
                   <dd>{r.improve}</dd>
                 </dl>
+                {r.id && i.id.startsWith("db-") && (r.creatorReply || r.appliedAt || r.canRespond) && <ReviewResponse ideaId={i.id} review={r} onSaved={onRefreshReviews} />}
                 {r.quality?.status === "completed" && r.quality.total !== null && (
                   <details>
                     <summary>AI 평가 품질 {r.quality.total}/100 · {r.quality.total >= highQualityThreshold ? "고품질" : "점수 근거 보기"}</summary>

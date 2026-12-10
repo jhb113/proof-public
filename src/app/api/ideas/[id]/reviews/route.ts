@@ -45,10 +45,11 @@ export async function GET(request: NextRequest, {params}: RouteContext) {
   const mine = data.find(review => review.mine);
   const own = mine ? await context.supabase.from("idea_review_answers").select("experience,answers").eq("review_id", mine.id).maybeSingle() : null;
   const myAnswers = own?.data ? {experience: own.data.experience, answers: own.data.answers} : null;
-  return context.json({validation: metrics, validationStatus, reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,...review}) => {
+  return context.json({validation: metrics, validationStatus, reviews: data.map(({helpful_count,updated_at,edit_count,editable_until,can_edit,can_delete,author_work,creator_reply,replied_at,applied_at,can_respond,...review}) => {
     const analysis = byReview.get(review.id);
     return {
       ...review, helpfulCount:helpful_count,ideaId:id,updatedAt:updated_at,editCount:edit_count,editableUntil:editable_until,canEdit:can_edit,canDelete:can_delete,
+      authorWork:author_work ?? null,creatorReply:creator_reply ?? null,repliedAt:replied_at ?? null,appliedAt:applied_at ?? null,canRespond:can_respond ?? false,
       ...(analysis && analysis.edit_count === edit_count ? { quality: analysis, qualityAvailable: review.mine } : {}),
       ...(review.mine && myAnswers ? {answers: myAnswers} : {}),
     };
