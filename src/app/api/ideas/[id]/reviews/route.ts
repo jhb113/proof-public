@@ -98,7 +98,12 @@ async function mutate(request: NextRequest, {params}: RouteContext) {
     if (error?.code === "23505") return json({error: "이미 평가한 아이디어입니다."}, 409);
     if (error) return json({error: "평가를 저장하지 못했습니다."}, error.code === "42501" ? 403 : 503);
     if (data && !sample.data) scheduleSubmittedReviewQuality(ideaId, data.id, user.id, data.edit_count);
-    return json({saved: true}, 201);
+    // The first-review reward is written by a trigger in the same insert, so the ledger already says what was earned.
+    // A failed lookup just means no animation; the review itself is saved.
+    const earned = data ? await supabase.from("reward_events").select("state,rep_delta,pending_mp_delta")
+      .eq("review_id", data.id).eq("kind", "first_review").maybeSingle() : null;
+    const reward = earned?.data ? {rep: earned.data.rep_delta, mp: earned.data.pending_mp_delta, capped: earned.data.state === "cap_pending"} : null;
+    return json({saved: true, reward}, 201);
   }
   if (request.method === "DELETE") {
     const {data:own,error:lookupError}=await supabase.from("idea_reviews").select("id").eq("idea_id",ideaId)

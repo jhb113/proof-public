@@ -71,7 +71,7 @@ export function StitchNavigation({path, user, loading, rep, profileHref, menuOpe
           </form>
           {!loading && (user ?
             <>
-              <Link href="/dashboard" aria-label="내 대시보드" className="stitch-account" onClick={onNavigate}>
+              <Link href="/dashboard" aria-label="내 대시보드" className="stitch-account" data-reward-target onClick={onNavigate}>
                 <StitchAvatar name={user.displayName} />
                 {typeof rep === "number" ? <span className="stitch-header-rep">{terms.rep} {formatRep(rep)}</span> : <span>내 활동</span>}
               </Link>
@@ -92,7 +92,7 @@ export function StitchNavigation({path, user, loading, rep, profileHref, menuOpe
       </div>
     </header>
     {!editingIdea && <nav className="stitch-bottom-nav" aria-label="하단 메뉴">
-      {destinations.map(({href, short, icon:Icon}) => <Link key={href} href={href}
+      {destinations.map(({href, short, icon:Icon}) => <Link key={href} href={href} data-reward-target={href === "/rewards" || undefined}
         aria-current={active(href) ? "location" : undefined} onClick={onNavigate}>
         <Icon aria-hidden="true" size={19} /><span>{short}</span>
       </Link>)}
