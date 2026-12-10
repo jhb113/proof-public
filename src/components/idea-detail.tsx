@@ -21,6 +21,7 @@ import type { DatabaseIdea } from "@/lib/ideas/types";
 import type { CommunityValidation, CommunityValidationLookup } from "@/lib/ideas/community-validation";
 import { CommunityValidationPanel } from "@/components/community-validation-panel";
 import { IdeaStageTracker } from "@/components/idea-stage-tracker";
+import { demoBadgeLabel, isDemoMaker } from "@/lib/demo-accounts";
 import { RichIdeaContent } from "@/components/rich-idea-content";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 
@@ -57,6 +58,20 @@ type Props = {
   onSell: () => void;
 };
 
+/**
+ * The price evaluators said would be fair: the middle answer and the spread. Creators heading to funding need the
+ * price range more than any single number, so the median and the middle half are shown, not the average.
+ */
+function PriceRange({prices}: {prices: number[]}) {
+  const at = (q: number) => prices[Math.min(prices.length - 1, Math.max(0, Math.round((prices.length - 1) * q)))];
+  const won = (value: number) => value.toLocaleString("ko-KR") + "원";
+  return <div className="idea-price-range" aria-label="평가자가 본 적정 가격">
+    <b>평가자가 본 적정 가격</b>
+    <p><strong>{won(at(0.5))}</strong> 중간값 · 응답 {prices.length}건</p>
+    <p>절반이 {won(at(0.25))} ~ {won(at(0.75))} 사이로 답했어요.</p>
+  </div>;
+}
+
 export function IdeaDetail({
   idea: i,
   reviews,
@@ -91,7 +106,9 @@ export function IdeaDetail({
   const alreadyReviewed = reviews.some(review => review.mine ?? !review.id);
   const story = "problem" in i && "solution" in i && typeof i.problem === "string" && typeof i.solution === "string"
     ? {problem:i.problem, solution:i.solution} : null;
-  const statusLabel = demoMetrics ? "체험 검증" : communityValidation?.status === "reverification" ? "재검증 중" :
+  const demoCase = isDemoMaker(i.authorId);
+  const priced = reviews.map(review => review.price).filter(price => price > 0).sort((a, b) => a - b);
+  const statusLabel = demoMetrics ? "체험 검증" : demoCase ? "시연 사례" : communityValidation?.status === "reverification" ? "재검증 중" :
     communityValidation?.status === "criteria_met" ? "검증 기준 충족" : communityValidation ? "검증 진행 중" : "커뮤니티 검증";
   return (
     <div className="idea-workspace stitch-idea-detail">
@@ -108,7 +125,7 @@ export function IdeaDetail({
       </div>
       {controls}
       {!demoMetrics && !i.sample && validationStatus !== "unavailable" &&
-        <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} />}
+        <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} demo={demoCase} />}
       <div className="stitch-detail-grid">
         <header className="idea-heading stitch-detail-intro">
           <div className="idea-byline">
@@ -119,7 +136,7 @@ export function IdeaDetail({
             </div>
           </div>
           <h1>{i.title}</h1>
-          {communityValidation?.badge_awarded && <p className="validated-badge"><ShieldCheck size={15} aria-hidden="true" /> 커뮤니티 검증 우수 · v{communityValidation.idea_version}</p>}
+          {communityValidation?.badge_awarded && <p className="validated-badge" data-demo={demoCase || undefined}><ShieldCheck size={15} aria-hidden="true" /> {demoCase ? demoBadgeLabel : "커뮤니티 검증 우수"} · v{communityValidation.idea_version}</p>}
           {(i.summary || i.sample?.summary) ? <p>{i.summary || i.sample?.summary}</p> : !story && <p>{i.description}</p>}
           <figure className="idea-concept">
             <StitchImage
@@ -243,7 +260,8 @@ export function IdeaDetail({
           </div></> : i.visibility === "draft" ? <p className="info-note">공개 후 검증 지표를 확인할 수 있습니다.</p> :
             i.sample && !communityValidation && validationStatus !== "unavailable" ?
               <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
-              <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} />}
+              <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} demo={demoCase} />}
+          {!demoMetrics && priced.length >= 3 && <PriceRange prices={priced} />}
           {i.sample && !!i.evaluations && <dl className="stitch-detail-practice">
             <div><dt>체험 평가</dt><dd>{i.evaluations}건</dd></div>
             <div><dt>긍정 평가율</dt><dd>{i.positive}%</dd></div>

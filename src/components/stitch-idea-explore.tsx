@@ -42,6 +42,7 @@ const sortChoices = [
 const number = new Intl.NumberFormat("ko-KR", {maximumFractionDigits:2});
 const isDatabase = (idea: Idea): idea is DatabaseIdea => "source" in idea && idea.source === "database";
 const isSample = (idea: Idea) => isDatabase(idea) && Boolean(idea.sample);
+const isDemo = (idea: Idea) => isDatabase(idea) && cardStatus(idea).stage === "demo";
 const detailHref = (idea: Idea) => "/ideas/" + idea.id;
 const reviewHref = (idea: Idea) => detailHref(idea) + "#idea-validation";
 
@@ -95,8 +96,8 @@ function Spotlight({idea, liked, onLike, Title}: {idea: Idea; liked: boolean; on
         <StitchImage src={idea.image} alt="" fetchPriority="high"/>
       </Link>
       <div className="stitch-spotlight-tags">
-        <span className="stitch-spotlight-label">{isSample(idea) ? "샘플 프로젝트" : "주목할 아이디어"}</span>
-        {live && !isSample(idea) && <IdeaStageChip status={cardStatus(idea)}/>}
+        <span className="stitch-spotlight-label">{isSample(idea) ? "샘플 프로젝트" : isDemo(idea) ? "시연 사례" : "주목할 아이디어"}</span>
+        {live && !isSample(idea) && cardStatus(idea).chip !== "시연 사례" && <IdeaStageChip status={cardStatus(idea)}/>}
         {!live && <StitchBadge>데모</StitchBadge>}
       </div>
     </div>
@@ -124,7 +125,8 @@ export function StitchIdeaExplore({
   const Title = intro ? "h2" : "h1";
   const filtering = Boolean(query) || category !== "전체" || staged;
   const newest = (items: Idea[]) => [...items].sort((a,b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? ""))[0];
-  const featured = !filtering && ideas.length ? newest(ideas.filter(idea => !isSample(idea))) ?? newest(ideas) : undefined;
+  const featured = !filtering && ideas.length
+    ? newest(ideas.filter(idea => !isSample(idea) && !isDemo(idea))) ?? newest(ideas.filter(idea => !isSample(idea))) ?? newest(ideas) : undefined;
   const cards = ideas.filter(idea => idea.id !== featured?.id);
   const recent = (recentReviewIds ?? []).slice(0,3).flatMap(id => {
     const match = ideas.find(idea => idea.id === id);

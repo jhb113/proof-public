@@ -1,5 +1,6 @@
 "use client";
 
+import { demoBadgeLabel, isDemoMaker } from "@/lib/demo-accounts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -45,10 +46,11 @@ function Loading({label}: {label: string}) {
 function Failure({title, message}: {title: string; message?: string}) {
   return <div className="empty stitch-empty-state"><h2>{title}</h2>{message && <p>{message}</p>}</div>;
 }
-function IdeaEvidence({idea}: {idea: IdeaSummary | null}) {
+function IdeaEvidence({idea, demo}: {idea: IdeaSummary | null; demo: boolean}) {
   if (!idea) return null;
-  return <section className="funding-validation-report" data-met="true" aria-label="커뮤니티 검증">
-    <h2><ShieldCheck size={18} aria-hidden="true" /> 커뮤니티 검증 우수 · v{idea.version}</h2>
+  return <section className="funding-validation-report" data-met={!demo} aria-label="커뮤니티 검증">
+    <h2><ShieldCheck size={18} aria-hidden="true" /> {demo ? demoBadgeLabel : "커뮤니티 검증 우수"} · v{idea.version}</h2>
+    {demo && <p className="funding-muted">시연 사례예요. 시연 평가자가 남긴 평가라 실제 커뮤니티 검증이 아니에요.</p>}
     <dl className="funding-validation-metrics">
       <div><dt>유효 평가자</dt><dd>{idea.reviewers}명</dd></div>
       <div><dt>구매·이용 의향</dt><dd>{idea.purchasePercent === null ? "—" : idea.purchasePercent + "%"}</dd></div>
@@ -79,7 +81,7 @@ export function MarketCatalog() {
     {listings.length ? <div className="funding-grid">{listings.map(listing => <article key={listing.id} className="funding-campaign-card">
       <Link href={`/marketplace/${listing.id}`} className="funding-campaign-cover" aria-label={listing.idea?.title ?? "판매 프로젝트"}>
         <StitchImage src={listing.idea?.image || fallbackImage} alt="" />
-        <span><StitchBadge tone={listing.status === "active" ? "tertiary" : "neutral"}>{listingStatusLabels[listing.status]}</StitchBadge><StitchBadge tone="primary">검증 우수</StitchBadge></span>
+        <span><StitchBadge tone={listing.status === "active" ? "tertiary" : "neutral"}>{listingStatusLabels[listing.status]}</StitchBadge>{isDemoMaker(listing.sellerId) ? <StitchBadge tone="neutral">{demoBadgeLabel}</StitchBadge> : <StitchBadge tone="primary">검증 우수</StitchBadge>}</span>
       </Link>
       <div>
         <p className="funding-campaign-maker">{listing.idea?.category} · {listing.idea?.creator}</p>
@@ -162,7 +164,7 @@ export function MarketListingView({id}: {id: string}) {
           <h1>{listing.idea?.title ?? "판매 프로젝트"}</h1>
           <p className="funding-detail-summary">{listing.idea?.summary}</p>
         </header>
-        <IdeaEvidence idea={listing.idea} />
+        <IdeaEvidence idea={listing.idea} demo={isDemoMaker(listing.sellerId)} />
         <section><h2>프로젝트 단계</h2><p>{listing.stage}</p></section>
         <section><h2>수익 모델</h2><p className="funding-prewrap">{listing.businessModel}</p></section>
         <section><h2>진행 상황</h2><p className="funding-prewrap">{listing.progress}</p></section>
@@ -305,7 +307,7 @@ export function InvestorCatalog() {
     {projects.length ? <div className="funding-grid">{projects.map(project => <article key={project.id} className="funding-campaign-card">
       <Link href={`/investors/${project.id}`} className="funding-campaign-cover" aria-label={project.idea?.title ?? "프로젝트"}>
         <StitchImage src={project.idea?.image || fallbackImage} alt="" />
-        <span><StitchBadge tone="tertiary">{project.investmentStage}</StitchBadge><StitchBadge tone="primary">검증 우수</StitchBadge></span>
+        <span><StitchBadge tone="tertiary">{project.investmentStage}</StitchBadge>{isDemoMaker(project.ownerId) ? <StitchBadge tone="neutral">{demoBadgeLabel}</StitchBadge> : <StitchBadge tone="primary">검증 우수</StitchBadge>}</span>
       </Link>
       <div>
         <p className="funding-campaign-maker">{project.idea?.category} · 팀 {project.teamSize}명</p>
@@ -391,7 +393,7 @@ export function InvestorProjectView({id}: {id: string}) {
           <h1>{project.idea?.title ?? "프로젝트"}</h1>
           <p className="funding-detail-summary">{project.idea?.summary}</p>
         </header>
-        <IdeaEvidence idea={project.idea} />
+        <IdeaEvidence idea={project.idea} demo={isDemoMaker(project.ownerId)} />
         {([["시장과 고객", project.market], ["수익 모델", project.businessModel], ["진행 상황", project.progress], ["팀", project.team], ["자금 사용 계획", project.useOfFunds]] as const)
           .map(([title, body]) => <section key={title}><h2>{title}</h2><p className="funding-prewrap">{body}</p></section>)}
       </article>

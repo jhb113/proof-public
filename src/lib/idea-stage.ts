@@ -1,5 +1,6 @@
 import type { CommunityValidation } from "@/lib/ideas/community-validation";
 import { rewardRules } from "@/lib/terms";
+import { demoBadgeLabel, isDemoMaker } from "@/lib/demo-accounts";
 
 /**
  * Where one idea stands in the four-stage journey, worked out from its community validation row.
@@ -23,7 +24,11 @@ export function ideaStage(visibility: "published" | "draft" | undefined, v: Comm
   const badgeDetail = (): string => {
     if (badge) return "배지 받음";
     if (rechecking) return "다시 집계하는 중";
-    if (!enough) return `구매 의향 ${minIntent}% 이상 필요`;
+    if (!enough) {
+      const intent = v?.purchase_percent;
+      if (intent === null || intent === undefined) return `구매 의향 ${minIntent}% 이상 필요`;
+      return intent >= minIntent ? `구매 의향 ${intent}% · 충족` : `구매 의향 ${intent}% / ${minIntent}%`;
+    }
     switch (v?.reason) {
       case "positive_intent_below_target": return `구매 의향 ${v.purchase_percent ?? 0}% / ${minIntent}%`;
       case "quality_unscored": return `AI 채점 ${v.scored_reviews}/${v.reviewers}건`;
@@ -57,17 +62,19 @@ export function ideaStage(visibility: "published" | "draft" | undefined, v: Comm
 
 /**
  * What an idea card shows at a glance. The dot meter carries the usual "collecting reviews" state on its own,
- * so a chip appears only where dots can't say it: validated, checking, sample, draft, deleted.
+ * so a chip appears only where dots can't say it: validated, checking, sample, draft, deleted, demo.
+ * A demo idea (made by the seeded demo accounts) is a worked example: it carries no seats and stays out of the live flow.
  */
-export type CardStage = "sample" | "draft" | "deleted" | "collecting" | "checking" | "validated";
+export type CardStage = "sample" | "draft" | "deleted" | "demo" | "collecting" | "checking" | "validated";
 export type CardStatus = { stage: CardStage; chip?: string; meter?: { value: number; max: number; label: string } };
 
 export function cardStatus(idea: {
-  sample?: unknown; visibility?: "published" | "draft"; deletedAt?: string; validated?: boolean; validationReviewers?: number;
+  sample?: unknown; visibility?: "published" | "draft"; deletedAt?: string; validated?: boolean; validationReviewers?: number; authorId?: string;
 }): CardStatus {
   if (idea.sample) return { stage: "sample", chip: "샘플 프로젝트" };
   if (idea.deletedAt) return { stage: "deleted", chip: "삭제 요청" };
   if (idea.visibility === "draft") return { stage: "draft", chip: "초안" };
+  if (isDemoMaker(idea.authorId)) return { stage: "demo", chip: idea.validated ? demoBadgeLabel : "시연 사례" };
   if (idea.validated) return { stage: "validated", chip: "검증 완료" };
   const reviewers = idea.validationReviewers;
   if (reviewers === undefined) return { stage: "collecting" };
@@ -79,7 +86,7 @@ export function cardStatus(idea: {
     meter: { value: reviewers, max: minReviewers, label: `검증 배지까지 평가자 ${reviewers}/${minReviewers}명` } };
 }
 
-/** Which step of the home page's flow strip an idea is in. Samples, drafts and deleted ideas are not part of the flow. */
+/** Which step of the home page's flow strip an idea is in. Samples, demo cases, drafts and deleted ideas are not part of the flow. */
 export type FlowStage = "collecting" | "validated";
 export const flowStages: readonly FlowStage[] = ["collecting", "validated"];
 

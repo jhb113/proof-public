@@ -34,6 +34,7 @@
 .idea-stage-tracker li[data-state="current"] small { color: var(--stage-fg); font-weight: 600; }
 .idea-stage-tracker li[data-state="held"] { color: var(--stage-fg); border: 1px dashed var(--stage-fg); }
 
+.idea-stage-demo { margin: 0; padding: 8px 12px; border-radius: var(--stitch-radius-md, 12px); background: var(--stitch-low); font-size: 13px; color: var(--stitch-muted); word-break: keep-all; }
 .idea-stage-next { margin: 0; font-size: 14px; font-weight: 600; color: var(--stitch-ink); word-break: keep-all; }
 
 @media (max-width: 767px) {

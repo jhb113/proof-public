@@ -1,5 +1,6 @@
 "use client";
 
+import { demoBadgeLabel, isDemoMaker } from "@/lib/demo-accounts";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -110,7 +111,7 @@ function FundingCard({campaign}: {campaign: FundingCampaign}) {
   return <article className="funding-campaign-card">
     <Link href={`/funding/${campaign.id}`} className="funding-campaign-cover" aria-label={campaign.title}>
       <StitchImage src={campaign.idea?.image || fallbackImage} alt="" />
-      <span><StatusBadge campaign={campaign} />{left !== null && left > 0 && <StitchBadge>D-{left}</StitchBadge>}{campaign.idea?.validated && <StitchBadge tone="primary">검증 우수</StitchBadge>}</span>
+      <span><StatusBadge campaign={campaign} />{left !== null && left > 0 && <StitchBadge>D-{left}</StitchBadge>}{campaign.idea?.validated && (isDemoMaker(campaign.creatorId) ? <StitchBadge tone="neutral">{demoBadgeLabel}</StitchBadge> : <StitchBadge tone="primary">검증 우수</StitchBadge>)}</span>
     </Link>
     <div>
       <p className="funding-campaign-maker">{campaign.idea?.category ?? "펀딩"} · {campaign.creator}</p>
@@ -187,7 +188,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <p className="funding-campaign-maker"><StitchAvatar name={campaign.creator} /> {campaign.creator}
             {campaign.idea ? <> · <Link href={`/ideas/db-${campaign.ideaId}`}>원본 아이디어 보기</Link></> : null}</p>
         </header>
-        <ValidationReport ideaId={campaign.ideaId} validation={validation ?? null} highlights={highlights ?? []} />
+        <ValidationReport ideaId={campaign.ideaId} validation={validation ?? null} highlights={highlights ?? []} demo={isDemoMaker(campaign.creatorId)} />
         <section aria-labelledby="funding-plan-title"><h2 id="funding-plan-title">실행·제작 계획</h2><p className="funding-prewrap">{campaign.plan}</p></section>
         <section aria-labelledby="funding-schedule-title"><h2 id="funding-schedule-title">제작·리워드 제공 일정</h2><p className="funding-prewrap">{campaign.schedule}</p>
           <p className="funding-fact">최초 약속 리워드 제공 예정일 <b>{dateText(campaign.rewardDeliveryDate)}</b></p></section>
@@ -263,16 +264,16 @@ export function FundingCampaignView({id}: {id: string}) {
 }
 
 /** Community evidence for the source IDEA: the differentiator backers read before pledging. */
-function ValidationReport({ideaId, validation, highlights}: {ideaId: string; validation: CommunityValidation | null; highlights: ReviewHighlight[]}) {
+function ValidationReport({ideaId, validation, highlights, demo}: {ideaId: string; validation: CommunityValidation | null; highlights: ReviewHighlight[]; demo: boolean}) {
   if (!validation || validation.status === "sample_excluded") return null;
   const met = validation.status === "criteria_met";
   return <section aria-labelledby="funding-validation-title" className="funding-validation-report" data-met={met}>
     <h2 id="funding-validation-title"><ShieldCheck size={18} aria-hidden="true" /> 커뮤니티 검증 리포트</h2>
-    <p className="funding-muted">펀딩 전에 원본 아이디어의 현재 버전(v{validation.idea_version})이 받은 커뮤니티 평가입니다.</p>
+    <p className="funding-muted">{demo ? `시연 사례예요. 원본 아이디어(v${validation.idea_version})의 평가는 시연 평가자가 남긴 예시라 실제 커뮤니티 검증이 아니에요.` : `펀딩 전에 원본 아이디어의 현재 버전(v${validation.idea_version})이 받은 커뮤니티 평가입니다.`}</p>
     <dl className="funding-validation-metrics">
       <div><dt>유효 평가자</dt><dd>{validation.reviewers}명</dd></div>
       <div><dt>구매·이용 의향</dt><dd>{validation.purchase_percent === null ? "응답 없음" : validation.purchase_percent + "%"}</dd></div>
-      <div><dt>검증 상태</dt><dd>{met ? "검증 기준 충족" : validation.status === "collecting_reviews" ? "평가 수집 중" : validation.status === "reverification" ? "재검증 중" : "기준 미달"}</dd></div>
+      <div><dt>검증 상태</dt><dd>{met ? (demo ? demoBadgeLabel : "검증 기준 충족") : validation.status === "collecting_reviews" ? "평가 수집 중" : validation.status === "reverification" ? "재검증 중" : "기준 미달"}</dd></div>
     </dl>
     {highlights.length > 0 && <ul className="funding-validation-feedback">{highlights.map(review => <li key={review.id}>
       <p><b>좋은 점</b> {review.good}</p>

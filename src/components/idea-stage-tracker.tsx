@@ -19,10 +19,12 @@ const tone = (stage: IdeaStage) =>
   stage.key === "next" ? "validated" : "collecting";
 
 /** Shows which of the four stages this idea is in and what it still needs. */
-export function IdeaStageTracker({ visibility, validation, loading }: {
+export function IdeaStageTracker({ visibility, validation, loading, demo = false }: {
   visibility?: "published" | "draft";
   validation: CommunityValidation | null | undefined;
   loading?: boolean;
+  /** A seeded demo case: the steps are real, but the reviews behind them came from demo accounts. */
+  demo?: boolean;
 }) {
   const { stages, next } = ideaStage(visibility, validation);
   return (
@@ -44,6 +46,7 @@ export function IdeaStageTracker({ visibility, validation, loading }: {
         ))}
       </ol>
       <p className="idea-stage-next" role="status">{loading ? "검증 현황을 불러오고 있어요." : next}</p>
+      {demo && <p className="idea-stage-demo">시연 사례예요. 시연 평가자의 평가로 진행한 예시라 실제 커뮤니티 검증이 아니에요.</p>}
     </section>
   );
 }
