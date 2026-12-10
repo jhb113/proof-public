@@ -1,16 +1,51 @@
 import type { FormEventHandler } from "react";
 import { Button } from "@/components/ui/button";
 import { needs, purchaseIntents, type IdeaReview } from "@/lib/ideas/reviews";
+import { answerNoteMax, experienceLabels, experienceLevels, type IdeaQuestion } from "@/lib/ideas/questions";
 
-export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, setDeepEvaluation, onSubmit}: {
+export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, setDeepEvaluation, onSubmit, askExperience = false, questions = []}: {
   editingReview: IdeaReview | null;
   deepEvaluation: boolean;
   reviewSaving: boolean;
   setDeepEvaluation: (value: boolean) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
+  /** Ask whether the reader has met the problem (database ideas). */
+  askExperience?: boolean;
+  /** The creator's questions for the current version. */
+  questions?: IdeaQuestion[];
 }) {
+  const previous = editingReview?.answers;
+  const answerFor = (index: number) => previous?.answers.find(answer => answer.question === index);
   return (
     <form className="form stitch-review-form" onSubmit={onSubmit}>
+      {askExperience && <fieldset className="evaluation-question">
+        <legend>이 문제, 겪어본 적 있나요? <small>선택</small></legend>
+        <div className="evaluation-options">
+          {experienceLevels.map(level => (
+            <label key={level}>
+              <input type="radio" name="experience" value={level} defaultChecked={previous?.experience === level} />
+              <span>{experienceLabels[level]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>}
+      {questions.map((question, index) => (
+        <fieldset className="evaluation-question review-creator-question" key={index}>
+          <legend><small>창작자의 질문 {index + 1}</small>{question.text}</legend>
+          {question.options.length > 0 && <div className="evaluation-options">
+            {question.options.map((option, choice) => (
+              <label key={option}>
+                <input type="radio" name={`answer-${index}`} value={choice} defaultChecked={answerFor(index)?.choice === choice} />
+                <span>{option}</span>
+              </label>
+            ))}
+          </div>}
+          <input name={`answer-note-${index}`} maxLength={answerNoteMax} defaultValue={answerFor(index)?.note ?? ""}
+            aria-label={`질문 ${index + 1}에 대한 ${question.options.length ? "이유" : "답"}`}
+            placeholder={question.options.length ? "이유 한 줄 (선택)" : "한 줄로 답해 주세요"} />
+        </fieldset>
+      ))}
+      {questions.length > 0 && <p className="muted">질문에 답하면 다른 평가자들의 답이 어떻게 나뉘었는지 볼 수 있어요. 답하지 않은 질문은 건너뛰어도 돼요.</p>}
       <fieldset className="evaluation-question">
         <legend>이 아이디어가 필요하다고 생각하나요?</legend>
         <div className="evaluation-options">

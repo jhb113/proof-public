@@ -89,3 +89,55 @@ test("an idea is written in thinking order and its method can be held back (UI f
   await page.getByRole("button", {name: "열람 요청하기"}).click();
   await expect(page.getByText("열람을 요청했어요.")).toBeVisible();
 });
+test("a reviewer answers the creator's questions and then sees how answers split (UI fixture)", async ({page}) => {
+  const state = await installBackendFixture(page);
+  await page.goto("/ideas/new");
+  await page.getByLabel("아이디어 이름").fill(base.title);
+  await page.getByLabel("한 줄 소개").fill("물 줄 때를 불빛으로 알려주는 받침");
+  await page.getByLabel("대상 사용자").fill("식물을 처음 키우는 1인 가구");
+  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요.");
+  await page.getByLabel("내가 생각한 방법").fill(base.solution);
+  await page.getByRole("button", {name: "질문 추가"}).click();
+  await page.getByRole("textbox", {name: /^질문 1/}).fill(questions[0].text);
+  await page.getByLabel("선택지").fill(questions[0].options.join("\n"));
+  await page.getByRole("button", {name: "아이디어 공개하기"}).click();
+  await expect(page.getByRole("link", {name: "아이디어 수정", exact: true})).toBeVisible();
+  const id = state.ideas[0].id;
+
+  state.user = {id: "22222222-2222-4222-8222-222222222222", displayName: "다른 사용자"};
+  let posted: Record<string, unknown> | null = null;
+  const reviews: Record<string, unknown>[] = [];
+  await page.route("**/api/ideas/*/reviews", async route => {
+    if (route.request().method() === "GET") return route.fulfill({json: {reviews}});
+    posted = route.request().postDataJSON();
+    const {answers, ...review} = posted as {answers: unknown};
+    reviews.push({...review, id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", ideaId: id, author: "다른 사용자", mine: true, helpfulCount: 0, marked: false, canEdit: true, canDelete: true, answers});
+    return route.fulfill({status: 201, json: {saved: true}});
+  });
+  await page.route("**/api/ideas/*/questions", route => route.fulfill({json: {results: posted
+    ? {locked: false, respondents: 3, experience: {often: 2, sometimes: 1, never: 0}, questions: [{question: 0, text: questions[0].text, options: questions[0].options, counts: [1, 2, 0], answered: 3, notes: []}]}
+    : {locked: true, respondents: 2}}}));
+
+  await page.goto(`/ideas/${id}`);
+  await expect(page.getByText("2명이 답했어요.")).toBeVisible();
+  await page.getByRole("button", {name: "아이디어 평가하기"}).click();
+  await page.getByRole("radio", {name: "자주 겪어요"}).check();
+  const form = page.locator(".stitch-review-form");
+  await form.getByRole("radio", {name: "받침형이면"}).check();
+  await page.getByLabel("질문 1에 대한 이유").fill("화분을 바꾸기는 번거로워요");
+  await page.getByRole("radio", {name: "필요함", exact: true}).check();
+  await form.locator('input[name="purchase"]').first().check();
+  await page.getByLabel("적절한 가격 (원)").fill("25000");
+  await page.getByLabel("좋은 점").fill("지금 쓰는 화분을 그대로 쓸 수 있어 좋아요.");
+  await page.getByLabel("개선할 점").fill("불빛이 밤에 거슬리지 않으면 좋겠어요.");
+  await page.getByRole("button", {name: "평가 제출하기"}).click();
+
+  const results = page.getByRole("region", {name: "질문 응답 결과"});
+  await expect(results).toContainText("평가자 3명의 답");
+  await expect(results).toContainText("67% · 2명");
+  expect(posted).toMatchObject({answers: {experience: "often", answers: [{question: 0, choice: 1, note: "화분을 바꾸기는 번거로워요"}]}});
+
+  await page.getByRole("button", {name: "평가 수정", exact: true}).click();
+  await expect(page.getByRole("radio", {name: "자주 겪어요"})).toBeChecked();
+  await expect(page.getByLabel("질문 1에 대한 이유")).toHaveValue("화분을 바꾸기는 번거로워요");
+});

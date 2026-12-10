@@ -5,7 +5,7 @@ import { Eye, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useIdeaBackend } from "@/components/idea-backend-provider";
-import { solutionAccessLabels, type IdeaQuestion, type SolutionAccess } from "@/lib/ideas/questions";
+import { experienceLabels, experienceLevels, solutionAccessLabels, type IdeaQuestion, type QuestionResults, type SolutionAccess } from "@/lib/ideas/questions";
 
 type RequestStatus = "pending" | "approved" | "declined";
 
@@ -150,5 +150,68 @@ export function MethodActivity({ideaId, access}: {ideaId: string; access: Soluti
         ))}</ul>
       </details>}
     </section>
+  );
+}
+
+/**
+ * How reviewers answered the creator's questions. Readers see it after they review;
+ * until then the database returns only how many have answered.
+ */
+export function QuestionResultsView({ideaId, refresh, owner}: {ideaId: string; refresh: string; owner: boolean}) {
+  const [results, setResults] = useState<QuestionResults | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/ideas/${ideaId}/questions`, {cache: "no-store"}).then(async response => {
+      const body = await response.json().catch(() => ({}));
+      if (active && response.ok && body.results) setResults(body.results);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [ideaId, refresh]);
+  if (!results) return null;
+  if (results.locked) return (
+    <p className="question-results-locked">
+      <Lock size={14} aria-hidden="true" />
+      {results.respondents > 0 ? `${results.respondents}명이 답했어요. ` : ""}평가를 남기면 다른 사람들의 답이 어떻게 나뉘었는지 볼 수 있어요.
+    </p>
+  );
+  const total = experienceLevels.reduce((sum, level) => sum + (results.experience[level] ?? 0), 0);
+  return (
+    <section className="question-results" aria-label="질문 응답 결과">
+      <h3>평가자 {results.respondents}명의 답</h3>
+      {total > 0 && <div className="question-result">
+        <b>이 문제, 겪어본 적 있나요?</b>
+        <ResultBars labels={experienceLevels.map(level => experienceLabels[level])} counts={experienceLevels.map(level => results.experience[level] ?? 0)} total={total} />
+      </div>}
+      {results.questions.map(question => (
+        <div className="question-result" key={question.question}>
+          <b>Q{question.question + 1}. {question.text}</b>
+          {question.options.length > 0
+            ? <ResultBars labels={question.options} counts={question.counts} total={question.counts.reduce((sum, count) => sum + count, 0)} />
+            : <small>자유 답변 {question.answered}개</small>}
+          {owner && question.notes.length > 0 && <details>
+            <summary>남긴 말 {question.notes.length}개 · 창작자에게만 보여요</summary>
+            <ul>{question.notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
+          </details>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ResultBars({labels, counts, total}: {labels: string[]; counts: number[]; total: number}) {
+  return (
+    <ul className="result-bars">
+      {labels.map((label, index) => {
+        const count = counts[index] ?? 0;
+        const share = total ? Math.round(count / total * 100) : 0;
+        return (
+          <li key={label}>
+            <span>{label}</span>
+            <span className="result-bar" aria-hidden="true"><i style={{width: `${share}%`}} /></span>
+            <span>{share}% · {count}명</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
