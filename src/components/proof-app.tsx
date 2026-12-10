@@ -86,7 +86,7 @@ import { formatMp, formatRep, tierLabel } from "@/lib/terms";
 import { HomeTop } from "@/components/home-top";
 import { RewardBurst, celebrateReward, type EarnedReward } from "@/components/reward-burst";
 import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "@/components/idea-card-status";
-import { cardStatus } from "@/lib/idea-stage";
+import { cardStatus, flowStage, flowStages, type FlowStage } from "@/lib/idea-stage";
 import { ServiceGuide } from"@/components/service-guide";
 import "./editorial.css";
 import "./stitch-system.css";
@@ -320,6 +320,7 @@ export function ProofApp() {
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("전체");
+  const [stage, setStage] = useState<FlowStage | null>(null);
   const [sort, setSort] = useState("추천순");
   const [ideaSort, setIdeaSort] = useState("인기순");
   const [mobile, setMobile] = useState(false);
@@ -394,6 +395,7 @@ export function ProofApp() {
       const requested = params.get("category");
       setQuery(params.get("q") ?? "");
       setCategory(categories.find(item => item === requested) ?? "전체");
+      setStage(flowStages.find(item => item === params.get("stage")) ?? null);
     };
     queueMicrotask(readFilters);
     window.addEventListener("popstate", readFilters);
@@ -788,7 +790,8 @@ export function ProofApp() {
   } else if (path === "/ideas" || path === "/") {
     // Home is the ideas page: the flow strip and points goal sit above the list.
     const list = allIdeas
-      .filter(idea => (isDatabaseIdea(idea) ? idea.visibility === "published" && !idea.deletedAt : demoMode) && match(idea))
+      .filter(idea => (isDatabaseIdea(idea) ? idea.visibility === "published" && !idea.deletedAt : demoMode) && match(idea)
+        && (!stage || (isDatabaseIdea(idea) && flowStage(idea) === stage)))
       .sort((a, b) =>
         ideaSort === "최신순"
           ? (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")
@@ -811,8 +814,9 @@ export function ProofApp() {
       onSort={setIdeaSort}
       onLike={like}
       onRetry={() => void backend.reload()}
-      onReset={() => {setQuery(""); setCategory("전체");}}
-      intro={demoMode ? undefined : <HomeTop ideas={backend.ideas} signedIn={Boolean(backend.user)} />}
+      onReset={() => {setQuery(""); setCategory("전체"); setStage(null);}}
+      staged={Boolean(stage)}
+      intro={demoMode ? undefined : <HomeTop ideas={backend.ideas} signedIn={Boolean(backend.user)} stage={stage} onStage={setStage} />}
     />;
   } else if (path === "/funding") {
     const funds = fundings

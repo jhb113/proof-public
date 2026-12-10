@@ -1,8 +1,10 @@
 /* Home: one line of identity, the points goal for members, and the flow with live counts. */
-.home-top { display: grid; gap: 14px; margin-bottom: 28px; }
-.home-top-title { margin: 0; font-family: var(--stitch-heading); font-size: clamp(22px, 3vw, 30px); line-height: 1.3; color: var(--stitch-ink); }
+/* The list below follows straight on: the explore column's own 40px gap is more than this block needs. */
+.home-top { display: grid; grid-template-areas: "title" "goal" "flow"; gap: 12px; margin-bottom: -16px; }
+.home-top-title { grid-area: title; margin: 0; font-family: var(--stitch-heading); font-size: clamp(22px, 3vw, 30px); line-height: 1.3; color: var(--stitch-ink); }
 
 .home-goal {
+  grid-area: goal;
   display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "points bar target" "hint hint hint";
   align-items: center; gap: 6px 12px; padding: 14px 16px; border-radius: var(--stitch-radius-lg);
   background: var(--stitch-primary-container); color: var(--stitch-on-primary-container); text-decoration: none;
@@ -14,20 +16,36 @@
 .home-goal-target { grid-area: target; display: inline-flex; align-items: center; gap: 4px; justify-self: end; font-size: 14px; font-weight: 700; color: var(--stitch-primary); }
 .home-goal-hint { grid-area: hint; font-size: 13px; color: var(--stitch-muted); }
 
-.home-flow { display: flex; align-items: stretch; gap: 6px; }
-.home-flow a {
+.home-flow { grid-area: flow; display: flex; align-items: stretch; gap: 6px; }
+.home-flow :is(a, button) {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 8px 10px;
-  border-radius: var(--stitch-radius-lg); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  border: 0; border-radius: var(--stitch-radius-lg); font: inherit; font-size: 13px; font-weight: 600;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: box-shadow var(--stitch-state, 150ms), transform var(--stitch-state, 150ms);
 }
+.home-flow button:hover { transform: translateY(-1px); }
+/* The pressed step is the filter in force: a solid ring in the step's own colour. */
+.home-flow button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
 .home-flow b { font-family: var(--stitch-heading); font-size: 20px; }
 .home-flow [data-step="collecting"] { background: var(--stitch-primary-container); color: var(--stitch-primary); }
 .home-flow [data-step="validated"] { background: #e3f3ea; color: #1d6b45; }
 .home-flow [data-step="locked"] { border: 1.5px dashed var(--stitch-border); color: var(--stitch-muted); }
 .home-flow-arrow { align-self: center; flex: none; color: var(--stitch-outline); }
 
+/* Wide screens: the goal and the flow share one row instead of each stretching across the page. */
+@media (min-width: 900px) {
+  .home-top { grid-template-columns: minmax(300px, 400px) 1fr; grid-template-areas: "title title" "goal flow"; align-items: stretch; }
+  .home-top:not(:has(.home-goal)) { grid-template-columns: auto minmax(0, 640px); grid-template-areas: "title flow"; justify-content: space-between; align-items: center; }
+  .home-goal { padding: 10px 16px; }
+}
+
 @media (max-width: 639px) {
+  .home-top { gap: 10px; margin-bottom: -20px; }
   .home-flow { gap: 2px; }
-  .home-flow a { flex-direction: column; gap: 0; min-height: 64px; padding: 6px; font-size: 12px; }
+  .home-flow :is(a, button) { flex-direction: column; gap: 0; min-height: 64px; padding: 6px; font-size: 12px; }
   .home-flow [data-step="locked"] svg:last-of-type { display: none; }
   .home-flow-arrow { width: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-flow button:hover { transform: none; }
 }

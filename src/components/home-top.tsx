@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Award, ChevronRight, Gift, HandHeart, Lock, MessageSquareText } from "lucide-react";
-import { flowCounts } from "@/lib/idea-stage";
+import { flowCounts, type FlowStage } from "@/lib/idea-stage";
 import { pointsGoal, type GoalItem } from "@/lib/points-goal";
 import { formatMp } from "@/lib/terms";
 import "./home-top.css";
@@ -12,9 +12,14 @@ type MallResponse = { status: { usable_mp: number; tier: string } | null; items:
 
 /**
  * Top of the home page. No manual: one line saying what Proof is, the flow drawn with live counts,
- * and for members the next reward their points are heading toward.
+ * and for members the next reward their points are heading toward. Pressing a step filters the list below to it.
  */
-export function HomeTop({ ideas, signedIn }: { ideas: Parameters<typeof flowCounts>[0]; signedIn: boolean }) {
+export function HomeTop({ ideas, signedIn, stage, onStage }: {
+  ideas: Parameters<typeof flowCounts>[0];
+  signedIn: boolean;
+  stage: FlowStage | null;
+  onStage: (stage: FlowStage | null) => void;
+}) {
   const counts = flowCounts(ideas);
   const [mall, setMall] = useState<MallResponse | null>(null);
   useEffect(() => {
@@ -27,6 +32,11 @@ export function HomeTop({ ideas, signedIn }: { ideas: Parameters<typeof flowCoun
     return () => abort.abort();
   }, [signedIn]);
   const goal = signedIn && mall?.status ? pointsGoal(mall.status.usable_mp, mall.status.tier, mall.items ?? []) : null;
+
+  const step = (key: FlowStage) => ({
+    type: "button" as const, "data-step": key, "aria-pressed": stage === key,
+    onClick: () => onStage(stage === key ? null : key),
+  });
 
   return <div className="home-top">
     <h1 className="home-top-title">아이디어를 함께 검증하는 곳</h1>
@@ -46,13 +56,13 @@ export function HomeTop({ ideas, signedIn }: { ideas: Parameters<typeof flowCoun
     </Link>}
 
     <nav className="home-flow" aria-label="아이디어 흐름">
-      <Link href="/ideas" data-step="collecting">
+      <button {...step("collecting")}>
         <MessageSquareText size={18} aria-hidden="true" /><b>{counts.collecting}</b><span>평가 중</span>
-      </Link>
+      </button>
       <ChevronRight className="home-flow-arrow" size={18} aria-hidden="true" />
-      <Link href="/ideas" data-step="validated">
+      <button {...step("validated")}>
         <Award size={18} aria-hidden="true" /><b>{counts.validated}</b><span>검증 완료</span>
-      </Link>
+      </button>
       <ChevronRight className="home-flow-arrow" size={18} aria-hidden="true" />
       <Link href="/funding" data-step="locked">
         <HandHeart size={18} aria-hidden="true" /><Lock size={14} aria-hidden="true" /><span>펀딩 준비 중</span>

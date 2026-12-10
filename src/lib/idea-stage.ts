@@ -79,12 +79,21 @@ export function cardStatus(idea: {
     meter: { value: reviewers, max: minReviewers, label: `검증 배지까지 평가자 ${reviewers}/${minReviewers}명` } };
 }
 
-/** Counts for the home page's flow strip. Samples, drafts and deleted ideas are not part of the flow. */
+/** Which step of the home page's flow strip an idea is in. Samples, drafts and deleted ideas are not part of the flow. */
+export type FlowStage = "collecting" | "validated";
+export const flowStages: readonly FlowStage[] = ["collecting", "validated"];
+
+export function flowStage(idea: Parameters<typeof cardStatus>[0]): FlowStage | null {
+  const stage = cardStatus(idea).stage;
+  if (stage === "collecting" || stage === "checking") return "collecting";
+  return stage === "validated" ? "validated" : null;
+}
+
 export function flowCounts(ideas: Parameters<typeof cardStatus>[0][]) {
   let collecting = 0, validated = 0;
   for (const idea of ideas) {
-    const stage = cardStatus(idea).stage;
-    if (stage === "collecting" || stage === "checking") collecting++;
+    const stage = flowStage(idea);
+    if (stage === "collecting") collecting++;
     else if (stage === "validated") validated++;
   }
   return { collecting, validated };
