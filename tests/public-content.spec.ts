@@ -88,11 +88,24 @@ test.describe("공개 DB 화면", () => {
     await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
   });
 
-  test("비어 있는 공개 목록과 준비 중인 거래 경로에 예시 콘텐츠가 없다", async ({ page }) => {
-    await installBackendFixture(page,null);
-    await page.goto("/ideas");
-    await expect(page.getByText("아직 공개된 아이디어가 없습니다",{exact:true})).toBeVisible();
-    for (const path of ["/funding","/marketplace/focus-timer","/marketplace/focus-timer/offers","/investors"]) {
+  test("빈 공개 목록과 이전 데모 경로에 예시 콘텐츠가 노출되지 않는다", async ({ page }) => {
+    await installBackendFixture(page, null);
+    await page.route("**/api/funding", route => route.fulfill({json:{configured:true, ready:true, campaigns:[]}}));
+    await page.route("**/api/market", route => route.fulfill({json:{listings:[], eligible:[], signedIn:false, viewerId:null}}));
+    await page.route("**/api/investor-projects", route => route.fulfill({json:{projects:[], eligible:[], signedIn:false, viewerId:null}}));
+
+    for (const [path, heading] of [
+      ["/ideas", "아직 공개된 아이디어가 없습니다"],
+      ["/funding", "공개된 펀딩이 아직 없습니다"],
+      ["/marketplace", "판매 중인 프로젝트가 없습니다"],
+      ["/investors", "소개 중인 프로젝트가 없습니다"],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByText(heading, {exact:true})).toBeVisible();
+      await expect(page.locator(".project-card, .funding-campaign-card, [data-stitch-idea-card]")).toHaveCount(0);
+    }
+
+    for (const path of ["/marketplace/focus-timer", "/marketplace/focus-timer/offers"]) {
       await page.goto(path);
       await expect(page.getByText(/준비 중입니다/)).toBeVisible();
       await expect(page.locator(".project-card")).toHaveCount(0);
