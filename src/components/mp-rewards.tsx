@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, ShieldCheck, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { rewardTiers, tierBenefits, type RewardTier } from "@/lib/rewards";
-import { formatMp, terms, tierLabel } from "@/lib/terms";
+import { formatMp, tierLabel } from "@/lib/terms";
 import "./funding.css";
 
 type Item = {id: string; title: string; description: string; kind: "coupon" | "gift_card" | "goods"; mp_price: number; stock: number | null;
