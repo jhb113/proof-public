@@ -368,6 +368,10 @@
 }
 
 /* The validated green from the idea cards; the doubled class outranks the detail page's paragraph colour. */
+.stitch-idea-detail .validated-badge.validated-badge[data-demo] { background: var(--stitch-low); color: var(--stitch-muted); }
+.stitch-idea-detail .idea-price-range { display: grid; gap: 2px; margin-top: 12px; padding: 12px 14px; border-radius: var(--stitch-radius-md, 12px); background: var(--stitch-low); font-size: 13px; color: var(--stitch-muted); }
+.stitch-idea-detail .idea-price-range b { color: var(--stitch-ink); font-size: 14px; }
+.stitch-idea-detail .idea-price-range strong { color: var(--stitch-ink); font-size: 18px; margin-right: 4px; }
 .stitch-idea-detail .validated-badge.validated-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 12px; border-radius: 999px; background: #e3f3ea; color: #1d6b45; font-size: 13px; font-weight: 700; }
 
 /* A method the creator chose not to show to everyone, and the creator's view of who opened it. */
