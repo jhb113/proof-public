@@ -81,7 +81,7 @@ export function validateIdeaInput(value: unknown): {data: IdeaInput; error?: nev
   if ("workaround" in input) {
     const workaround = text("workaround");
     if (workaround && (workaround.length < workaroundLength.min || workaround.length > workaroundLength.max))
-      return {error: `지금의 대안은 ${workaroundLength.min}~${workaroundLength.max.toLocaleString("ko-KR")}자로 입력해주세요.`};
+      return {error: `현재 쓰는 방법은 ${workaroundLength.min}~${workaroundLength.max.toLocaleString("ko-KR")}자로 입력해주세요.`};
     extra.workaround = workaround || null;
   }
   if ("questions" in input) {

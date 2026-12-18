@@ -59,8 +59,8 @@ test("DB 편집·삭제와 로그아웃은 기존 proof-v1 원문을 변경하�
   await page.getByLabel("아이디어 이름").fill(valid.title);
   await page.getByLabel("한 줄 소개").fill("공유 공간을 위한 집중 도구");
   await page.getByLabel("대상 사용자").fill("공유 공간에서 일하는 사람");
-  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill(valid.problem);
-  await page.getByLabel("내가 생각한 방법").fill(valid.solution);
+  await page.getByLabel("해결하려는 문제").fill(valid.problem);
+  await page.getByLabel("제안하는 해결 방법").fill(valid.solution);
   await page.getByRole("button",{name:"아이디어 공개하기"}).click();
   await expect(page.getByRole("link",{name:"아이디어 수정",exact:true})).toBeVisible();
   const id=state.ideas[0].id;

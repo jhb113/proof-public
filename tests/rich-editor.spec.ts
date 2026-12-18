@@ -11,12 +11,12 @@ async function completeBasics(page: Page, title = "이미지 순서가 유지되
   await page.getByLabel("아이디어 이름").fill(title);
   await page.getByLabel("한 줄 소개").fill("필요한 모듈을 순서대로 조합하는 작업 도구");
   await page.getByLabel("대상 사용자").fill("작업 공간을 자주 바꾸는 개인 사용자");
-  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("작업 도구가 흩어져 매번 배치를 다시 해야 하는 불편이 있습니다.");
-  await page.getByLabel("내가 생각한 방법").fill("자석식 모듈을 원하는 순서로 연결해 작업 환경을 빠르게 구성합니다.");
+  await page.getByLabel("해결하려는 문제").fill("작업 도구가 흩어져 매번 배치를 다시 해야 하는 불편이 있습니다.");
+  await page.getByLabel("제안하는 해결 방법").fill("자석식 모듈을 원하는 순서로 연결해 작업 환경을 빠르게 구성합니다.");
 }
 
 async function uploadBodyImage(page: Page, name: string, expectedCount: number) {
-  await page.getByLabel("본문 이미지 선택").setInputFiles({name,mimeType:"image/png",buffer:png});
+  await page.getByLabel("본문 이미지 선택", {exact:true}).setInputFiles({name,mimeType:"image/png",buffer:png});
   await expect(page.locator(".idea-editor-image")).toHaveCount(expectedCount);
   await expect(page.locator(".idea-editor-upload-overlay")).toHaveCount(0);
 }
@@ -147,7 +147,7 @@ test("자동 임시 저장은 새로고침 뒤 사용자가 선택해 복원한�
   await page.goto("/ideas/new");
   await page.getByLabel("아이디어 이름").fill("새로고침 뒤 복원할 임시 아이디어");
   await page.locator(".idea-editor-content").fill("새로고침 뒤에도 복원할 자유 상세 내용");
-  await expect(page.getByRole("status").filter({hasText:"내 계정에 자동 임시 저장했습니다"})).toBeVisible({timeout:5000});
+  await expect(page.getByRole("status").filter({hasText:"계정에 임시 저장했어요"})).toBeVisible({timeout:5000});
   expect(state.drafts.new).toBeTruthy();
 
   await page.reload();
@@ -155,7 +155,7 @@ test("자동 임시 저장은 새로고침 뒤 사용자가 선택해 복원한�
   await page.getByRole("button",{name:"임시 저장본 불러오기"}).click();
   await expect(page.getByLabel("아이디어 이름")).toHaveValue("새로고침 뒤 복원할 임시 아이디어");
   await expect(page.locator(".idea-editor-content")).toContainText("새로고침 뒤에도 복원할 자유 상세 내용");
-  await expect(page.getByRole("status").filter({hasText:"임시 저장본을 불러왔습니다"})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"임시 저장본을 불러왔어요"})).toBeVisible();
 });
 
 test("데스크톱 서식·링크·목록·표와 undo/redo가 저장 JSON에 유지된다 (UI fixture, Supabase/RLS 아님)", async ({page}) => {
@@ -210,7 +210,7 @@ test("모바일 이미지 업로드 실패 재시도와 크기·정렬 편집이
   await page.goto("/ideas/new");
   await completeBasics(page,"모바일 이미지 편집이 쉬운 프로젝트");
   await page.locator(".idea-editor-content").fill("모바일에서도 유지되어야 하는 상세 설명");
-  await page.getByLabel("본문 이미지 선택").setInputFiles({name:"mobile-product.png",mimeType:"image/png",buffer:png});
+  await page.getByLabel("본문 이미지 선택", {exact:true}).setInputFiles({name:"mobile-product.png",mimeType:"image/png",buffer:png});
   await expect(page.getByText("테스트용 일시적 업로드 오류",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"다시 시도",exact:true}).click();
   await expect(page.locator(".idea-editor-upload-overlay")).toHaveCount(0);

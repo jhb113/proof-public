@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Gift, ShieldCheck, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { rewardTiers, tierBenefits, type RewardTier } from "@/lib/rewards";
-import { formatMp, terms, tierLabel } from "@/lib/terms";
+import { formatMp, tierLabel } from "@/lib/terms";
 import "./funding.css";
 
 type Item = {id: string; title: string; description: string; kind: "coupon" | "gift_card" | "goods"; mp_price: number; stock: number | null;
@@ -60,15 +60,15 @@ export function MpRewardsMall() {
   const status = mall.status;
   return <section className="mp-mall" aria-labelledby="mp-mall-title">
     <header className="funding-catalog-head">
-      <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" /><span><b>시연용 · 실제 교환·배송 없음</b> 교환 코드는 시연용이며 어디에서도 사용할 수 없습니다.</span></p>
+      <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" /><span><b>시연용 · 실제 교환·배송 없음</b> 교환 코드는 체험용입니다.</span></p>
       <h1 id="mp-mall-title">포인트 교환소</h1>
-      <p>평가와 &lsquo;{terms.helpful}&rsquo;로 모은 포인트를 상품, 펀딩 리워드, 후원 할인으로 바꿀 수 있습니다. 활동 점수가 쌓여 등급이 오르면 포인트의 가치와 교환 가능한 상품이 늘어납니다. <Link href="/guide">포인트 규칙 보기</Link></p>
+      <p>모은 포인트로 시연용 상품을 교환하거나 모의 후원에서 할인받을 수 있어요. 등급에 따라 교환할 수 있는 상품과 후원 할인 금액이 달라요. <Link href="/guide">포인트 규칙 보기</Link></p>
     </header>
 
     {status ? <dl className="mp-mall-status">
       <div><dt>사용 가능 포인트</dt><dd>{formatMp(status.usable_mp)}</dd></div>
       <div><dt>내 등급</dt><dd>{tierLabel(status.tier)}</dd></div>
-      <div><dt>후원 할인 가치</dt><dd>1P = {status.mp_rate}원</dd></div>
+      <div><dt>모의 후원에서 1P당 할인 금액</dt><dd>1P = {status.mp_rate}원</dd></div>
     </dl> : <p className="info-note"><Link href="/auth/login?next=/rewards">로그인</Link>하면 보유 포인트와 등급 혜택을 확인하고 교환할 수 있습니다.</p>}
 
     <section aria-labelledby="mp-tier-title" className="mp-tier-table">
@@ -79,7 +79,7 @@ export function MpRewardsMall() {
           <th scope="row">{tierLabel(tier.name)}{status?.tier === tier.name ? " (내 등급)" : ""}</th><td>{number.format(tier.minimum)}</td><td>{tierBenefits[tier.name].perks}</td>
         </tr>)}</tbody>
       </table>
-      <p className="funding-muted">펀딩 리워드 중 창작자가 &lsquo;평가자 전용 포인트 교환&rsquo;으로 내놓은 수량은 각 펀딩 페이지에서 포인트로 바로 받을 수 있습니다. <Link href="/funding">펀딩 둘러보기</Link></p>
+      <p className="funding-muted">평가자 전용 리워드는 해당 펀딩 페이지에서 포인트로 교환할 수 있어요. <Link href="/funding">펀딩 둘러보기</Link></p>
     </section>
 
     <section aria-labelledby="mp-items-title">
