@@ -23,6 +23,9 @@ import { CommunityValidationPanel } from "@/components/community-validation-pane
 import { IdeaStageTracker } from "@/components/idea-stage-tracker";
 import { demoBadgeLabel, isDemoMaker } from "@/lib/demo-accounts";
 import { RichIdeaContent } from "@/components/rich-idea-content";
+import { IdeaQuestions, MethodActivity, MethodLocked, QuestionResultsView } from "@/components/idea-method";
+import { ReviewResponse, WorkLabel } from "@/components/review-response";
+import { useIdeaBackend } from "@/components/idea-backend-provider";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 
 import { tierFor, seededReview } from "@/lib/reputation";
@@ -99,6 +102,7 @@ export function IdeaDetail({
   onBuild,
   onSell,
 }: Props) {
+  const viewerId = useIdeaBackend().user?.id;
   const conditions = demoMetrics ? getDemoIdeaConditions(i) : [];
   const completed = conditions.filter((c) => c.complete).length;
   const remaining = conditions.filter((c) => !c.complete);
@@ -108,6 +112,8 @@ export function IdeaDetail({
     ? {problem:i.problem, solution:i.solution} : null;
   const demoCase = isDemoMaker(i.authorId);
   const priced = reviews.map(review => review.price).filter(price => price > 0).sort((a, b) => a - b);
+  const locked = Boolean(i.solutionLocked);
+  const owner = Boolean(viewerId && i.authorId === viewerId);
   const statusLabel = demoMetrics ? "체험 검증" : demoCase ? "시연 사례" : communityValidation?.status === "reverification" ? "재검증 중" :
     communityValidation?.status === "criteria_met" ? "검증 기준 충족" : communityValidation ? "검증 진행 중" : "커뮤니티 검증";
   return (
@@ -341,12 +347,22 @@ export function IdeaDetail({
         <section className="idea-about stitch-detail-story">
           {story ? <>
             <div className="stitch-story-block">
-              <span>PROBLEM</span><h2>해결하려는 문제</h2><p>{story.problem}</p>
+              <span>SCENE</span><h2>이런 장면에서 불편해요</h2><p>{story.problem}</p>
             </div>
+            {i.workaround && <div className="stitch-story-block">
+              <span>NOW</span><h2>지금은 이렇게 버텨요</h2><p>{i.workaround}</p>
+            </div>}
             <div className="stitch-story-block">
-              <span>SOLUTION</span><h2>제안하는 해결 방법</h2><p>{story.solution}</p>
+              <span>METHOD</span><h2>이렇게 풀어보려 해요</h2>
+              {locked && i.id ? <MethodLocked ideaId={i.id} access={i.solutionAccess ?? "public"} request={i.solutionRequest} /> : <p>{story.solution}</p>}
             </div>
+            {i.questions && i.questions.length > 0 && <div className="stitch-story-block">
+              <span>QUESTIONS</span><h2>창작자가 묻고 싶은 것</h2>
+              <IdeaQuestions questions={i.questions} />
+{i.id.startsWith("db-") && <QuestionResultsView ideaId={i.id} owner={owner} refresh={reviews.map(review => `${review.id}:${review.editCount ?? 0}`).join(",")} />}
+            </div>}
           </> : <div className="stitch-story-block"><h2>어떤 아이디어인가요?</h2><p>{i.description}</p></div>}
+          {owner && i.id && i.solutionAccess && <MethodActivity ideaId={i.id} access={i.solutionAccess} />}
             {(i.targetAudience || i.sample?.targetAudience || i.developmentStage || i.sample?.developmentStage) && <dl className="stitch-story-facts">
               {(i.targetAudience || i.sample?.targetAudience) && <div><dt>대상 사용자</dt><dd>{i.targetAudience || i.sample?.targetAudience}</dd></div>}
               {(i.developmentStage || i.sample?.developmentStage) && <div><dt>개발 단계 · 작성자 자가 신고</dt><dd>{i.developmentStage || i.sample?.developmentStage}</dd></div>}
@@ -370,6 +386,7 @@ export function IdeaDetail({
                 <div className="review-author">
                   <StitchAvatar name={r.author ?? (r.mine ? "나" : "평가자")} />
                   <b>{r.author ?? (r.mine ? "나" : "평가자")}</b>
+                  <WorkLabel label={r.authorWork} />
                   <StitchBadge tone="tertiary">
                     {(r.mine ?? !r.id) ? "내 평가" : "커뮤니티 평가"}{r.deep ? " · 심층" : ""}
                   </StitchBadge>
@@ -385,6 +402,7 @@ export function IdeaDetail({
                   <dt>개선할 점</dt>
                   <dd>{r.improve}</dd>
                 </dl>
+                {r.id && i.id.startsWith("db-") && (r.creatorReply || r.appliedAt || r.canRespond) && <ReviewResponse ideaId={i.id} review={r} onSaved={onRefreshReviews} />}
                 {r.quality?.status === "completed" && r.quality.total !== null && (
                   <details>
                     <summary>AI 평가 품질 {r.quality.total}/100 · {r.quality.total >= highQualityThreshold ? "고품질" : "점수 근거 보기"}</summary>

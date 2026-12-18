@@ -8,7 +8,7 @@ import { RewardLedgerPanel } from "@/components/reward-ledger-panel";
 import type { RewardSummary, RewardTier } from "@/lib/rewards";
 import "./stitch-account.css";
 
-type ProfileData = {profile:{id:string; name:string; bio:string; avatar?:string; isPublic:boolean; reputationTier:RewardTier|null};
+type ProfileData = {profile:{id:string; name:string; bio:string; workLabel?:string|null; avatar?:string; isPublic:boolean; reputationTier:RewardTier|null};
   ideas:{id:string;title:string}[]; reviews:{id:string;idea_id:string;good:string}[];
   owner:boolean; email?:string; confirmed?:boolean; deletion?:{status:string;requested_at:string} | null; rewards?:RewardSummary|null};
 
@@ -39,7 +39,7 @@ export function AccountProfile({id}:{id:string}) {
   function save(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form=new FormData(event.currentTarget);
-    void send("/api/profile/me",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.get("name"),bio:form.get("bio"),isPublic:form.has("isPublic")})},"프로필을 저장했습니다.");
+    void send("/api/profile/me",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.get("name"),bio:form.get("bio"),workLabel:String(form.get("workLabel") ?? "").trim() || null,isPublic:form.has("isPublic")})},"프로필을 저장했습니다.");
   }
   if (!data) return <section className="backend-shell panel backend-state stitch-profile-state"><h1>평가자 프로필</h1>{error ? <p role="alert">{error}</p>:<p role="status">프로필을 불러오는 중입니다.</p>}{id==="me" && error && <Link href="/auth/login?next=%2Fprofile%2Fme">로그인</Link>}</section>;
   return <div className="backend-shell stitch-account-page">
@@ -49,7 +49,7 @@ export function AccountProfile({id}:{id:string}) {
       </div>
       <div className="stitch-profile-copy">
         <span className="stitch-profile-kicker">COMMUNITY PROFILE</span>
-        <h1>{data.profile.name}</h1><p>{data.profile.bio || "아이디어와 평가 활동을 통해 커뮤니티에 참여하고 있습니다."}</p>
+        <h1>{data.profile.name}</h1>{data.profile.workLabel && <span className="stitch-profile-work" title="본인이 직접 적은 현업이에요.">현업 · {data.profile.workLabel}</span>}<p>{data.profile.bio || "아이디어와 평가 활동을 통해 커뮤니티에 참여하고 있습니다."}</p>
         {!data.owner && data.profile.reputationTier && <span className="stitch-profile-tier">평가자 등급 · {data.profile.reputationTier}</span>}
       </div>
     </header>
@@ -59,6 +59,8 @@ export function AccountProfile({id}:{id:string}) {
       <form className="form" key={revision} onSubmit={save}>
         <label>닉네임<input name="name" required minLength={2} maxLength={50} defaultValue={data.profile.name} /><small>닉네임은 30일에 한 번 변경할 수 있습니다.</small></label>
         <label>자기소개<textarea name="bio" maxLength={500} defaultValue={data.profile.bio} /></label>
+        <label>현업 소개 <em>선택</em><input name="workLabel" minLength={2} maxLength={30} defaultValue={data.profile.workLabel ?? ""} placeholder="예: 카페 운영 6년, 제조업 품질관리" />
+          <small>지금 하는 일을 적으면 평가 옆에 &lsquo;현업&rsquo; 표시가 붙어요. 직접 적은 내용이라 확인된 경력은 아니에요. 프로필을 공개했을 때만 보여요.</small></label>
         <label className="check-label"><input name="isPublic" type="checkbox" defaultChecked={data.profile.isPublic} />공개 프로필</label>
         <Button type="submit" disabled={busy || !data.confirmed}>프로필 저장</Button>
       </form>

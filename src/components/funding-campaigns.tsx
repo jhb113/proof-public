@@ -610,7 +610,8 @@ export function FundingReviewQueue() {
 type VersionRequest = {ideaId: string; revision: number; version: number; changeKind: string; reason: string; createdAt: string; author: string;
   changes: {field: string; before: string; after: string}[]};
 const versionFieldLabels: Record<string, string> = {title: "제목", category: "카테고리", summary: "한 줄 소개", problem: "해결하려는 문제",
-  solution: "해결 방법", target_audience: "대상 사용자", development_stage: "개발 단계", details: "상세 설명", evidence_url: "근거 링크"};
+  solution: "해결 방법", target_audience: "대상 사용자", development_stage: "개발 단계", details: "상세 설명", evidence_url: "근거 링크",
+  workaround: "지금의 대안", questions: "평가자에게 묻는 질문"};
 
 /** Material IDEA edits wait here until an operator applies them as a new version. */
 function IdeaVersionQueue() {
