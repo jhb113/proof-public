@@ -103,11 +103,11 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
       <aside className="auth-intro">
         <div className="backend-heading">
           <span className="eyebrow">PROOF ACCOUNT</span>
-          <h1>{mode === "login" ? "Proof에 로그인" : "Proof 회원가입"}</h1>
+          <h1>{mode === "login" ? "아이디어의 다음 장면을 이어가세요" : "발견한 문제를 세상과 나눠보세요"}</h1>
           <p>
             {mode === "login"
-              ? "로그인하면 저장한 초안과 내 평가를 볼 수 있어요."
-              : "계정을 만들고 아이디어를 올리거나 다른 아이디어에 의견을 남겨 보세요."}
+              ? "작성 중인 아이디어와 평가 활동을 한곳에서 이어갈 수 있습니다."
+              : "계정을 만들면 아이디어의 작성자 정보가 안전하게 연결되고, 커뮤니티 평가를 받을 수 있습니다."}
           </p>
         </div>
         <ul className="auth-benefits" aria-label="계정으로 할 수 있는 일">
@@ -143,7 +143,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
             <div className="auth-form-heading">
               <span>{mode === "login" ? "로그인" : "회원가입"}</span>
               <h2>{mode === "login" ? "Proof 계정으로 계속하기" : "Proof 계정 만들기"}</h2>
-              <p>{mode === "login" ? "가입할 때 사용한 이메일을 입력해 주세요." : "프로필에 표시할 이름과 로그인 정보를 입력해주세요."}</p>
+              <p>{mode === "login" ? "가입한 이메일과 비밀번호를 입력해주세요." : "프로필에 표시할 이름과 로그인 정보를 입력해주세요."}</p>
             </div>
             {mode === "signup" && (
               <label>

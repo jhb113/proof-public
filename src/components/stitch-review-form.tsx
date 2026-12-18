@@ -45,7 +45,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
             placeholder={question.options.length ? "이유 한 줄 (선택)" : "한 줄로 답해 주세요"} />
         </fieldset>
       ))}
-      {questions.length > 0 && <p className="muted">답하고 싶은 질문을 골라 주세요. 답변을 남긴 질문은 다른 평가자의 응답도 볼 수 있어요.</p>}
+      {questions.length > 0 && <p className="muted">질문에 답하면 다른 평가자들의 답이 어떻게 나뉘었는지 볼 수 있어요. 답하지 않은 질문은 건너뛰어도 돼요.</p>}
       <fieldset className="evaluation-question">
         <legend>이 아이디어가 필요하다고 생각하나요?</legend>
         <div className="evaluation-options">
@@ -98,8 +98,8 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
       </label>
       <p className="muted">
         {deepEvaluation
-          ? "좋은 점과 개선할 점을 각각 50자 이상 적어 주세요."
-          : "좋은 점과 개선할 점을 각각 10자 이상 적어 주세요."}
+          ? "좋은 점과 개선할 점을 각각 50자 이상 작성해주세요. 심층 평가 수에 반영됩니다."
+          : "짧고 솔직한 의견도 좋아요. 일반 평가는 평가자 수와 비율에 반영됩니다."}
       </p>
       <label>
         좋은 점
@@ -129,7 +129,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
           }
         />
       </label>
-      <p className="info-note">AI 품질 분석을 사용하는 경우, 평가 내용과 아이디어의 제목·문제·해결 방법이 분석을 위해 Google Gemini로 전송됩니다. 품질 점수가 75점 이상이면 활동 점수 10점과 포인트 10P가 추가로 적립됩니다.</p>
+      <p className="info-note">AI 품질 분석이 켜져 있으면 제출한 평가 내용(아이디어 제목·문제·해결 방법 포함)이 점수 산정을 위해 Google Gemini로 전송됩니다. 75점 이상이면 활동 점수 +10·포인트 +10P가 추가로 적립됩니다.</p>
       <Button data-slot="button" type="submit" disabled={reviewSaving}>
         평가 제출하기
       </Button>

@@ -173,11 +173,11 @@ export function StitchIdeaExplore({
           {recent.length > 0 ? <ul>{recent.map(idea => <li key={idea.id}>
             <Link href={reviewHref(idea)}>{idea.title}</Link>
             <span>{idea.creator} · {number.format(idea.evaluations)}건 평가</span>
-          </li>)}</ul> : <p>{loading ? "평가 활동을 불러오고 있어요." : "최근에 올라온 평가가 없어요."}</p>}
+          </li>)}</ul> : <p>{loading ? "평가 활동을 불러오고 있어요." : "현재 표시할 최근 평가 활동이 없어요."}</p>}
         </section>
         <section className="stitch-creator-journey" aria-label="아이디어 등록 안내">
-          <h2>아이디어 올리기</h2>
-          <p>해결하고 싶은 문제를 소개하고 다른 사람의 의견을 받아 보세요.</p>
+          <h2>내 아이디어, 어떻게 시작할까요?</h2>
+          <p>해결하고 싶은 문제와 방법을 소개해 보세요. 커뮤니티의 평가를 읽고 아이디어를 다듬을 수 있어요.</p>
           <Link className="stitch-explore-button stitch-explore-primary" href="/ideas/new">아이디어 등록 <ArrowRight size={16}/></Link>
         </section>
       </aside>

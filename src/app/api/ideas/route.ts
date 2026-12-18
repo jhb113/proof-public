@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
       // Lets cards stop advertising the first-review reward on ideas this user already reviewed.
       user ? context.supabase.from("idea_reviews").select("idea_id").eq("author_id", user.id).limit(1000) : null,
     ]);
-    if (error) return context.json({configured:true,ideas:[],error:"아이디어 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요."},503);
+    if (error) return context.json({configured:true,ideas:[],error:"IDEA 데이터를 조회하지 못했습니다. 서버 연결과 DB 마이그레이션을 확인해주세요."},503);
     const recentReviewIds = recent.error ? null : [...new Set(recent.data.map(row => `db-${row.idea_id}`))];
     const reviewedIdeaIds = !mine || mine.error ? null : [...new Set(mine.data.map(row => `db-${row.idea_id}`))];
     return context.json({configured:true,ideas:await withReviewMetrics(context, (data ?? []).map(toIdea)),recentReviewIds,reviewedIdeaIds});
@@ -43,9 +43,9 @@ export async function POST(request: NextRequest) {
     if (key && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) return context.json({error:"등록 요청 식별자를 확인해주세요."},400);
     const {data:id,error:writeError} = await context.supabase.rpc("write_idea_v2",{target:null,expected_revision:null,
       input:{...input, ...(key ? {client_request_id:key} : {})} as unknown as Json,change_kind:"minor",reason:"최초 등록"});
-    if (writeError || !id) return context.json({error:"아이디어를 저장하지 못했어요. 입력한 내용을 확인한 뒤 다시 시도해 주세요."},writeError?.code==="42501" ? 403 : writeError?.code==="22023" ? 400 : 503);
+    if (writeError || !id) return context.json({error:"아이디어를 저장하지 못했습니다. Phase 2 스키마와 입력을 확인해주세요."},writeError?.code==="42501" ? 403 : writeError?.code==="22023" ? 400 : 503);
     const {data,error} = await context.supabase.from("ideas").select(publicIdeaSelection).eq("id",id).single();
-    if (error || !data) return context.json({error:"저장한 아이디어를 불러오지 못했어요. 내 활동에서 등록 여부를 확인해 주세요."},error?.code==="42501" ? 403 : 503);
+    if (error || !data) return context.json({error:"아이디어를 저장하지 못했습니다. DB 연결과 접근 권한을 확인해주세요."},error?.code==="42501" ? 403 : 503);
     if (data.author_id !== user.id) return context.json({error:"작성자 검증에 실패했습니다."},403);
     const [idea] = await withReviewMetrics(context,[toIdea(data)]);
     return context.json({idea},201);

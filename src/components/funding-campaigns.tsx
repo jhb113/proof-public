@@ -55,7 +55,7 @@ function useRemote<T>(url: string | null, revision: number) {
 
 function DemoNotice({compact = false}: {compact?: boolean}) {
   return <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" />
-    <span><b>시연용 · 실제 결제 없음</b>{compact ? "" : " 모의 후원이며 결제 정보를 입력할 필요가 없습니다. 실제 배송도 진행되지 않습니다."}</span></p>;
+    <span><b>시연용 · 실제 결제 없음</b>{compact ? "" : " 카드번호·계좌 등 결제정보를 받지 않고, 승인·송금·배송이 일어나지 않는 모의 후원입니다."}</span></p>;
 }
 
 function StatusBadge({campaign}: {campaign: Pick<FundingCampaign, "status" | "endsAt" | "raised" | "goalAmount">}) {
@@ -170,7 +170,7 @@ export function FundingCampaignView({id}: {id: string}) {
     {campaign.status !== "published" && <section className="funding-status-banner" data-status={campaign.status} aria-label="신청 상태">
       <ClipboardCheck size={20} aria-hidden="true" />
       <div><b>{fundingStatusLabels[campaign.status]}</b>
-        <p>{campaign.status === "submitted" ? "운영자가 신청서를 검토하고 있어요. 펀딩을 발행하면 목록에 표시돼요."
+        <p>{campaign.status === "submitted" ? "운영자의 기본 적정성 심사를 기다리고 있습니다. 공개 목록에는 아직 표시되지 않습니다."
           : campaign.status === "approved" ? "운영자 승인을 받았습니다. 발행하면 모집이 시작됩니다."
           : campaign.status === "changes_requested" ? "운영자 의견을 반영해 신청서를 보완한 뒤 다시 제출해주세요."
           : campaign.status === "rejected" ? "이 신청은 반려됐습니다. 반려 기록은 보존됩니다."
@@ -193,11 +193,11 @@ export function FundingCampaignView({id}: {id: string}) {
         <section aria-labelledby="funding-schedule-title"><h2 id="funding-schedule-title">제작·리워드 제공 일정</h2><p className="funding-prewrap">{campaign.schedule}</p>
           <p className="funding-fact">최초 약속 리워드 제공 예정일 <b>{dateText(campaign.rewardDeliveryDate)}</b></p></section>
         <section aria-labelledby="funding-materials-title"><h2 id="funding-materials-title">결과물 이해 자료</h2>
-          <p className="funding-muted">창작자가 제출한 목업, 이미지, 영상, 도면 등의 자료예요.</p>
+          <p className="funding-muted">목업·콘셉트 이미지·영상·도면 등 창작자가 제출한 외부 자료입니다. 개념 자료와 실제 구현 결과물은 구분해서 확인해주세요.</p>
           <ul className="funding-links">{campaign.materialUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer nofollow">{url} <ExternalLink size={13} aria-hidden="true" /></a></li>)}</ul>
           <p className="funding-fact">{campaign.hasWorkingPrototype
-            ? <>창작자가 <b>작동하는 프로토타입 보유</b>로 신청했어요. 운영자가 증빙 자료를 확인합니다.{campaign.prototypeEvidenceUrl && <> <a href={campaign.prototypeEvidenceUrl} target="_blank" rel="noopener noreferrer nofollow">증빙 자료 <ExternalLink size={13} aria-hidden="true" /></a></>}</>
-            : <>콘셉트와 목업으로 신청했어요. 작동하는 시제품이 없어도 신청할 수 있어요.</>}</p>
+            ? <>창작자가 <b>작동하는 프로토타입 보유</b>를 신고했습니다. 증빙은 운영자 심사 대상입니다.{campaign.prototypeEvidenceUrl && <> <a href={campaign.prototypeEvidenceUrl} target="_blank" rel="noopener noreferrer nofollow">증빙 자료 <ExternalLink size={13} aria-hidden="true" /></a></>}</>
+            : <>개념·목업 단계 자료로 신청했습니다. 작동하는 프로토타입은 펀딩 신청 필수 조건이 아닙니다.</>}</p>
         </section>
         {history && history.length > 0 && <section aria-labelledby="funding-history-title" className="funding-history">
           <h2 id="funding-history-title"><History size={18} aria-hidden="true" /> 신청·심사 이력</h2>
@@ -209,7 +209,7 @@ export function FundingCampaignView({id}: {id: string}) {
       <aside className="funding-detail-aside" aria-label="모의 후원">
         <DemoNotice compact />
         <Meter campaign={campaign} />
-        {phase.key === "recruiting" && <p className="funding-muted">모집이 끝났을 때 목표를 달성하면 모의 후원이 확정돼요. 목표에 미달하면 모든 예약이 취소돼요.</p>}
+        {phase.key === "recruiting" && <p className="funding-muted">All-or-Nothing: 종료 시 목표에 도달하면 예약이 모의 결제로 확정되고, 미달하면 모든 예약이 취소됩니다.</p>}
         {(phase.key === "succeeded" || phase.key === "failed") && <FundingOutcome campaign={campaign} succeeded={phase.key === "succeeded"} />}
         <section className="funding-rewards" aria-labelledby="funding-rewards-title" id="funding-rewards">
           <h2 id="funding-rewards-title">리워드</h2>
@@ -269,7 +269,7 @@ function ValidationReport({ideaId, validation, highlights, demo}: {ideaId: strin
   const met = validation.status === "criteria_met";
   return <section aria-labelledby="funding-validation-title" className="funding-validation-report" data-met={met}>
     <h2 id="funding-validation-title"><ShieldCheck size={18} aria-hidden="true" /> 커뮤니티 검증 리포트</h2>
-    <p className="funding-muted">{demo ? `시연용 평가로 만든 리포트예요. 아이디어 버전 ${validation.idea_version}의 예시를 보여줍니다.` : `이 펀딩의 바탕이 된 아이디어(버전 ${validation.idea_version})에 남긴 평가예요.`}</p>
+    <p className="funding-muted">{demo ? `시연 사례예요. 원본 아이디어(v${validation.idea_version})의 평가는 시연 평가자가 남긴 예시라 실제 커뮤니티 검증이 아니에요.` : `펀딩 전에 원본 아이디어의 현재 버전(v${validation.idea_version})이 받은 커뮤니티 평가입니다.`}</p>
     <dl className="funding-validation-metrics">
       <div><dt>유효 평가자</dt><dd>{validation.reviewers}명</dd></div>
       <div><dt>구매·이용 의향</dt><dd>{validation.purchase_percent === null ? "응답 없음" : validation.purchase_percent + "%"}</dd></div>
@@ -534,7 +534,7 @@ function ApplicationEditor({campaign, ideas, onSaved}: {campaign?: FundingCampai
       <ul className="funding-requirements">
         <li><ShieldCheck size={15} aria-hidden="true" /> 원본 아이디어의 커뮤니티 평가가 검증 리포트로 함께 공개됩니다. 배지·최소 평가 인원은 신청 조건이 아닙니다.</li>
         <li><ShieldCheck size={15} aria-hidden="true" /> 구체적인 실행·제작 계획과 결과물을 이해할 수 있는 자료가 필요합니다.</li>
-        <li><ShieldCheck size={15} aria-hidden="true" /> 작동하는 시제품이 없어도 신청할 수 있어요. 시제품이 있다면 운영자가 증빙 자료를 확인해요.</li>
+        <li><ShieldCheck size={15} aria-hidden="true" /> 작동하는 프로토타입은 필수가 아니며, 보유를 주장하면 증빙을 검토합니다.</li>
       </ul>
       {campaign?.status === "approved" && <p className="funding-status-banner" data-status="approved" role="note">승인된 신청을 수정하면 다시 심사 대기 상태가 됩니다.</p>}
     </header>
@@ -550,7 +550,7 @@ function ApplicationEditor({campaign, ideas, onSaved}: {campaign?: FundingCampai
       <textarea value={plan} onChange={event => setPlan(event.target.value)} minLength={100} maxLength={8000} rows={8} required /></label>
     <label>제작·리워드 제공 일정<textarea value={schedule} onChange={event => setSchedule(event.target.value)} minLength={20} maxLength={2000} rows={4} required /></label>
     <fieldset className="funding-materials"><legend>결과물 이해 자료 (HTTPS 링크 1~5개)</legend>
-      <small>목업, 콘셉트 이미지, 영상, 도면을 첨부할 수 있어요. 콘셉트 자료는 공개 화면에서도 따로 표시돼요.</small>
+      <small>목업·콘셉트 이미지·영상·도면 등. 개념 자료는 개념 자료로 표시되며 실제 구현 결과물로 소개하지 않습니다.</small>
       {materials.map((url, index) => <div key={index} className="funding-row">
         <input type="url" inputMode="url" aria-label={`자료 링크 ${index + 1}`} placeholder="https://" value={url}
           onChange={event => setMaterials(previous => previous.map((item, position) => position === index ? event.target.value : item))} />

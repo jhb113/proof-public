@@ -198,7 +198,7 @@ function IdeaImageView(props: ReactNodeViewProps) {
         <input
           aria-label="이미지 설명"
           maxLength={500}
-          placeholder="이미지 설명 (선택)"
+          placeholder="이미지 설명을 입력하세요"
           value={attrs.caption ?? ""}
           onChange={(event) => props.updateAttributes({ caption: event.target.value })}
         />
@@ -467,7 +467,7 @@ export function IdeaRichEditor({ value, onChange, imageUrls, uploadImage, onBusy
   const chooseLink = useCallback(() => {
     if (!editor) return;
     const previous = editor.getAttributes("link").href as string | undefined;
-    const entered = window.prompt("링크 주소를 입력해 주세요. (http:// 또는 https://)", previous ?? "https://");
+    const entered = window.prompt("연결할 주소를 입력하세요. (http 또는 https)", previous ?? "https://");
     if (entered === null) return;
     if (!entered.trim()) {
       editor.chain().focus().extendMarkRange("link").unsetLink().run();
@@ -475,7 +475,7 @@ export function IdeaRichEditor({ value, onChange, imageUrls, uploadImage, onBusy
     }
     const href = safeRichLink(entered.trim());
     if (!href) {
-      setMessage("http:// 또는 https://로 시작하는 주소를 입력해 주세요.");
+      setMessage("http 또는 https로 시작하는 안전한 주소를 입력해주세요.");
       return;
     }
     setMessage(null);
@@ -495,7 +495,7 @@ export function IdeaRichEditor({ value, onChange, imageUrls, uploadImage, onBusy
       event.preventDefault();
       const text = event.clipboardData.getData("text/plain");
       if (text) editor.commands.insertContent(text);
-      setMessage("이미지 주소 대신 이미지 파일을 올려 주세요.");
+      setMessage("외부 이미지 주소는 붙여넣을 수 없습니다. 이미지를 직접 업로드해주세요.");
     }
   }, [beginUpload, editor]);
 
@@ -567,7 +567,7 @@ export function IdeaRichEditor({ value, onChange, imageUrls, uploadImage, onBusy
         </div>
 
         <div className="idea-editor-footer">
-          <p>이미지 파일을 끌어 놓거나 붙여넣을 수 있어요. JPG, PNG, WebP · 장당 최대 4MB</p>
+          <p>이미지를 원하는 위치에 끌어놓거나 붙여넣을 수 있습니다. JPG·PNG·WebP, 장당 4MB, 최대 {maxIdeaImages}장</p>
           <span>{count} / {maxIdeaImages}장</span>
         </div>
         {message ? <p className="idea-editor-message" role="alert">{message}</p> : null}

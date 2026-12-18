@@ -903,7 +903,7 @@ export function ProofApp() {
   } else if (path.startsWith("/ideas/db-") && backend.loading) {
     content = <div className="backend-shell"><h1>아이디어를 불러오고 있어요</h1></div>;
   } else if (path.startsWith("/ideas/") && path.endsWith("/edit")) {
-    content = activeIdea && isDatabaseIdea(activeIdea) ? <DatabaseIdeaForm key={activeIdea.id} idea={activeIdea}/> : <div className="backend-shell panel"><h1>수정할 아이디어를 찾을 수 없어요</h1><p>주소를 확인하거나 내 활동에서 아이디어를 다시 열어 주세요.</p><Link href="/ideas">아이디어 둘러보기</Link></div>;
+    content = activeIdea && isDatabaseIdea(activeIdea) ? <DatabaseIdeaForm key={activeIdea.id} idea={activeIdea}/> : <div className="backend-shell panel"><h1>수정할 DB 아이디어가 없습니다</h1><p>기존 Mock과 로컬 보관 아이디어는 변경되지 않습니다.</p><Link href="/ideas">아이디어 둘러보기</Link></div>;
   }
   else if (path.startsWith("/ideas/") && activeIdea && isDatabaseIdea(activeIdea) && activeIdea.deletedAt) {
     content = <Empty title="삭제 요청된 아이디어" text="이 아이디어는 공개되지 않습니다. 복구 상태는 관리 화면에서 확인할 수 있습니다." href={`/ideas/${activeIdea.id}/edit`} action="삭제 상태 관리" />;
