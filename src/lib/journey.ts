@@ -21,8 +21,8 @@ export const journeySteps = [
   {
     key: "funding",
     title: "리워드 펀딩",
-    summary: "검증 결과를 공개한 채로 첫 생산 펀딩을 열어요.",
-    detail: "운영자 심사를 거쳐 공개되고, 목표 금액에 도달해야 성사돼요(모의 결제).",
+    summary: "아이디어로 만들고 싶은 제품이나 서비스를 소개하고 모의 후원을 받아요.",
+    detail: "운영자 심사 후 펀딩을 공개할 수 있어요. 목표 금액을 채우면 모의 후원이 확정돼요.",
     links: [{ href: areas.funding.href, label: "펀딩 둘러보기" }],
   },
   {

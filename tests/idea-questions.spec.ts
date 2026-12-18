@@ -62,7 +62,7 @@ test("an idea is written in thinking order and its method can be held back (UI f
   const check = page.getByRole("complementary", {name: "글 점검"});
   await expect(check).toContainText("0/5");
   await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요.");
-  await page.getByLabel("지금은 어떻게 버티고 있나요").fill("달력 알림을 맞춰 두지만 식물 상태와 상관없이 울려서 결국 꺼요.");
+  await page.getByLabel("지금은 어떻게 해결하나요?").fill("달력 알림을 맞춰 두지만 식물 상태와 상관없이 울려서 결국 꺼요.");
   await page.getByLabel("내가 생각한 방법").fill(base.solution);
   await page.getByRole("button", {name: "질문 추가"}).click();
   await page.getByRole("textbox", {name: /^질문 1/}).fill(questions[0].text);

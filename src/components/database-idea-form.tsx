@@ -194,7 +194,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         <div className="panel backend-state">
           <ShieldCheck />
           <h1>로그인이 필요합니다</h1>
-          <p>아이디어 작성자 ID는 로그인한 계정으로 서버에서 저장됩니다.</p>
+          <p>로그인하면 내 계정으로 아이디어를 등록할 수 있어요.</p>
           <Button asChild>
             <Link href={`/auth/login?next=${encodeURIComponent(nextPath)}`}>
               로그인하고 계속하기 <ArrowRight />
@@ -357,7 +357,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       </header>
       <nav className="stitch-writer-steps" aria-label="등록 단계">
         <a href="#idea-basics-heading"><span>STEP 01</span><b>기본 정보</b></a>
-        <a href="#idea-story-heading"><span>STEP 02</span><b>장면 · 대안 · 방법 · 질문</b></a>
+        <a href="#idea-story-heading"><span>STEP 02</span><b>문제와 해결 방법</b></a>
         <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
       </nav>
       {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "최신 공개본과 다른 수정 번호입니다. 불러온 뒤 내용을 비교해주세요." : "직접 불러오기 전에는 현재 본문을 바꾸지 않습니다."}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
@@ -366,12 +366,12 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
-            작성자 <b>{user.displayName}</b> · 작성자 ID는 서버가 설정합니다.
+            작성자 <b>{user.displayName}</b>
           </span>
         </div>
         <section className="database-form-section" aria-labelledby="idea-basics-heading">
           <div className="database-section-heading">
-            <span>01</span><div><h1 id="idea-basics-heading">어떤 아이디어를 세상에 꺼내놓으시겠어요?</h1><p>커뮤니티가 한눈에 이해할 수 있는 제목과 카테고리를 선택해 주세요.</p></div>
+            <span>01</span><div><h1 id="idea-basics-heading">{editing ? "아이디어 수정" : "아이디어 등록"}</h1></div>
           </div>
           <div className="database-field-grid">
             <label>
@@ -405,7 +405,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
 
         <section className="database-form-section" aria-labelledby="idea-story-heading">
           <div className="database-section-heading">
-            <span>02</span><div><h2 id="idea-story-heading">생각의 순서대로 적어 보세요</h2><p>장면을 떠올리고, 사람들이 지금 어떻게 버티는지 보고, 내 방법을 적은 다음, 확인하고 싶은 것을 질문으로 남겨요.</p></div>
+            <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2><p>어떤 상황에서 불편을 겪는지, 아이디어가 어떻게 도움이 되는지 소개해 주세요.</p></div>
           </div>
           <div className="idea-story-layout">
             <div className="idea-story-fields">
@@ -415,8 +415,8 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
                 <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} placeholder="지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요." />
               </label>
               <label>
-                <span className="idea-story-step">2</span><span>지금은 어떻게 버티고 있나요 <em>선택</em></span>
-                <small>사람들이 지금 쓰는 방법과, 그게 왜 부족한지 적어 주세요.</small>
+                <span className="idea-story-step">2</span><span>지금은 어떻게 해결하나요? <em>선택</em></span>
+                <small>이미 쓰고 있는 방법이나 그 방법의 불편한 점을 적어 주세요.</small>
                 <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} placeholder="달력 알림, 손가락으로 흙 찔러보기. 알림은 식물 상태와 상관없이 울려서 결국 꺼요." />
               </label>
               <label>
@@ -431,7 +431,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             </div>
             <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           </div>
-          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
+          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>상세 페이지에 보여 줄 설명과 이미지를 추가할 수 있어요.</p>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
           <label>참고 자료 및 증빙 링크<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>

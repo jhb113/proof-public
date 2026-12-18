@@ -13,7 +13,7 @@ const glossary = [
   { term: "아이디어", meaning: "해결하고 싶은 문제와 방법을 적은 글이에요. 공개하면 평가를 받을 수 있어요." },
   { term: "평가", meaning: "필요성, 구매 의향, 적정 가격과 좋은 점·개선할 점을 남기는 의견이에요." },
   { term: terms.badge, meaning: `평가자 ${validation.reviewers}명 이상, 긍정 구매 의향 ${validation.purchaseIntent}% 이상인 아이디어가 받는 표시예요. 거래소·투자 연결에 올릴 수 있는 조건이에요.` },
-  { term: terms.rep, meaning: "커뮤니티에 기여한 만큼 쌓이는 점수예요. 많이 쌓일수록 등급이 올라가요. 쓰거나 줄어들지 않아요." },
+  { term: terms.rep, meaning: "커뮤니티에 기여한 만큼 쌓이는 점수예요. 쌓인 점수에 따라 등급이 올라가요." },
   { term: "등급", meaning: `${terms.rep}에 따라 ${rewardTiers.map(tier => tierLabel(tier.name)).join(" → ")}로 올라가요.` },
   { term: terms.mp, meaning: "활동으로 받는 모의 포인트예요. 상품 교환과 후원 할인에 쓸 수 있고, 현금으로 바꿀 수는 없어요." },
   { term: `‘${terms.helpful}’`, meaning: "다른 사람의 평가가 도움이 됐을 때 누르는 버튼이에요. 받은 사람에게 보상이 쌓여요." },
@@ -23,7 +23,7 @@ const glossary = [
 const rewardRows = [
   { action: "아이디어에 처음 평가 남기기", rep: firstReview.rep, mp: firstReview.mp, note: "아이디어마다 한 번" },
   { action: `내 평가가 ‘${terms.helpful}’ 받기`, rep: helpful.rep, mp: helpful.mp, note: "다른 사람이 눌렀을 때" },
-  { action: `AI 품질 점수 ${aiQuality.threshold}점 이상`, rep: aiQuality.rep, mp: aiQuality.mp, note: "평가 내용이 Google Gemini로 분석돼요" },
+  { action: `AI 품질 점수 ${aiQuality.threshold}점 이상`, rep: aiQuality.rep, mp: aiQuality.mp, note: "AI 품질 분석을 사용하는 경우" },
 ] as const;
 
 const pointUses = [
@@ -34,7 +34,7 @@ const pointUses = [
 
 const menuGuide = [
   { ...areas.ideas, text: "아이디어를 둘러보고 평가해요. 직접 올릴 수도 있어요." },
-  { ...areas.funding, text: "검증 결과와 함께 열린 첫 생산 펀딩에 모의 후원해요." },
+  { ...areas.funding, text: "리워드와 커뮤니티 평가를 살펴보고 모의 후원에 참여해요." },
   { ...areas.marketplace, text: `${terms.badge}를 받은 아이디어를 양도하는 시연용 거래소예요.` },
   { ...areas.investors, text: `${terms.badge}를 받은 아이디어를 투자자에게 소개하는 시연용 공간이에요.` },
   { ...areas.rewards, text: "모은 포인트로 상품을 교환하고 등급별 혜택을 확인해요." },
@@ -46,8 +46,8 @@ export function ServiceGuide() {
   return <article className="service-guide" aria-labelledby="guide-title">
     <header className="home-hero">
       <p className="home-hero-eyebrow">이용 안내</p>
-      <h1 id="guide-title">Proof는 이렇게 움직여요</h1>
-      <p className="home-hero-lead">아이디어가 평가를 거쳐 검증되고, 펀딩과 거래·투자 연결로 이어지는 흐름과 보상 규칙을 한곳에 모았어요.</p>
+      <h1 id="guide-title">Proof 이용 안내</h1>
+      <p className="home-hero-lead">아이디어를 올리고 평가하는 방법, 모의 펀딩 참여 방법과 포인트 사용처를 확인할 수 있어요.</p>
       <nav className="guide-toc" aria-label="이용 안내 목차">
         <a href="#guide-flow">전체 흐름</a><a href="#guide-terms">용어</a><a href="#guide-rewards">보상 규칙</a>
         <a href="#guide-tiers">등급</a><a href="#guide-points">포인트 쓰는 곳</a><a href="#guide-menu">메뉴 안내</a>
