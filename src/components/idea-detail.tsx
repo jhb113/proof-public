@@ -67,10 +67,13 @@ type Props = {
  */
 function PriceRange({prices}: {prices: number[]}) {
   const at = (q: number) => prices[Math.min(prices.length - 1, Math.max(0, Math.round((prices.length - 1) * q)))];
+  const lowerMiddle = prices[Math.floor((prices.length - 1) / 2)];
+  const upperMiddle = prices[Math.floor(prices.length / 2)];
+  const median = (lowerMiddle + upperMiddle) / 2;
   const won = (value: number) => value.toLocaleString("ko-KR") + "원";
   return <div className="idea-price-range" aria-label="평가자가 본 적정 가격">
     <b>평가자가 본 적정 가격</b>
-    <p><strong>{won(at(0.5))}</strong> 중간값 · 응답 {prices.length}건</p>
+    <p><strong>{won(median)}</strong> 중간값 · 응답 {prices.length}건</p>
     <p>절반이 {won(at(0.25))} ~ {won(at(0.75))} 사이로 답했어요.</p>
   </div>;
 }
