@@ -179,10 +179,10 @@ test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }
   await page.getByLabel("한 줄 소개").fill("소리 없이 집중 시간을 확인하는 도구");
   await page.getByLabel("대상 사용자").fill("공유 오피스에서 집중하는 사람");
   await page
-    .getByLabel("이 문제를 마지막으로 겪은 장면")
+    .getByLabel("해결하려는 문제")
     .fill("공유 오피스에서 알림 소리 때문에 집중하기 어렵습니다.");
   await page
-    .getByLabel("내가 생각한 방법")
+    .getByLabel("제안하는 해결 방법")
     .fill("빛으로만 집중 시간을 알려주는 작은 도구를 만듭니다.");
   await page.getByRole("button", { name: "아이디어 공개하기" }).click();
   await expect(

@@ -16,15 +16,15 @@ export function writingChecks({problem, workaround, solution, questions}: Writin
   const scene = problem.trim();
   const asked = questions.filter(question => question.text.trim());
   return [
-    {key: "scene", label: "장면이 구체적이에요", hint: "언제, 어디서 겪었는지 한 장면을 적어 보세요.",
+    {key: "scene", label: "문제가 생기는 상황", hint: "언제, 어디서 겪었는지 한 장면을 적어 보세요.",
       done: scene.length >= 40 && sceneWords.test(scene)},
-    {key: "workaround", label: "지금의 대안을 적었어요", hint: "사람들이 지금 어떻게 버티는지, 왜 부족한지 적어 보세요.",
+    {key: "workaround", label: "이미 쓰고 있는 방법", hint: "사람들이 지금 쓰는 방법과 남아 있는 불편을 적어 보세요.",
       done: workaround.trim().length >= workaroundLength.min},
-    {key: "method", label: "해결 방법이 있어요", hint: "완성되지 않았어도 괜찮아요. 생각한 방식을 적어 보세요.",
+    {key: "method", label: "제안하는 해결 방법", hint: "완성되지 않았어도 괜찮아요. 생각한 방식을 적어 보세요.",
       done: solution.trim().length >= 15},
-    {key: "questions", label: "평가자에게 물을 질문이 있어요", hint: "확인하고 싶은 가설을 질문으로 바꿔 보세요.",
+    {key: "questions", label: "평가자에게 물을 질문", hint: "사용자에게 직접 듣고 싶은 점을 물어보세요.",
       done: asked.length > 0},
-    {key: "open", label: "질문의 답이 사람마다 갈려요", hint: "'좋아요?' 대신 '얼마면', '어떤 경우에'처럼 물어보세요.",
+    {key: "open", label: "구체적으로 답할 수 있는 질문", hint: "'좋아요?' 대신 '얼마면', '어떤 경우에'처럼 물어보세요.",
       done: asked.length > 0 && asked.every(questionIsOpen)},
   ];
 }
