@@ -51,6 +51,27 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     await expect(panel.getByText("검색·추천 혜택을 보류합니다.", {exact:true})).toBeVisible();
   });
 
+  for (const {label, prices, median, count} of [
+    {label: "짝수 응답에서 서로 다른 가운데 두 가격의 평균", prices: [10000, 2101, 0, 4800, 1000], median: "3,450.5원", count: 4},
+    {label: "홀수 응답에서 가운데 가격", prices: [4800, 1000, 2101], median: "2,101원", count: 3},
+  ]) {
+    test(`적정 가격 중간값의 ${label}`, async ({page}) => {
+      await installBackendFixture(page, null);
+      await page.route("**/api/ideas", route => route.fulfill({json:{configured:true, ideas:[idea]}}));
+      const reviews = prices.map((price, index) => ({
+        id: `review-${index}`, ideaId: idea.id, author: `평가자 ${index + 1}`,
+        needed: "필요함", purchase: "가격에 따라 고려", price, good: "활용 범위가 구체적이에요.",
+        improve: "크기를 명시해 주세요.", helpfulCount: 0, marked: false, mine: false,
+      }));
+      await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews, validation}}));
+
+      await page.goto("/ideas/" + idea.id);
+      const summary = page.locator('[aria-label="평가자가 본 적정 가격"]');
+      await expect(summary.locator("strong")).toHaveText(median);
+      await expect(summary).toContainText(`응답 ${count}건`);
+    });
+  }
+
   test("공식 샘플은 체험 평가만 제공하고 이전 버전 지표는 표시하지 않음", async ({page}) => {
     await installBackendFixture(page, null);
     const sampleId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
