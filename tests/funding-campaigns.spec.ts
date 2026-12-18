@@ -126,12 +126,12 @@ test.describe("FUNDING 신청·심사·발행·모의 후원 (API fixture)", () 
     await expect(page.getByText("Community Validated", {exact: true})).toHaveCount(0);
     await page.getByRole("link", {name: /리워드 펀딩 신청/}).click();
     await expect(page).toHaveURL(/\/funding\/apply\?idea=db-/);
-    await expect(page.getByText(/검증 우수 배지·최소 평가 인원은 신청 조건이 아닙니다/)).toBeVisible();
+    await expect(page.getByText(/배지·최소 평가 인원은 신청 조건이 아닙니다/)).toBeVisible();
     await expect(page.getByLabel("펀딩할 아이디어")).toHaveValue(idea.id);
     await page.getByLabel("펀딩 제목").fill("공개 아이디어의 첫 모의 펀딩");
     await page.getByLabel("한 줄 소개").fill("운영자 심사를 거쳐 발행되는 리워드 펀딩입니다.");
     await page.getByLabel(/실행·제작 계획/).fill("설계와 시제품 제작, 소량 생산, 리워드 포장까지 단계별로 진행합니다. ".repeat(3));
-    await page.getByLabel("제작·리워드 제공 일정").fill("1개월 설계, 2개월 시제품, 3개월 리워드 제공");
+    await page.getByRole("textbox", {name: "제작·리워드 제공 일정", exact: true}).fill("1개월 설계, 2개월 시제품, 3개월 리워드 제공");
     await page.getByLabel("자료 링크 1").fill("https://example.com/mockup.png");
     await page.getByLabel(/리워드 제공 예정일/).fill(earliestDeliveryDate(30));
     await page.getByLabel("이름").fill("얼리버드 세트");
@@ -163,7 +163,7 @@ test.describe("FUNDING 신청·심사·발행·모의 후원 (API fixture)", () 
     await page.goto("/funding/" + campaignId);
     await expect(page.getByText("리워드 제공 일정의 근거를 보완해주세요.").first()).toBeVisible();
     await page.getByRole("link", {name: "신청서 수정·재제출"}).click();
-    await page.getByLabel("제작·리워드 제공 일정").fill("1개월 설계, 2개월 시제품, 3개월 소량 생산과 리워드 제공");
+    await page.getByRole("textbox", {name: "제작·리워드 제공 일정", exact: true}).fill("1개월 설계, 2개월 시제품, 3개월 소량 생산과 리워드 제공");
     await page.getByRole("button", {name: "보완 내용 제출"}).click();
     await expect(page.getByText("보완 후 재신청", {exact: true})).toBeVisible();
 
