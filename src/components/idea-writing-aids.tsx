@@ -20,7 +20,7 @@ export function QuestionsEditor({value, onChange}: {value: QuestionDraft[]; onCh
   return (
     <section className="idea-questions-editor" aria-labelledby={`${id}-title`}>
       <div className="idea-questions-head">
-        <h3 id={`${id}-title`}>평가자에게 묻고 싶은 질문 <small>선택 · {maxQuestions}개까지</small></h3>
+        <h3 id={`${id}-title`}>평가자에게 물을 질문 <small>선택 · {maxQuestions}개까지</small></h3>
         <button type="button" className="idea-questions-examples-toggle" aria-expanded={examples} onClick={() => setExamples(open => !open)}>
           {examples ? "예시 닫기" : "예시 보기"}
         </button>
@@ -45,7 +45,7 @@ export function QuestionsEditor({value, onChange}: {value: QuestionDraft[]; onCh
                 onChange={event => update(index, {text: event.target.value})} />
             </label>
             <label>
-              선택지 <small>2~{maxOptions}개를 한 줄에 하나씩 적어 주세요. 비워 두면 자유 답변을 받아요.</small>
+              선택지 <small>2~{maxOptions}개 · 한 줄에 하나씩 · 빈칸이면 자유 답변</small>
               <textarea value={draft.options} rows={3}
                 onChange={event => update(index, {options: event.target.value})} />
             </label>
@@ -102,7 +102,7 @@ export function SolutionAccessPicker({value, onChange}: {value: SolutionAccess; 
 export function PublishGuide() {
   return (
     <details className="idea-publish-guide">
-      <summary>공개하기 전에 알아두세요</summary>
+      <summary>공개 전 확인</summary>
       <div>
         <h4>공개 범위를 확인할 내용</h4>
         <ul>

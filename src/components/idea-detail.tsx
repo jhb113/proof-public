@@ -321,9 +321,9 @@ export function IdeaDetail({
         </aside>
           <section className="stitch-detail-evaluate" aria-labelledby="detail-evaluation-title">
             <div className="stitch-evaluate-heading">
-              <h2 id="detail-evaluation-title">내 평가 남기기</h2>
+              <h2 id="detail-evaluation-title">평가</h2>
               {inlineEvaluation && !alreadyReviewed && !evaluationDisabled &&
-                <button type="button" className="stitch-eval-expand" onClick={onEvaluate} aria-label="아이디어 평가하기" title="아이디어 평가하기 · 평가 창 열기"><Expand size={17} aria-hidden="true" /></button>}
+                <button type="button" className="stitch-eval-expand" onClick={onEvaluate} aria-label="평가하기" title="평가 창 열기"><Expand size={17} aria-hidden="true" /></button>}
             </div>
             {inlineEvaluation && !alreadyReviewed && !evaluationDisabled ? <>
               {!demoMetrics && !i.sample && <p>보상 대상인 최초 유효 평가에는 5 REP와 5 잠정 MP가 적립됩니다.</p>}
@@ -336,10 +336,10 @@ export function IdeaDetail({
           >
             {alreadyReviewed ? (
               <>
-                <Check size={17} /> 평가를 남겼어요
+                <Check size={17} /> 평가 완료
               </>
             ) : (
-              "아이디어 평가하기"
+              "평가하기"
             )}
           </Button>
             </>}

@@ -38,7 +38,7 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     await expect(page.getByRole("progressbar", {name:"Funding Score"})).toHaveCount(0);
     await expect(page.getByRole("heading", {name:"해결하려는 문제"})).toBeVisible();
     await expect(page.getByText(idea.problem, {exact:true})).toBeVisible();
-    await expect(page.getByRole("button", {name:"아이디어 평가하기"})).toBeVisible();
+    await expect(page.getByRole("button", {name:"평가하기"})).toBeVisible();
 
     metrics = {...validation, scored_reviews:15, high_quality_reviews:9, quality_percent:60,
       status:"criteria_met", reason:"issuance_disabled"};
@@ -90,7 +90,7 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     const panel = page.getByRole("complementary", {name:"커뮤니티 검증 지표"});
     await expect(panel.getByText("검증 대상 제외", {exact:true})).toBeVisible();
     await expect(panel.getByText("유효 평가자", {exact:true})).toHaveCount(0);
-    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeEnabled();
+    await expect(page.getByRole("button",{name:"평가하기"})).toBeEnabled();
     await page.goto("/ideas/" + idea.id);
     await expect(panel.getByText("검증 지표를 확인할 수 없습니다.", {exact:true})).toBeVisible();
     await expect(panel.getByText("15명", {exact:true})).toHaveCount(0);
@@ -112,13 +112,13 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     const panel = page.getByRole("complementary", {name:"커뮤니티 검증 지표"});
     await expect(panel.getByText("14명", {exact:true})).toBeVisible();
     await expect(panel.getByText("평가 수집 중", {exact:true})).toBeVisible();
-    await page.getByRole("button", {name:"아이디어 평가하기"}).click();
+    await page.getByRole("button", {name:"평가하기"}).click();
     await page.getByRole("radio", {name:"필요함",exact:true}).check();
     await page.getByRole("radio", {name:"구매/사용할 생각 있음",exact:true}).check();
     await page.getByLabel("적절한 가격").fill("15000");
     await page.getByLabel("좋은 점", {exact:true}).fill("현재 공개 버전을 확인할 수 있습니다.");
     await page.getByLabel("개선할 점", {exact:true}).fill("검증 조건별 설명을 더 확인하고 싶습니다.");
-    await page.getByRole("button", {name:"평가 제출하기"}).click();
+    await page.getByRole("button", {name:"평가 제출"}).click();
     await expect(panel.getByText("15명", {exact:true})).toBeVisible();
     await expect(panel.getByText("품질 미판정", {exact:true})).toBeVisible();
   });
@@ -136,13 +136,13 @@ test.describe("커뮤니티 검증 상세 (DB API fixture)", () => {
     const panel = page.getByRole("complementary", {name:"커뮤니티 검증 지표"});
     await expect(panel.getByText("표시할 검증 지표가 없습니다.", {exact:true})).toBeVisible();
     await expect(page.getByText("지표와 별개로 표시하는 평가입니다.", {exact:true})).toBeVisible();
-    await expect(page.getByRole("button", {name:"아이디어 평가하기"})).toBeEnabled();
+    await expect(page.getByRole("button", {name:"평가하기"})).toBeEnabled();
 
     validationStatus = "unavailable";
     await page.reload();
     await expect(panel.getByText("검증 지표를 불러오지 못했습니다.", {exact:true})).toBeVisible();
     await expect(panel.getByText("표시할 검증 지표가 없습니다.", {exact:true})).toHaveCount(0);
     await expect(page.getByText("지표와 별개로 표시하는 평가입니다.", {exact:true})).toBeVisible();
-    await expect(page.getByRole("button", {name:"아이디어 평가하기"})).toBeEnabled();
+    await expect(page.getByRole("button", {name:"평가하기"})).toBeEnabled();
   });
 });

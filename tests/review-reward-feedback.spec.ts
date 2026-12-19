@@ -11,13 +11,13 @@ async function submitReview(page: Page, reward: unknown) {
     ? route.fulfill({json:{reviews:[]}})
     : route.fulfill({status:201,json:{saved:true,reward}}));
   await page.goto("/ideas/" + id);
-  await page.getByRole("button",{name:"아이디어 평가하기"}).click();
+  await page.getByRole("button",{name:"평가하기"}).click();
   await page.getByRole("radio",{name:input.needed,exact:true}).check();
   await page.getByRole("radio",{name:input.purchase}).check();
   await page.getByLabel("적절한 가격 (원)").fill(String(input.price));
   await page.getByLabel("좋은 점").fill(input.good);
   await page.getByLabel("개선할 점").fill(input.improve);
-  await page.getByRole("button",{name:"평가 제출하기"}).click();
+  await page.getByRole("button",{name:"평가 제출"}).click();
 }
 
 test.describe("평가 직후 보상 표시 (API fixture)", () => {

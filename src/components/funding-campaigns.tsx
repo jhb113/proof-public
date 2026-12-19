@@ -83,8 +83,8 @@ export function FundingCatalog() {
   const remote = useRemote<{campaigns: FundingCampaign[]; ready?: boolean; configured?: boolean}>("/api/funding", 0);
   const applyHref = "/funding/apply";
   const apply = backend.user
-    ? <Link className="stitch-button" data-shape="pill" href={applyHref}>펀딩 신청하기 <ArrowRight size={16} aria-hidden="true" /></Link>
-    : <LoginLink next={applyHref}>로그인하고 펀딩 신청 <ArrowRight size={16} aria-hidden="true" /></LoginLink>;
+    ? <Link className="stitch-button" data-shape="pill" href={applyHref}>펀딩 신청 <ArrowRight size={16} aria-hidden="true" /></Link>
+    : <LoginLink next={applyHref}>로그인 후 신청 <ArrowRight size={16} aria-hidden="true" /></LoginLink>;
   return <>
     <section className="funding-catalog-head" aria-labelledby="funding-catalog-title">
       <div><StitchBadge tone="primary">시연용 · 실제 결제 없음</StitchBadge>
@@ -185,7 +185,7 @@ export function FundingCampaignView({id}: {id: string}) {
           <h1>{campaign.title}</h1>
           <p className="funding-detail-summary">{campaign.summary}</p>
           <p className="funding-campaign-maker"><StitchAvatar name={campaign.creator} /> {campaign.creator}
-            {campaign.idea ? <> · <Link href={`/ideas/db-${campaign.ideaId}`}>원본 아이디어 보기</Link></> : null}</p>
+            {campaign.idea ? <> · <Link href={`/ideas/db-${campaign.ideaId}`}>원본 아이디어</Link></> : null}</p>
         </header>
         <ValidationReport ideaId={campaign.ideaId} validation={validation ?? null} highlights={highlights ?? []} demo={isDemoMaker(campaign.creatorId)} />
         <section aria-labelledby="funding-plan-title"><h2 id="funding-plan-title">실행·제작 계획</h2><p className="funding-prewrap">{campaign.plan}</p></section>

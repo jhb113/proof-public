@@ -110,9 +110,9 @@ function Spotlight({idea, liked, onLike, Title}: {idea: Idea; liked: boolean; on
         {idea.evaluations > 0 && <progress max={100} value={idea.purchase} aria-label="긍정 구매 및 사용 의향"/>}
       </div>
       <div className="stitch-spotlight-actions">
-        {live ? <Link className="stitch-explore-button stitch-explore-primary" href={detailHref(idea)}><ArrowRight size={17}/> 아이디어 보기</Link> :
+        {live ? <Link className="stitch-explore-button stitch-explore-primary" href={detailHref(idea)}><ArrowRight size={17}/> 상세 보기</Link> :
           <button type="button" className="stitch-explore-button stitch-explore-primary" aria-pressed={liked} onClick={() => onLike(idea.id)}><ArrowUp size={17}/> 응원하기 <b>{number.format(idea.likes)}</b></button>}
-        <Link className="stitch-explore-button stitch-explore-outline" href={reviewHref(idea)}>평가 남기기</Link>
+        <Link className="stitch-explore-button stitch-explore-outline" href={reviewHref(idea)}>평가하기</Link>
       </div>
     </div>
   </section>;

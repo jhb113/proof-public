@@ -39,13 +39,13 @@ test("평가 Dialog 입력 검증, 취소, 조건부 구매 제출과 즉시 반
     exact: true,
   });
   await expect(score).toHaveAttribute("aria-valuenow", "91.2");
-  await page.getByRole("button", { name: "아이디어 평가하기" }).click();
+  await page.getByRole("button", { name: "평가하기" }).click();
   await expect(page.getByRole("radio")).toHaveCount(6);
-  await page.getByRole("button", { name: "평가 제출하기" }).click();
+  await page.getByRole("button", { name: "평가 제출" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(score).toHaveAttribute("aria-valuenow", "91.2");
-  await page.getByRole("button", { name: "아이디어 평가하기" }).click();
+  await page.getByRole("button", { name: "평가하기" }).click();
   await page.getByRole("radio", { name: "필요하지 않음", exact: true }).check();
   await page
     .getByRole("radio", { name: "가격에 따라 고려", exact: true })
@@ -60,7 +60,7 @@ test("평가 Dialog 입력 검증, 취소, 조건부 구매 제출과 즉시 반
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "test-results/evaluation-dialog-final.png" });
-  await page.getByRole("button", { name: "평가 제출하기" }).click();
+  await page.getByRole("button", { name: "평가 제출" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(score).toHaveAttribute("aria-valuenow", "90.99");
   const qualification = page.getByRole("complementary", {name:"펀딩까지 얼마나 남았을까요?"});
@@ -124,9 +124,9 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
   await expect(
     page.getByRole("heading", { name: "커뮤니티 평가 및 피드백" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "아이디어 평가하기" }).click();
+  await page.getByRole("button", { name: "평가하기" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("심층 평가로 작성하기").check();
+  await page.getByLabel("심층 평가").check();
   await page
     .getByLabel("좋은 점", { exact: true })
     .fill(
@@ -142,11 +142,11 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
     .getByRole("radio", { name: "구매/사용할 생각 있음", exact: true })
     .check();
   await page.getByLabel("적절한 가격").fill("89000");
-  await page.getByRole("button", { name: "평가 제출하기" }).click();
+  await page.getByRole("button", { name: "평가 제출" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(deep).toContainText("10건 / 15건");
   await expect(
-    page.getByRole("button", { name: "평가를 남겼어요" }),
+    page.getByRole("button", { name: "평가 완료" }),
   ).toBeDisabled();
   await page.reload();
   await expect(deep).toContainText("10건 / 15건");
@@ -184,14 +184,14 @@ test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }
   await page
     .getByLabel("제안하는 해결 방법")
     .fill("빛으로만 집중 시간을 알려주는 작은 도구를 만듭니다.");
-  await page.getByRole("button", { name: "아이디어 공개하기" }).click();
+  await page.getByRole("button", { name: "공개하기" }).click();
   await expect(
     page.getByRole("heading", { name: "테스트용 소음 없는 집중 도구" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "아이디어 평가하기" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "평가하기" })).toBeDisabled();
   await expect(page.getByText("자신의 아이디어는 평가할 수 없습니다.")).toBeVisible();
   await page.goto("/ideas/orbit-desk");
-  await page.getByRole("button", { name: "아이디어 평가하기" }).click();
+  await page.getByRole("button", { name: "평가하기" }).click();
   await page.getByRole("radio", { name: "필요함", exact: true }).check();
   await page
     .getByRole("radio", { name: "구매/사용할 생각 있음", exact: true })
@@ -203,13 +203,13 @@ test("아이디어 등록, 평가, 저장, 대시보드 흐름", async ({ page }
   await page
     .getByLabel("개선할 점", { exact: true })
     .fill("밝기 조절 기능이 추가되면 좋겠습니다.");
-  await page.getByRole("button", { name: "평가 제출하기" }).click();
+  await page.getByRole("button", { name: "평가 제출" }).click();
   await expect(
-    page.getByRole("button", { name: "평가를 남겼어요" }),
+    page.getByRole("button", { name: "평가 완료" }),
   ).toBeDisabled();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "평가를 남겼어요" }),
+    page.getByRole("button", { name: "평가 완료" }),
   ).toBeDisabled();
   await page.goto("/dashboard");
   await expect(
@@ -325,7 +325,7 @@ test("홈에서 다섯 가지 프로젝트 목록을 바로 탐색", async ({ pa
   await sections.first().locator(".card-body h3").first().click();
   await expect(page).toHaveURL(/\/ideas\/.+/);
   await expect(
-    page.getByRole("button", { name: "아이디어 평가하기" }),
+    page.getByRole("button", { name: "평가하기" }),
   ).toBeVisible();
   await page.goto("/");
   await expect(page.locator(".discovery-shelf")).toHaveCount(5);

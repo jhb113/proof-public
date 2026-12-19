@@ -69,7 +69,7 @@ test("an idea is written in thinking order and its method can be held back (UI f
   await page.getByLabel("선택지").fill(questions[0].options.join("\n"));
   await expect(check).toContainText("5/5");
   await page.getByText("평가를 남긴 사람", {exact: true}).click();
-  await page.getByRole("button", {name: "아이디어 공개하기"}).click();
+  await page.getByRole("button", {name: "공개하기"}).click();
 
   await expect(page.getByRole("heading", {name: "현재 쓰는 방법"})).toBeVisible();
   await expect(page.getByText(questions[0].text)).toBeVisible();
@@ -100,7 +100,7 @@ test("a reviewer answers the creator's questions and then sees how answers split
   await page.getByRole("button", {name: "질문 추가"}).click();
   await page.getByRole("textbox", {name: /^질문 1/}).fill(questions[0].text);
   await page.getByLabel("선택지").fill(questions[0].options.join("\n"));
-  await page.getByRole("button", {name: "아이디어 공개하기"}).click();
+  await page.getByRole("button", {name: "공개하기"}).click();
   await expect(page.getByRole("link", {name: "아이디어 수정", exact: true})).toBeVisible();
   const id = state.ideas[0].id;
 
@@ -120,7 +120,7 @@ test("a reviewer answers the creator's questions and then sees how answers split
 
   await page.goto(`/ideas/${id}`);
   await expect(page.getByText("2명이 답했어요.")).toBeVisible();
-  await page.getByRole("button", {name: "아이디어 평가하기"}).click();
+  await page.getByRole("button", {name: "평가하기"}).click();
   await page.getByRole("radio", {name: "자주 겪어요"}).check();
   const form = page.locator(".stitch-review-form");
   await form.getByRole("radio", {name: "받침형이면"}).check();
@@ -130,7 +130,7 @@ test("a reviewer answers the creator's questions and then sees how answers split
   await page.getByLabel("적절한 가격 (원)").fill("25000");
   await page.getByLabel("좋은 점").fill("지금 쓰는 화분을 그대로 쓸 수 있어 좋아요.");
   await page.getByLabel("개선할 점").fill("불빛이 밤에 거슬리지 않으면 좋겠어요.");
-  await page.getByRole("button", {name: "평가 제출하기"}).click();
+  await page.getByRole("button", {name: "평가 제출"}).click();
 
   const results = page.getByRole("region", {name: "질문 응답 결과"});
   await expect(results).toContainText("평가자 3명의 답");

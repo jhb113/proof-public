@@ -408,7 +408,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             <div className="idea-story-fields">
               <label>
                 <span className="idea-story-step">1</span><span>해결하려는 문제</span>
-                <small>누가 불편을 겪는지, 그 상황을 하나만 들려주세요.</small>
+                <small>불편을 겪는 사람과 상황</small>
                 <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
               </label>
               <label>
@@ -417,7 +417,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               </label>
               <label>
                 <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
-                <small>이 방법을 쓰면 무엇이 달라지는지 알려주세요.</small>
+                <small>사용 후 달라지는 점</small>
                 <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
               </label>
               <div className="idea-story-question-step">
@@ -466,7 +466,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               problem:String(data.get("problem") ?? ""),workaround:String(data.get("workaround") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
           }}>미리보기</Button>
           <Button type="submit" disabled={submitting || deleting || uploading || coverProgress!==null || pending}>
-            {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
+            {submitting ? "저장 중" : editing ? "저장" : visibility === "draft" ? "초안 저장" : "공개하기"}
             {!submitting && <ArrowRight />}
           </Button>
           {editing && (
@@ -488,7 +488,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         {fromQuestionDrafts(questions).length>0 && <><h3>창작자의 질문</h3><ol>{fromQuestionDrafts(questions).map((question,n)=><li key={n}>{question.text}{question.options.length>0 && ` · ${question.options.join(" / ")}`}</li>)}</ol></>}
         {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지" width={900} height={600} unoptimized/>}
         <RichIdeaContent content={content} imageUrls={imageUrls}/>
-        <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>
+        <Button type="button" variant="outline" onClick={() => setPreview(null)}>닫기</Button>
       </section>}
       {idea && <section className="panel backend-state" aria-label="변경 이력">
         <h2>버전 {idea.version ?? 1} · 변경 이력</h2>
