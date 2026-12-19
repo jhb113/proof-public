@@ -6,8 +6,11 @@ test("Stitch shared navigation stays reachable at supported widths", async ({pag
   await installBackendFixture(page);
   for (const width of [1440, 1024, 390, 360]) {
     await page.setViewportSize({width, height:900});
-    await page.goto("/ideas");
     const navigation = page.getByRole("navigation", {name:width < 768 ? "하단 메뉴" : "주 메뉴"});
+    await page.goto("/");
+    await expect(navigation.getByRole("link", {name:"아이디어", exact:true})).toBeVisible();
+    await expect(navigation.locator("[aria-current]")).toHaveCount(0);
+    await page.goto("/ideas");
     await expect(navigation.getByRole("link", {name:"아이디어", exact:true})).toHaveAttribute("aria-current", "location");
     await expect(page.getByRole("link", {name:"아이디어 올리기"})).toHaveAttribute("href", "/ideas/new");
     await expect(page.getByRole("region", {name:"등록 아이디어"})).toBeVisible();
