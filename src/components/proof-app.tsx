@@ -84,6 +84,7 @@ import { rewardTierFor, type RewardSummary } from "@/lib/rewards";
 import { StitchAvatar, StitchBadge, StitchImage } from "@/components/stitch-ui";
 import { StitchNavigation } from "@/components/stitch-navigation";
 import { formatMp, formatRep, tierLabel } from "@/lib/terms";
+import { PortalHome } from "./portal-home";
 import { HomeTop } from "@/components/home-top";
 import { RewardBurst, celebrateReward, type EarnedReward } from "@/components/reward-burst";
 import { IdeaReviewLink, IdeaStageChip, IdeaStageMeter } from "@/components/idea-card-status";
@@ -333,7 +334,7 @@ export function ProofApp() {
   const [activity, setActivity] = useState<{userId:string; reviews:{ideaId:string; good:string}[]; rewards:RewardSummary|null; helpful:number; error?:string} | null>(null);
   const userId = backend.user?.id;
   useEffect(() => {
-    if (!userId || path !== "/dashboard") return;
+    if (!userId || (path !== "/dashboard" && path !== "/")) return;
     const abort = new AbortController();
     void fetch("/api/auth/activity", {cache:"no-store", signal:abort.signal}).then(async response => {
       const body = await response.json();
@@ -795,7 +796,7 @@ export function ProofApp() {
       toast.success("관심 메시지를 이 브라우저에 저장했어요. 대시보드에서 확인하세요.");
     }} /> : <NotFound />;
   } else if (path === "/ideas" || path === "/") {
-    // Home is the ideas page: the flow strip and points goal sit above the list.
+    const portal = path === "/" && !query && !stage && category === "전체";
     const list = allIdeas
       .filter(idea => (isDatabaseIdea(idea) ? idea.visibility === "published" && !idea.deletedAt : demoMode) && match(idea)
         && (!stage || (isDatabaseIdea(idea) && flowStage(idea) === stage)))
@@ -804,7 +805,7 @@ export function ProofApp() {
           ? (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")
           : ideaSort === "피드백순" ? b.comments - a.comments : b.evaluations - a.evaluations,
       );
-    content = <StitchIdeaExplore
+    content = portal ? <PortalHome onStage={setStage} rewards={accountActivity?.rewards} /> : <StitchIdeaExplore
       ideas={list}
       recentReviewIds={backend.recentReviewIds}
       categories={categories}
@@ -1409,7 +1410,7 @@ export function ProofApp() {
       <StitchNavigation
         path={path}
         extended={demoMode}
-        ideaSearch={path === "/ideas" || (!demoMode && path === "/") ? {query, onQuery:setQuery} : undefined}
+        ideaSearch={path === "/ideas" || (!demoMode && path === "/" && Boolean(query || stage || category !== "전체")) ? {query, onQuery:setQuery} : undefined}
         user={backend.user}
         loading={backend.loading}
         rep={path === "/dashboard" ? accountActivity?.rewards?.rep : undefined}

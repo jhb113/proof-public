@@ -116,3 +116,25 @@ test.describe("공개 DB 화면", () => {
     await expect(page.locator(".project-card, .funding-campaign-card")).toHaveCount(0);
   });
 });
+test("홈 검색, 바로가기, 구매 의향과 펀딩 그래프", async ({page}) => {
+  test.skip(process.env.PROOF_TEST_DEMO === "1");
+  const state = await installBackendFixture(page, null);
+  state.ideas.push(baseIdea);
+  await page.route("**/api/funding", route => route.fulfill({json:{campaigns:[
+    {id:"example",status:"published",endsAt:null,title:"테스트 펀딩",raised:170,goalAmount:1000},
+  ]}}));
+  await page.goto("/");
+  const home = page.locator(".portal-home");
+  await expect(home.getByRole("navigation",{name:"바로가기"}).getByRole("link")).toHaveCount(6);
+  await expect(home.locator("progress")).toHaveAttribute("value","33");
+  await expect(home.locator(".ph-campaign")).toContainText("17%");
+  await expect(home.locator(".fund-progress")).toBeVisible();
+  for (const width of [1440,1024,390,360]) {
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+  }
+  await home.getByRole("searchbox").fill("충전");
+  await home.getByRole("button",{name:"검색"}).click();
+  await expect(page).toHaveURL(/\/ideas\?q=/);
+  await expect(page.getByRole("heading",{name:baseIdea.title})).toBeVisible();
+});
