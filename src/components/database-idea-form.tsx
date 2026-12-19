@@ -404,29 +404,25 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <div className="database-section-heading">
             <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2></div>
           </div>
-          <div className="idea-story-layout">
-            <div className="idea-story-fields">
-              <label>
-                <span className="idea-story-step">1</span><span>해결하려는 문제</span>
-                <small>불편을 겪는 사람과 상황</small>
-                <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
-              </label>
-              <label>
-                <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
-                <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
-              </label>
-              <label>
-                <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
-                <small>사용 후 달라지는 점</small>
-                <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
-              </label>
-              <div className="idea-story-question-step">
-                <span className="idea-story-step">4</span>
-                <QuestionsEditor value={questions} onChange={next => {setQuestions(next);setDirty(count=>count+1);}} />
-              </div>
+          <div className="idea-story-fields">
+            <label>
+              <span className="idea-story-step">1</span><span>해결하려는 문제</span>
+              <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
+            </label>
+            <label>
+              <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
+              <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
+            </label>
+            <label>
+              <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
+              <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
+            </label>
+            <div className="idea-story-question-step">
+              <span className="idea-story-step">4</span>
+              <QuestionsEditor value={questions} onChange={next => {setQuestions(next);setDirty(count=>count+1);}} />
             </div>
-            <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           </div>
+          <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           <div className="stitch-writer-rich"><h3>자유 상세 설명</h3>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>

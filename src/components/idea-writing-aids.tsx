@@ -58,7 +58,7 @@ export function QuestionsEditor({value, onChange}: {value: QuestionDraft[]; onCh
         <Button type="button" variant="outline" onClick={() => onChange([...value, {text: "", options: ""}])}>
           <Plus size={16} aria-hidden="true" /> 질문 추가
         </Button>}
-      <small className="idea-questions-limits">질문 {questionLength.min}~{questionLength.max}자 · 선택지 {optionLength.min}~{optionLength.max}자</small>
+      {value.length > 0 && <small className="idea-questions-limits">질문 {questionLength.min}~{questionLength.max}자 · 선택지 {optionLength.min}~{optionLength.max}자</small>}
     </section>
   );
 }
@@ -69,16 +69,18 @@ export function WritingCheck({snapshot}: {snapshot: WritingSnapshot}) {
   const done = checks.filter(check => check.done).length;
   return (
     <aside className="idea-writing-check" aria-label="글 점검">
-      <h3>글 점검 <span>{done}/{checks.length}</span></h3>
-      <ul>
-        {checks.map(check => (
-          <li key={check.key} data-done={check.done}>
-            {check.done ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
-            <span>{check.label}</span>
-            {!check.done && <small>{check.hint}</small>}
-          </li>
-        ))}
-      </ul>
+      <details>
+        <summary>글 점검 <span>{done}/{checks.length}</span></summary>
+        <ul>
+          {checks.map(check => (
+            <li key={check.key} data-done={check.done}>
+              {check.done ? <Check size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
+              <span>{check.label}</span>
+              {!check.done && <small>{check.hint}</small>}
+            </li>
+          ))}
+        </ul>
+      </details>
     </aside>
   );
 }

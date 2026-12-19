@@ -61,6 +61,9 @@ test("an idea is written in thinking order and its method can be held back (UI f
   await page.getByLabel("대상 사용자").fill("식물을 처음 키우는 1인 가구");
   const check = page.getByRole("complementary", {name: "글 점검"});
   await expect(check).toContainText("0/5");
+  await expect(check.getByText("문제가 생기는 상황", {exact:true})).toBeHidden();
+  await check.locator("summary").click();
+  await expect(check.getByText("문제가 생기는 상황", {exact:true})).toBeVisible();
   await page.getByLabel("해결하려는 문제").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요.");
   await page.getByLabel("현재 쓰는 방법").fill("달력 알림을 맞춰 두지만 식물 상태와 상관없이 울려서 결국 꺼요.");
   await page.getByLabel("제안하는 해결 방법").fill(base.solution);
@@ -121,8 +124,10 @@ test("a reviewer answers the creator's questions and then sees how answers split
   await page.goto(`/ideas/${id}`);
   await expect(page.getByText("2명이 답했어요.")).toBeVisible();
   await page.getByRole("button", {name: "평가하기"}).click();
-  await page.getByRole("radio", {name: "자주 겪어요"}).check();
   const form = page.locator(".stitch-review-form");
+  await expect(form.getByRole("radio", {name: "자주 겪어요"})).toBeHidden();
+  await form.locator("summary").click();
+  await form.getByRole("radio", {name: "자주 겪어요"}).check();
   await form.getByRole("radio", {name: "받침형이면"}).check();
   await page.getByLabel("질문 1에 대한 이유").fill("화분을 바꾸기는 번거로워요");
   await page.getByRole("radio", {name: "필요함", exact: true}).check();
