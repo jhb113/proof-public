@@ -126,7 +126,7 @@ test("IDEA 검증 조건과 심층 평가 Dialog가 연동된다", async ({ page
   ).toBeVisible();
   await page.getByRole("button", { name: "평가하기" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("심층 평가").check();
+  await page.getByRole("checkbox", { name: "심층 평가", exact: true }).check();
   await page
     .getByLabel("좋은 점", { exact: true })
     .fill(
