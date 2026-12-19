@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUp, MessageSquare, Search } from "lucide-react";
+import { ArrowUp, MessageSquare, Search } from "lucide-react";
 import type { Idea } from "@/lib/mock";
 import type { DatabaseIdea } from "@/lib/ideas/types";
 import { StitchAvatar, StitchBadge, StitchImage } from "./stitch-ui";
@@ -47,16 +47,14 @@ const detailHref = (idea: Idea) => "/ideas/" + idea.id;
 const reviewHref = (idea: Idea) => detailHref(idea) + "#idea-validation";
 
 function summary(idea: Idea) {
-  return isDatabase(idea) ? idea.summary || idea.sample?.summary || idea.description : idea.description;
+  const text = isDatabase(idea) ? idea.summary || idea.sample?.summary || idea.description : idea.description;
+  return isDemo(idea) ? text.replace(/^\[시연용 사례\]\s*/, "") : text;
 }
 
-function Creator({idea, spotlight = false}: {idea: Idea; spotlight?: boolean}) {
-  return <div className={spotlight ? "stitch-creator stitch-creator-spotlight" : "stitch-creator"}>
+function Creator({idea}: {idea: Idea}) {
+  return <div className="stitch-creator">
     <StitchAvatar name={idea.creator} />
-    <div>
-      <span>{idea.creator}{!spotlight && " · " + idea.category}</span>
-      {spotlight && <p>{idea.category}{idea.registeredAt && <> · <time dateTime={idea.registeredAt}>{idea.registeredAt}</time> 공개</>}</p>}
-    </div>
+    <span>{idea.creator} · {idea.category}</span>
   </div>;
 }
 
@@ -65,14 +63,12 @@ function IdeaCard({idea, liked, onLike, viewerId, reviewed}: {idea: Idea; liked:
   const status = live ? cardStatus(idea) : null;
   return <article className="stitch-feed-card" data-stitch-idea-card>
     <div className="stitch-feed-media">
-      <Link href={detailHref(idea)} aria-label={idea.title + " 상세 보기"}>
-        <StitchImage src={idea.image} alt="" loading="lazy" />
-      </Link>
+      <StitchImage src={idea.image} alt="" loading="lazy" />
       {status ? <IdeaStageChip status={status}/> : <StitchBadge tone="neutral">데모</StitchBadge>}
     </div>
     <div className="stitch-feed-content">
       <Creator idea={idea}/>
-      <Link href={detailHref(idea)}><h3>{idea.title}</h3></Link>
+      <Link className="stitch-idea-link" href={detailHref(idea)}><h3>{idea.title}</h3></Link>
       <p className="stitch-feed-summary">{summary(idea)}</p>
       {status && <IdeaStageMeter status={status} reviewed={reviewed}/>}
       <div className="stitch-feed-stats">
@@ -92,26 +88,18 @@ function Spotlight({idea, liked, onLike, Title}: {idea: Idea; liked: boolean; on
   const live = isDatabase(idea);
   return <section className="stitch-spotlight" aria-label="주목할 아이디어" data-stitch-idea-card>
     <div className="stitch-spotlight-media">
-      <Link href={detailHref(idea)} aria-label={idea.title + " 상세 보기"}>
-        <StitchImage src={idea.image} alt="" fetchPriority="high"/>
-      </Link>
+      <StitchImage src={idea.image} alt="" fetchPriority="high"/>
       <div className="stitch-spotlight-tags">
-        <span className="stitch-spotlight-label">{isSample(idea) ? "샘플 프로젝트" : isDemo(idea) ? "시연 사례" : "주목할 아이디어"}</span>
-        {live && !isSample(idea) && cardStatus(idea).chip !== "시연 사례" && <IdeaStageChip status={cardStatus(idea)}/>}
-        {!live && <StitchBadge>데모</StitchBadge>}
+        {live ? <IdeaStageChip status={cardStatus(idea)}/> : <StitchBadge>데모</StitchBadge>}
       </div>
     </div>
     <div className="stitch-spotlight-content">
-      <Creator idea={idea} spotlight/>
-      <Link href={detailHref(idea)}><Title>{idea.title}</Title></Link>
+      <Link className="stitch-idea-link" href={detailHref(idea)}><Title>{idea.title}</Title></Link>
+      <Creator idea={idea}/>
       <p className="stitch-spotlight-summary">{summary(idea)}</p>
-      <div className="stitch-spotlight-meter">
-        <div><span>공개 평가 {number.format(idea.evaluations)}건</span><b>구매·사용 의향 {idea.evaluations ? number.format(idea.purchase) + "%" : "—"}</b></div>
-        {idea.evaluations > 0 && <progress max={100} value={idea.purchase} aria-label="긍정 구매 및 사용 의향"/>}
-      </div>
-      <div className="stitch-spotlight-actions">
-        {live ? <Link className="stitch-explore-button stitch-explore-primary" href={detailHref(idea)}><ArrowRight size={17}/> 상세 보기</Link> :
-          <button type="button" className="stitch-explore-button stitch-explore-primary" aria-pressed={liked} onClick={() => onLike(idea.id)}><ArrowUp size={17}/> 응원하기 <b>{number.format(idea.likes)}</b></button>}
+      <div className="stitch-spotlight-footer">
+        <span>평가 {number.format(idea.evaluations)}건{idea.evaluations > 0 && <> · 의향 {number.format(idea.purchase)}%</>}</span>
+        {!live && <button type="button" className="stitch-explore-button stitch-explore-primary" aria-pressed={liked} onClick={() => onLike(idea.id)}><ArrowUp size={17}/> <b>{number.format(idea.likes)}</b></button>}
         <Link className="stitch-explore-button stitch-explore-outline" href={reviewHref(idea)}>평가하기</Link>
       </div>
     </div>
@@ -134,11 +122,11 @@ export function StitchIdeaExplore({
   });
 
   return <div className="stitch-explore">
-    {intro}
     <label className="stitch-explore-search">
       <Search size={18} aria-hidden="true"/>
-      <input aria-label="아이디어 검색" placeholder="관심 있는 아이디어 검색" value={query} onChange={event => onQuery(event.target.value)}/>
+      <input aria-label="아이디어 검색" placeholder="아이디어 검색" value={query} onChange={event => onQuery(event.target.value)}/>
     </label>
+    {intro}
     {featured ? <Spotlight idea={featured} liked={likes.includes(featured.id)} onLike={onLike} Title={Title}/> : <Title className="stitch-explore-title">아이디어 둘러보기</Title>}
     <div className="stitch-explore-columns">
       <section className="stitch-explore-results" aria-labelledby="stitch-results-heading">

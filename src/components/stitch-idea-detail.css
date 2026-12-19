@@ -113,6 +113,8 @@
 .editorial-detail .stitch-idea-detail :is(.stitch-detail-story, .stitch-detail-feedback) { gap: 24px; padding: 32px; }
 .editorial-detail .stitch-idea-detail :is(.stitch-detail-score, .stitch-detail-evaluate) { gap: 16px; padding: 24px; }
 .stitch-idea-detail .stitch-detail-score { position: static; }
+.stitch-detail-stages summary { cursor: pointer; color: var(--stitch-muted); font-weight: 600; padding-block: 6px; }
+.stitch-detail-stages .idea-stage-tracker { margin-top: 8px; }
 .stitch-idea-detail .stitch-detail-story { grid-area: story; }
 .stitch-idea-detail .stitch-detail-feedback { grid-area: feedback; }
 .editorial-detail .stitch-idea-detail .stitch-detail-grid h2 {

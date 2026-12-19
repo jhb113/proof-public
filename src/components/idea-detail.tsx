@@ -133,8 +133,6 @@ export function IdeaDetail({
         </div>
       </div>
       {controls}
-      {!demoMetrics && !i.sample && validationStatus !== "unavailable" &&
-        <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} demo={demoCase} />}
       <div className="stitch-detail-grid">
         <header className="idea-heading stitch-detail-intro">
           <div className="idea-byline">
@@ -155,9 +153,7 @@ export function IdeaDetail({
               height={700}
               loading="eager"
             />
-            <figcaption>
-              {i.sample ? "사용 상황을 보여주는 참고 이미지입니다. 실제 제작 결과물 사진은 아닙니다." : i.mediaUrls?.length ? "작성자가 첨부한 이미지입니다." : "아이디어의 사용 환경을 보여주는 컨셉 이미지입니다."}
-            </figcaption>
+            {(i.sample || (!i.coverPath && !i.mediaUrls?.length)) && <figcaption>{i.sample ? "콘셉트 이미지 · 실제 제작 사진 아님" : "참고 이미지"}</figcaption>}
           </figure>
           <a href="#detail-evaluation-title" className="stitch-detail-jump">검증과 평가 보기 <ArrowRight size={14} aria-hidden="true" /></a>
         </header>
@@ -270,6 +266,10 @@ export function IdeaDetail({
             i.sample && !communityValidation && validationStatus !== "unavailable" ?
               <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
               <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} demo={demoCase} />}
+          {!demoMetrics && !i.sample && validationStatus !== "unavailable" && <details className="stitch-detail-stages">
+            <summary>진행 단계</summary>
+            <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} demo={demoCase} />
+          </details>}
           {!demoMetrics && priced.length >= 3 && <PriceRange prices={priced} />}
           {i.sample && !!i.evaluations && <dl className="stitch-detail-practice">
             <div><dt>체험 평가</dt><dd>{i.evaluations}건</dd></div>

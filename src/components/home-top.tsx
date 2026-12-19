@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Award, ChevronRight, Gift, HandHeart, Lock, MessageSquareText } from "lucide-react";
+import { Award, Gift, MessageSquareText } from "lucide-react";
 import { flowCounts, type FlowStage } from "@/lib/idea-stage";
 import { pointsGoal, type GoalItem } from "@/lib/points-goal";
 import { formatMp } from "@/lib/terms";
@@ -11,8 +11,7 @@ import "./home-top.css";
 type MallResponse = { status: { usable_mp: number; tier: string } | null; items: GoalItem[] };
 
 /**
- * Top of the home page. No manual: one line saying what Proof is, the flow drawn with live counts,
- * and for members the next reward their points are heading toward. Pressing a step filters the list below to it.
+ * Filters the idea list by stage and links to members’ reward progress.
  */
 export function HomeTop({ ideas, signedIn, stage, onStage }: {
   ideas: Parameters<typeof flowCounts>[0];
@@ -39,7 +38,7 @@ export function HomeTop({ ideas, signedIn, stage, onStage }: {
   });
 
   return <div className="home-top">
-    <h1 className="home-top-title">아이디어를 함께 검증하는 곳</h1>
+    <h1 className="sr-only">아이디어 탐색</h1>
 
     {goal && <Link href="/rewards" className="home-goal" data-kind={goal.kind}>
       <span className="home-goal-points">{formatMp(mall!.status!.usable_mp)}</span>
@@ -59,14 +58,9 @@ export function HomeTop({ ideas, signedIn, stage, onStage }: {
       <button {...step("collecting")}>
         <MessageSquareText size={18} aria-hidden="true" /><b>{counts.collecting}</b><span>평가 중</span>
       </button>
-      <ChevronRight className="home-flow-arrow" size={18} aria-hidden="true" />
       <button {...step("validated")}>
         <Award size={18} aria-hidden="true" /><b>{counts.validated}</b><span>검증 완료</span>
       </button>
-      <ChevronRight className="home-flow-arrow" size={18} aria-hidden="true" />
-      <Link href="/funding" data-step="locked">
-        <HandHeart size={18} aria-hidden="true" /><Lock size={14} aria-hidden="true" /><span>펀딩 준비 중</span>
-      </Link>
     </nav>
   </div>;
 }
