@@ -9,7 +9,7 @@ type RouteContext = {params: Promise<{id:string}>};
 export async function GET(request:NextRequest, route: RouteContext) {
   const context = requestClient(request); if (!context) return unavailable();
   const id = databaseIdeaId((await route.params).id);
-  if (!id) return context.json({error:"아이디어 주소를 확인해 주세요."},400);
+  if (!id) return context.json({error:"DB 아이디어 주소가 올바르지 않습니다."},400);
   try {
     const {data:{user}} = await context.supabase.auth.getUser();
     let query = context.supabase.from("ideas").select(publicIdeaSelection).eq("id",id);
@@ -25,7 +25,7 @@ async function mutate(request: NextRequest, route: RouteContext, operation: "edi
   const rejected = rejectCrossOrigin(request); if (rejected) return rejected;
   const context = requestClient(request); if (!context) return unavailable();
   const id = databaseIdeaId((await route.params).id);
-  if (!id) return context.json({error:"이 아이디어는 수정하거나 삭제할 수 없어요."},400);
+  if (!id) return context.json({error:"Mock 아이디어는 DB 수정·삭제 대상이 아닙니다."},400);
   try {
     const {data:{user},error:authError} = await context.supabase.auth.getUser();
     if (authError || !user) return context.json({error:"로그인이 필요합니다."},401);

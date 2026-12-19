@@ -350,17 +350,17 @@ export function IdeaDetail({
         <section className="idea-about stitch-detail-story">
           {story ? <>
             <div className="stitch-story-block">
-              <span>SCENE</span><h2>해결하려는 문제</h2><p>{story.problem}</p>
+              <span>SCENE</span><h2>이런 장면에서 불편해요</h2><p>{story.problem}</p>
             </div>
             {i.workaround && <div className="stitch-story-block">
-              <span>NOW</span><h2>현재 쓰는 방법</h2><p>{i.workaround}</p>
+              <span>NOW</span><h2>지금은 이렇게 버텨요</h2><p>{i.workaround}</p>
             </div>}
             <div className="stitch-story-block">
-              <span>METHOD</span><h2>제안하는 해결 방법</h2>
+              <span>METHOD</span><h2>이렇게 풀어보려 해요</h2>
               {locked && i.id ? <MethodLocked ideaId={i.id} access={i.solutionAccess ?? "public"} request={i.solutionRequest} /> : <p>{story.solution}</p>}
             </div>
             {i.questions && i.questions.length > 0 && <div className="stitch-story-block">
-              <span>QUESTIONS</span><h2>창작자의 질문</h2>
+              <span>QUESTIONS</span><h2>창작자가 묻고 싶은 것</h2>
               <IdeaQuestions questions={i.questions} />
 {i.id.startsWith("db-") && <QuestionResultsView ideaId={i.id} owner={owner} refresh={reviews.map(review => `${review.id}:${review.editCount ?? 0}`).join(",")} />}
             </div>}

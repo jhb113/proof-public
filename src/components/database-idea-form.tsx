@@ -35,9 +35,10 @@ function BackendUnavailable() {
     <div className="backend-shell">
       <div className="panel backend-state">
         <Database />
-        <h1>지금은 아이디어를 저장할 수 없어요</h1>
+        <h1>아이디어 저장소 연결 준비 중</h1>
         <p>
-          잠시 후 다시 시도해 주세요.
+          서비스 데이터베이스 설정이 끝나면 로그인한 사용자가 실제 아이디어를
+          등록하고 수정할 수 있습니다. 기존 체험용 데이터는 변경되지 않습니다.
         </p>
         <Button asChild variant="outline">
           <Link href="/ideas">아이디어 둘러보기</Link>
@@ -105,15 +106,15 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       const draft:EditorDraft={payload,baseRevision:idea?.revision ?? null,updatedAt:new Date().toISOString()};
       let localSaved=false;
       try {localStorage.setItem(localKey,JSON.stringify(draft));localSaved=true;}catch{ /* Quota or private mode. */ }
-      setDraftStatus(localSaved ? "이 브라우저에 임시 저장했어요. 계정에도 저장하는 중이에요." : "계정에 임시 저장 중…");
+      setDraftStatus(localSaved ? "이 브라우저에 임시 저장했습니다. 계정에 저장 중…" : "계정에 임시 저장 중…");
       // Serialize writes so a slow older snapshot cannot overwrite newer input.
       draftWrites.current=draftWrites.current.catch(()=>{}).then(async()=>{
         if(submitted.current)return;
         try {
           const response=await fetch("/api/ideas/editor-draft",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:draftKey,payload,baseRevision:draft.baseRevision})});
           if(!response.ok)throw Error();
-          setDraftStatus("계정에 임시 저장했어요.");
-        }catch{setDraftStatus(localSaved ? "이 브라우저에만 임시 저장했어요. 연결을 확인해 주세요." : "임시 저장에 실패했어요. 페이지를 닫기 전에 저장해 주세요.");}
+          setDraftStatus("내 계정에 자동 임시 저장했습니다. 공개된 내용은 바뀌지 않습니다.");
+        }catch{setDraftStatus(localSaved ? "브라우저에만 임시 저장했습니다. 서버 연결을 확인해주세요." : "임시 저장하지 못했습니다. 페이지를 닫기 전 직접 저장해주세요.");}
       });
     },1500);
     return()=>window.clearTimeout(timer);
@@ -153,7 +154,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     if(restoredQuestions.data)setQuestions(toQuestionDrafts(restoredQuestions.data));
     if(isSolutionAccess(payload.solution_access))setAccess(payload.solution_access);
     readStory();
-    setSavedDraft(null);setDirty(count=>count+1);setDraftStatus("임시 저장본을 불러왔어요.");
+    setSavedDraft(null);setDirty(count=>count+1);setDraftStatus("임시 저장본을 불러왔습니다. 저장하기 전 내용을 확인해주세요.");
   }
   async function uploadImage(file:File,onProgress:(percent:number)=>void):Promise<{path:string;url:string}> {
     if(file.size>4*1024*1024 || !["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("JPEG·PNG·WebP, 파일당 4MB 이하만 사용할 수 있습니다.");
@@ -164,7 +165,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
       request.onload=()=>{
         try {const result=JSON.parse(request.responseText);if(request.status<200||request.status>=300||!result.path||!result.url)throw Error(result.error ?? "이미지를 저장하지 못했습니다.");
           setImageUrls(previous=>({...previous,[result.path]:result.url}));resolve(result);
-        }catch(reason){reject(reason instanceof Error ? reason : Error("이미지를 올리지 못했어요. 다시 시도해 주세요."));}
+        }catch(reason){reject(reason instanceof Error ? reason : Error("이미지 응답을 확인할 수 없습니다."));}
       };request.send(file);
     });
   }
@@ -193,7 +194,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         <div className="panel backend-state">
           <ShieldCheck />
           <h1>로그인이 필요합니다</h1>
-          <p>{editing ? "로그인하면 내가 올린 아이디어를 수정할 수 있어요." : "로그인하면 아이디어를 등록할 수 있어요."}</p>
+          <p>아이디어 작성자 ID는 로그인한 계정으로 서버에서 저장됩니다.</p>
           <Button asChild>
             <Link href={`/auth/login?next=${encodeURIComponent(nextPath)}`}>
               로그인하고 계속하기 <ArrowRight />
@@ -238,7 +239,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     const expired = idea.canRestore === false;
     return <div className="backend-shell panel backend-state">
       <h1>삭제 요청된 아이디어</h1>
-      <p>{expired ? "복구 기간이 지났어요. 이 아이디어는 공개 목록에 표시되지 않아요." : "공개 목록에서 숨겼습니다. 삭제 요청 후 7일 안에 복구할 수 있습니다."}</p>
+      <p>{expired ? "복구 기간이 종료되었습니다. 공개되지 않으며 최종 개인정보 처리를 기다립니다." : "공개 목록에서 숨겼습니다. 삭제 요청 후 7일 안에 복구할 수 있습니다."}</p>
       {error && <p role="alert">{error}</p>}
       {!expired && <Button onClick={() => void restore()} disabled={submitting}>아이디어 복구</Button>}
       <Link href="/dashboard">내 대시보드</Link>
@@ -346,80 +347,82 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
     <div className="form-wrap backend-shell stitch-idea-writer">
       <header className="stitch-writer-header">
         <Link className="stitch-writer-back" href={editing ? `/ideas/${idea!.id}` : "/ideas"}>
-          <ArrowLeft /> {editing ? "아이디어 상세로" : "아이디어 목록으로"}
+          <ArrowLeft /> IDEAS로 돌아가기
         </Link>
         <div>
           <b>{editing ? "아이디어 수정" : "새 아이디어 등록"}</b>
+          <span>{draftStatus || "작성 중"}</span>
         </div>
         <span className="stitch-writer-owner">{user.displayName}</span>
       </header>
       <nav className="stitch-writer-steps" aria-label="등록 단계">
         <a href="#idea-basics-heading"><span>STEP 01</span><b>기본 정보</b></a>
-        <a href="#idea-story-heading"><span>STEP 02</span><b>문제와 해결 방법</b></a>
+        <a href="#idea-story-heading"><span>STEP 02</span><b>장면 · 대안 · 방법 · 질문</b></a>
         <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
       </nav>
-      {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "이전 버전에서 저장한 초안이에요. 불러온 뒤 최신 버전과 비교해 주세요." : ""}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
-      <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 자동으로 임시 저장돼요."}</p>
+      {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "최신 공개본과 다른 수정 번호입니다. 불러온 뒤 내용을 비교해주세요." : "직접 불러오기 전에는 현재 본문을 바꾸지 않습니다."}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
+      <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 내 계정에 자동 임시 저장됩니다. 공개하려면 저장 버튼을 눌러주세요."}</p>
       <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>{setDirty(count=>count+1);readStory();}} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
           <span>
-            작성자 <b>{user.displayName}</b>
+            작성자 <b>{user.displayName}</b> · 작성자 ID는 서버가 설정합니다.
           </span>
         </div>
         <section className="database-form-section" aria-labelledby="idea-basics-heading">
           <div className="database-section-heading">
-            <span>01</span><div><h1 id="idea-basics-heading">{editing ? "아이디어 수정" : "아이디어 등록"}</h1></div>
+            <span>01</span><div><h1 id="idea-basics-heading">어떤 아이디어를 세상에 꺼내놓으시겠어요?</h1><p>커뮤니티가 한눈에 이해할 수 있는 제목과 카테고리를 선택해 주세요.</p></div>
           </div>
           <div className="database-field-grid">
             <label>
               아이디어 제목
-              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어 제목 입력" />
-              <small>5~80자</small>
+              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어를 설명하는 명확한 이름" />
+              <small>5–80자 · 해결하려는 대상을 함께 드러내면 좋아요.</small>
             </label>
             <label>
               주요 분야
               <select name="category" defaultValue={idea?.category ?? ideaCategories[0]}>
                 {ideaCategories.map((category) => <option key={category}>{category}</option>)}
               </select>
+              <small>가장 가까운 분야 하나를 선택해주세요.</small>
             </label>
           </div>
           <label>한 줄 소개<input name="summary" required minLength={5} maxLength={160} defaultValue={idea?.summary ?? idea?.sample?.summary} /></label>
           <label>대상 사용자<input name="target_audience" required minLength={5} maxLength={400} defaultValue={idea?.targetAudience ?? idea?.sample?.targetAudience} /></label>
-          <label>현재 개발 단계<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
+          <label>개발 단계 · 작성자 자가 신고<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
             {developmentStages.map(stage => <option key={stage}>{stage}</option>)}
           </select></label>
           <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p></div>
             {coverPath && imageUrls[coverPath] ? <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized/> : <div className="stitch-cover-empty" aria-hidden="true">이미지 미리보기</div>}
             <label className="stitch-cover-upload">대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
             {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
-            {richMediaPaths(content).length>0 && <label>본문에서 대표 이미지 고르기<select value={coverPath ?? ""} onChange={event=>{setCoverPath(event.target.value || null);setDirty(count=>count+1);}}><option value="">본문 이미지 선택 안 함</option>{richMediaPaths(content).map((path,index)=><option key={path} value={path}>본문 이미지 {index+1}</option>)}</select></label>}
+            {richMediaPaths(content).length>0 && <label>본문 이미지에서 대표 선택<select value={coverPath ?? ""} onChange={event=>{setCoverPath(event.target.value || null);setDirty(count=>count+1);}}><option value="">별도 대표 이미지 또는 없음</option>{richMediaPaths(content).map((path,index)=><option key={path} value={path}>본문 이미지 {index+1}</option>)}</select></label>}
             {coverProgress!==null && <p role="status">대표 이미지 업로드 {coverProgress}%</p>}
             {coverError && <p role="alert">{coverError} {coverFile && <Button type="button" variant="outline" onClick={()=>void uploadCover(coverFile)}>대표 이미지 다시 업로드</Button>}</p>}
-            <small>대표·본문 이미지 {currentPaths.length}/24장 · 장당 최대 4MB · JPG, PNG, WebP</small>
+            <small>대표·본문을 합쳐 {currentPaths.length}/24개 · 파일당 4MB · JPEG, PNG, WebP</small>
           </section>
         </section>
 
         <section className="database-form-section" aria-labelledby="idea-story-heading">
           <div className="database-section-heading">
-            <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2></div>
+            <span>02</span><div><h2 id="idea-story-heading">생각의 순서대로 적어 보세요</h2><p>장면을 떠올리고, 사람들이 지금 어떻게 버티는지 보고, 내 방법을 적은 다음, 확인하고 싶은 것을 질문으로 남겨요.</p></div>
           </div>
           <div className="idea-story-layout">
             <div className="idea-story-fields">
               <label>
-                <span className="idea-story-step">1</span><span>해결하려는 문제</span>
-                <small>누가 어떤 상황에서 불편을 겪는지 적어 주세요.</small>
-                <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
+                <span className="idea-story-step">1</span><span>이 문제를 마지막으로 겪은 장면</span>
+                <small>누가, 언제, 어디서 불편했는지 한 장면만 떠올려 보세요.</small>
+                <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} placeholder="지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요." />
               </label>
               <label>
-                <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
-                <small>이미 쓰고 있는 방법이나 그 방법의 불편한 점을 적어 주세요.</small>
-                <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
+                <span className="idea-story-step">2</span><span>지금은 어떻게 버티고 있나요 <em>선택</em></span>
+                <small>사람들이 지금 쓰는 방법과, 그게 왜 부족한지 적어 주세요.</small>
+                <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} placeholder="달력 알림, 손가락으로 흙 찔러보기. 알림은 식물 상태와 상관없이 울려서 결국 꺼요." />
               </label>
               <label>
-                <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
-                <small>어떤 방법으로 문제를 해결할지 적어 주세요.</small>
-                <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
+                <span className="idea-story-step">3</span><span>내가 생각한 방법</span>
+                <small>완성된 제품이 아니어도 괜찮아요. 공개 범위는 아래 공개 설정에서 고를 수 있어요.</small>
+                <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} placeholder="지금 쓰는 화분 아래 두는 받침. 흙이 마르면 불빛으로 알려줘요." />
               </label>
               <div className="idea-story-question-step">
                 <span className="idea-story-step">4</span>
@@ -428,34 +431,34 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             </div>
             <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           </div>
-          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>상세 페이지에 보여 줄 설명과 이미지를 추가할 수 있어요.</p>
+          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>글과 이미지를 원하는 순서로 배치하세요. 상세페이지의 본문과 같은 너비와 서식으로 편집합니다.</p>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
-          <label>참고 자료 링크 (선택)<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
+          <label>참고 자료 및 증빙 링크<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
         </section>
 
         <section className="database-form-section database-publish-section" aria-labelledby="idea-publish-heading">
           <div className="database-section-heading">
-            <span>03</span><div><h2 id="idea-publish-heading">공개 설정</h2></div>
+            <span>03</span><div><h2 id="idea-publish-heading">공개 설정</h2><p>지금 바로 평가를 받을지, 초안으로 더 다듬을지 선택하세요.</p></div>
           </div>
           <label>
             공개 상태
             <select name="visibility" value={visibility} onChange={event => setVisibility(event.target.value === "draft" ? "draft" : "published")}>
-              <option value="published">공개 · 누구나 볼 수 있음</option>
-              <option value="draft">초안 · 나만 볼 수 있음</option>
+              <option value="published">공개 · 다른 사용자도 조회 가능</option>
+              <option value="draft">초안 · 작성자만 조회 가능</option>
             </select>
           </label>
           <p className="database-visibility-note" role="status">
-            {visibility === "draft" ? "초안은 나중에 공개할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
+            {visibility === "draft" ? "초안은 내 계정에서만 볼 수 있으며 언제든 공개로 전환할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
           </p>
           <SolutionAccessPicker value={access} onChange={next => {setAccess(next);setDirty(count=>count+1);}} />
           <PublishGuide />
           {editing && <>
-            <label>변경 유형<select name="changeKind"><option value="minor">간단한 수정</option><option value="major">중요한 수정 (심사 필요)</option><option value="fundamental">아이디어의 핵심 변경 (심사 필요)</option></select></label>
+            <label>변경 유형<select name="changeKind"><option value="minor">경미한 수정</option><option value="major">중요한 수정 · 심사 대기</option><option value="fundamental">본질적인 수정 · 심사 대기</option></select></label>
             <label>변경 사유<input name="reason" minLength={3} maxLength={400} required /></label>
           </>}
         </section>
-        {pending && <p role="status" className="info-note">수정 내용을 심사에 제출했어요. 승인되면 공개 페이지에 반영돼요.</p>}
+        {pending && <p role="status" className="info-note">변경을 심사 대기로 저장했습니다. 공개된 내용은 승인될 때까지 유지됩니다.</p>}
         {error && (
           <p className="backend-error" role="alert">
             {error}
@@ -468,7 +471,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             const data = new FormData(form);
             setPreview({title:String(data.get("title") ?? ""),summary:String(data.get("summary") ?? ""),
               problem:String(data.get("problem") ?? ""),workaround:String(data.get("workaround") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
-          }}>미리보기</Button>
+          }}>작성 중 미리보기</Button>
           <Button type="submit" disabled={submitting || deleting || uploading || coverProgress!==null || pending}>
             {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
             {!submitting && <ArrowRight />}
@@ -486,10 +489,10 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           )}
         </div>
       </form>
-      {preview && <section className="panel backend-state" aria-label="미리보기">
+      {preview && <section className="panel backend-state" aria-label="작성 중 미리보기">
         <h2>{preview.title || "제목 없음"}</h2><p>{preview.summary}</p>
-        <dl className="editorial-story"><dt>해결하려는 문제</dt><dd>{preview.problem}</dd>{preview.workaround.trim() && <><dt>현재 쓰는 방법</dt><dd>{preview.workaround}</dd></>}<dt>제안하는 해결 방법</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
-        {fromQuestionDrafts(questions).length>0 && <><h3>창작자의 질문</h3><ol>{fromQuestionDrafts(questions).map((question,n)=><li key={n}>{question.text}{question.options.length>0 && ` · ${question.options.join(" / ")}`}</li>)}</ol></>}
+        <dl className="editorial-story"><dt>이런 장면에서 불편해요</dt><dd>{preview.problem}</dd>{preview.workaround.trim() && <><dt>지금은 이렇게 버텨요</dt><dd>{preview.workaround}</dd></>}<dt>이렇게 풀어보려 해요</dt><dd>{preview.solution}</dd><dt>대상 사용자</dt><dd>{preview.target}</dd></dl>
+        {fromQuestionDrafts(questions).length>0 && <><h3>창작자가 묻고 싶은 것</h3><ol>{fromQuestionDrafts(questions).map((question,n)=><li key={n}>{question.text}{question.options.length>0 && ` · ${question.options.join(" / ")}`}</li>)}</ol></>}
         {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지" width={900} height={600} unoptimized/>}
         <RichIdeaContent content={content} imageUrls={imageUrls}/>
         <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>

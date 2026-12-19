@@ -21,18 +21,18 @@ export function QuestionsEditor({value, onChange}: {value: QuestionDraft[]; onCh
     <section className="idea-questions-editor" aria-labelledby={`${id}-title`}>
       <div className="idea-questions-head">
         <h3 id={`${id}-title`}>평가자에게 묻고 싶은 질문 <small>선택 · {maxQuestions}개까지</small></h3>
-        <p>평가자에게 가격이나 사용 상황에 대해 물어볼 수 있어요.</p>
+        <p>평가자는 이 질문에 답하면서 평가를 남겨요. &lsquo;좋아요?&rsquo;보다 답이 갈리는 질문이 쓸모 있는 답을 받아요.</p>
         <button type="button" className="idea-questions-examples-toggle" aria-expanded={examples} onClick={() => setExamples(open => !open)}>
           {examples ? "예시 닫기" : "예시 보기"}
         </button>
       </div>
       {examples && <div className="idea-questions-examples">
-        <div><b>구체적인 질문</b><ul>
-          <li>이 제품을 어느 정도 가격이면 구매하겠어요? · 1만 원 미만 / 1만~2만 원 / 2만 원 초과</li>
+        <div><b>답이 갈리는 질문</b><ul>
+          <li>전용 화분을 새로 사야 해도 쓰겠어요? · 네 / 받침형이면 / 아니요</li>
           <li>2만 원대라면 몇 개를 사겠어요? · 1개 / 2~3개 / 사지 않음</li>
           <li>지금은 물 줄 때를 어떻게 기억하나요? · 자유 답변</li>
         </ul></div>
-        <div><b>범위가 넓은 질문</b><ul>
+        <div><b>답이 뻔한 질문</b><ul>
           <li>이 아이디어 좋은가요?</li>
           <li>필요하다고 생각하세요?</li>
         </ul></div>
@@ -42,12 +42,12 @@ export function QuestionsEditor({value, onChange}: {value: QuestionDraft[]; onCh
           <li key={index}>
             <label>
               질문 {index + 1}
-              <input value={draft.text} maxLength={questionLength.max} placeholder="질문 입력"
+              <input value={draft.text} maxLength={questionLength.max} placeholder="전용 화분을 새로 사야 해도 쓰겠어요?"
                 onChange={event => update(index, {text: event.target.value})} />
             </label>
             <label>
               선택지 <small>한 줄에 하나씩 · 2~{maxOptions}개 · 비워 두면 자유 답변</small>
-              <textarea value={draft.options} rows={3}
+              <textarea value={draft.options} rows={3} placeholder={"네\n받침형이면\n아니요"}
                 onChange={event => update(index, {options: event.target.value})} />
             </label>
             <button type="button" className="idea-questions-remove" aria-label={`질문 ${index + 1} 지우기`}
@@ -80,6 +80,7 @@ export function WritingCheck({snapshot}: {snapshot: WritingSnapshot}) {
           </li>
         ))}
       </ul>
+      <p>막지는 않아요. 채울수록 평가자가 더 잘 답할 수 있어요.</p>
     </aside>
   );
 }
@@ -95,7 +96,7 @@ export function SolutionAccessPicker({value, onChange}: {value: SolutionAccess; 
   return (
     <fieldset className="idea-access-picker">
       <legend>해결 방법 공개 범위</legend>
-      <p>아이디어를 공개하면 문제 상황, 현재 쓰는 방법, 질문은 누구나 볼 수 있어요. 아래 설정은 해결 방법과 자유 상세 설명에만 적용돼요.</p>
+      <p>장면, 지금의 대안, 질문은 늘 공개돼요. 평가에 필요한 건 대부분 문제와 반응이라서요. 고른 범위는 해결 방법과 자유 상세 설명에만 적용돼요.</p>
       {solutionAccessLevels.map(level => (
         <label key={level} data-selected={value === level}>
           <input type="radio" name="solution_access" value={level} checked={value === level} onChange={() => onChange(level)} />
@@ -111,15 +112,15 @@ export function PublishGuide() {
     <details className="idea-publish-guide">
       <summary>공개하기 전에 알아두세요</summary>
       <div>
-        <h4>공개 범위를 확인할 내용</h4>
+        <h4>아직 숨겨두면 좋은 것</h4>
         <ul>
           <li>핵심 기술의 구체적인 작동 방식</li>
           <li>원가 구조와 공급처</li>
           <li>아직 확정되지 않은 협업·계약 내용</li>
         </ul>
-        <p>자세한 내용은 공개 범위를 제한하거나 나중에 추가할 수 있어요.</p>
+        <p>검증에 필요한 건 &lsquo;이 문제를 겪나요, 이런 방식이면 쓰겠어요&rsquo;까지예요. 나머지는 공개 범위를 좁히거나 나중에 덧붙여도 돼요.</p>
         <h4>특허를 생각하고 있다면</h4>
-        <p>특허 출원을 계획 중이라면 공개 전에 변리사에게 공개 시점을 확인해 보세요.</p>
+        <p>공개한 발명은 신규성을 잃을 수 있어요. 한국에서는 공개한 날부터 12개월 안에 출원하면서 공지예외를 주장할 수 있어요. 공개 날짜는 이 아이디어의 버전 기록에 남아요. 자세한 판단은 변리사와 확인하세요.</p>
       </div>
     </details>
   );
