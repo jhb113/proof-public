@@ -65,6 +65,12 @@
 .stitch-creator > :first-child { flex: none; width: 24px; height: 24px; font-size: 11px; }
 .stitch-creator span { min-width: 0; overflow-wrap: anywhere; }
 .stitch-spotlight-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--stitch-muted); font-size: 12px; }
+.stitch-spotlight-metrics { display: grid; flex: 1 1 112px; gap: 3px; }
+.stitch-spotlight-metrics b { color: var(--stitch-primary); }
+.stitch-spotlight-metrics progress { display: block; width: 100%; max-width: 240px; height: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--stitch-primary-container); }
+.stitch-spotlight-metrics progress::-webkit-progress-bar { background: var(--stitch-primary-container); }
+.stitch-spotlight-metrics progress::-webkit-progress-value { border-radius: 999px; background: var(--stitch-primary); }
+.stitch-spotlight-metrics progress::-moz-progress-bar { border-radius: 999px; background: var(--stitch-primary); }
 .stitch-idea-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 :is(.stitch-spotlight-footer, .stitch-feed-stats) :is(a, button) { position: relative; z-index: 2; }
 :is(.stitch-spotlight, .stitch-feed-card):is(:hover,:focus-within) .stitch-idea-link { color: var(--stitch-primary); }

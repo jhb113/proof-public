@@ -97,6 +97,9 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[],validationStatus:"not_found"}}));
     await page.goto("/");
     const featured = page.getByRole("region", {name:"주목할 아이디어"});
+    const meter = featured.getByRole("progressbar", {name:"긍정 구매 및 사용 의향"});
+    await expect(meter).toBeVisible();
+    await expect(meter).toHaveAttribute("value", String(baseIdea.purchase));
     const media = featured.locator(".stitch-spotlight-media");
     await expect(media).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
