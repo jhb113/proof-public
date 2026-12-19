@@ -359,7 +359,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
       </nav>
       {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "이전 버전에서 저장한 초안이에요. 불러온 뒤 최신 버전과 비교해 주세요." : ""}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
-      <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 자동으로 임시 저장돼요."}</p>
+      <p role="status" className={draftStatus ? "info-note" : undefined}>{draftStatus}</p>
       <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>{setDirty(count=>count+1);readStory();}} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
@@ -374,7 +374,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <div className="database-field-grid">
             <label>
               아이디어 제목
-              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어 제목 입력" />
+              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} />
               <small>5~80자</small>
             </label>
             <label>
@@ -389,7 +389,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <label>현재 개발 단계<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
             {developmentStages.map(stage => <option key={stage}>{stage}</option>)}
           </select></label>
-          <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p></div>
+          <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>대표 이미지를 바꿔도 본문 이미지는 유지돼요.</p></div>
             {coverPath && imageUrls[coverPath] ? <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized/> : <div className="stitch-cover-empty" aria-hidden="true">이미지 미리보기</div>}
             <label className="stitch-cover-upload">대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
             {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
@@ -404,31 +404,26 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <div className="database-section-heading">
             <span>02</span><div><h2 id="idea-story-heading">문제와 해결 방법</h2></div>
           </div>
-          <div className="idea-story-layout">
-            <div className="idea-story-fields">
-              <label>
-                <span className="idea-story-step">1</span><span>해결하려는 문제</span>
-                <small>누가 어떤 상황에서 불편을 겪는지 적어 주세요.</small>
-                <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
-              </label>
-              <label>
-                <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
-                <small>이미 쓰고 있는 방법이나 그 방법의 불편한 점을 적어 주세요.</small>
-                <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
-              </label>
-              <label>
-                <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
-                <small>어떤 방법으로 문제를 해결할지 적어 주세요.</small>
-                <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
-              </label>
-              <div className="idea-story-question-step">
-                <span className="idea-story-step">4</span>
-                <QuestionsEditor value={questions} onChange={next => {setQuestions(next);setDirty(count=>count+1);}} />
-              </div>
+          <div className="idea-story-fields">
+            <label>
+              <span className="idea-story-step">1</span><span>해결하려는 문제</span>
+              <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
+            </label>
+            <label>
+              <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
+              <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
+            </label>
+            <label>
+              <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
+              <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
+            </label>
+            <div className="idea-story-question-step">
+              <span className="idea-story-step">4</span>
+              <QuestionsEditor value={questions} onChange={next => {setQuestions(next);setDirty(count=>count+1);}} />
             </div>
-            <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           </div>
-          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>상세 페이지에 보여 줄 설명과 이미지를 추가할 수 있어요.</p>
+          <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
+          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
           <label>참고 자료 링크 (선택)<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>
@@ -445,9 +440,6 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               <option value="draft">초안 · 나만 볼 수 있음</option>
             </select>
           </label>
-          <p className="database-visibility-note" role="status">
-            {visibility === "draft" ? "초안은 나중에 공개할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
-          </p>
           <SolutionAccessPicker value={access} onChange={next => {setAccess(next);setDirty(count=>count+1);}} />
           <PublishGuide />
           {editing && <>
@@ -470,7 +462,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               problem:String(data.get("problem") ?? ""),workaround:String(data.get("workaround") ?? ""),solution:String(data.get("solution") ?? ""),target:String(data.get("target_audience") ?? "")});
           }}>미리보기</Button>
           <Button type="submit" disabled={submitting || deleting || uploading || coverProgress!==null || pending}>
-            {submitting ? "저장 중..." : editing ? "저장하기" : visibility === "draft" ? "초안 저장하기" : "아이디어 공개하기"}
+            {submitting ? "저장 중" : editing ? "저장" : visibility === "draft" ? "초안 저장" : "공개하기"}
             {!submitting && <ArrowRight />}
           </Button>
           {editing && (
@@ -492,7 +484,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         {fromQuestionDrafts(questions).length>0 && <><h3>창작자의 질문</h3><ol>{fromQuestionDrafts(questions).map((question,n)=><li key={n}>{question.text}{question.options.length>0 && ` · ${question.options.join(" / ")}`}</li>)}</ol></>}
         {coverPath && imageUrls[coverPath] && <Image src={imageUrls[coverPath]} alt="대표 이미지" width={900} height={600} unoptimized/>}
         <RichIdeaContent content={content} imageUrls={imageUrls}/>
-        <Button type="button" variant="outline" onClick={() => setPreview(null)}>미리보기 닫기</Button>
+        <Button type="button" variant="outline" onClick={() => setPreview(null)}>닫기</Button>
       </section>}
       {idea && <section className="panel backend-state" aria-label="변경 이력">
         <h2>버전 {idea.version ?? 1} · 변경 이력</h2>

@@ -17,10 +17,6 @@
 .stitch-account-page .backend-heading h1,
 .stitch-evaluator-page :is(h1, h2, h3) { font-family: var(--stitch-heading); }
 .stitch-auth-page .backend-heading h1 { max-width: 580px; font-size: clamp(38px, 4.3vw, 56px); letter-spacing: -.045em; }
-.stitch-auth-page .auth-benefits { border-color: var(--stitch-border); }
-.stitch-auth-page .auth-benefits li { grid-template-columns: 64px 1fr; border-color: var(--stitch-border); }
-.stitch-auth-page .auth-benefits b,
-.stitch-auth-page .auth-form-heading > span { color: var(--stitch-primary); }
 .stitch-auth-page .backend-panel {
   border: 1px solid var(--stitch-border);
   border-radius: var(--stitch-radius-lg);

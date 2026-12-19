@@ -113,6 +113,8 @@
 .editorial-detail .stitch-idea-detail :is(.stitch-detail-story, .stitch-detail-feedback) { gap: 24px; padding: 32px; }
 .editorial-detail .stitch-idea-detail :is(.stitch-detail-score, .stitch-detail-evaluate) { gap: 16px; padding: 24px; }
 .stitch-idea-detail .stitch-detail-score { position: static; }
+.stitch-detail-stages summary { cursor: pointer; color: var(--stitch-muted); font-weight: 600; padding-block: 6px; }
+.stitch-detail-stages .idea-stage-tracker { margin-top: 8px; }
 .stitch-idea-detail .stitch-detail-story { grid-area: story; }
 .stitch-idea-detail .stitch-detail-feedback { grid-area: feedback; }
 .editorial-detail .stitch-idea-detail .stitch-detail-grid h2 {
@@ -130,10 +132,6 @@
 .stitch-idea-detail .stitch-story-facts {
   padding-top: 24px;
   border-top: 1px solid var(--stitch-border);
-}
-.stitch-idea-detail .stitch-story-block > span {
-  color: var(--stitch-primary);
-  font: 600 13px/18px var(--stitch-mono);
 }
 .stitch-idea-detail .stitch-story-block > p {
   margin: 0;
@@ -222,16 +220,14 @@
   transition: background var(--stitch-state);
 }
 .stitch-idea-detail .stitch-eval-expand:hover { background: var(--stitch-primary-container); }
+.review-optional-questions summary { cursor: pointer; padding-block: 8px; font-weight: 700; }
+.review-optional-questions summary small { color: var(--stitch-muted); font-weight: 400; }
+.review-optional-questions[open] > fieldset { margin-top: 12px; }
+
 .stitch-idea-detail .stitch-detail-evaluate > p {
   margin: 0;
   color: var(--stitch-muted);
   font: 400 14px/21px var(--stitch-body);
-}
-.stitch-idea-detail .stitch-detail-evaluate > .stitch-detail-funding-note {
-  padding-top: 12px;
-  border-top: 1px solid var(--stitch-border);
-  font-size: 12px;
-  line-height: 17px;
 }
 .stitch-idea-detail .stitch-detail-evaluate > button:not(.stitch-eval-expand),
 .stitch-review-form > button[type="submit"] {

@@ -83,7 +83,7 @@ test("글→이미지→글→이미지 순서를 저장하고 공개 화면에�
   await page.keyboard.type("두 이미지 사이의 설명 문단");
   await uploadBodyImage(page,"second.png",2);
 
-  await page.getByRole("button",{name:"아이디어 공개하기"}).click();
+  await page.getByRole("button",{name:"공개하기"}).click();
   await expect(page.getByRole("heading",{name:"이미지 순서가 유지되는 모듈형 도구",exact:true})).toBeVisible();
   expect(state.ideas).toHaveLength(1);
   const nodes=state.ideas[0].richContent?.content ?? [];
@@ -128,7 +128,7 @@ test("식별자 없는 기존 본문 이미지와 대표 이미지를 각각 교
   await page.getByLabel("대표 이미지 선택").setInputFiles({name:"new-cover.png",mimeType:"image/png",buffer:png});
   await expect(page.getByRole("status").filter({hasText:"대표 이미지 업로드"})).toHaveCount(0);
   await page.getByLabel("변경 사유").fill("본문 이미지 하나와 대표 이미지만 교체했습니다.");
-  await page.getByRole("button",{name:"저장하기",exact:true}).click();
+  await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("두 이미지 사이 본문",{exact:true})).toBeVisible();
 
   const saved=state.ideas[0];
@@ -192,7 +192,7 @@ test("데스크톱 서식·링크·목록·표와 undo/redo가 저장 JSON에 �
   expect(validateRichContent(draftContent).error,JSON.stringify(draftContent)).toBeUndefined();
 
   await page.screenshot({path:"coverage/rich-editor-desktop-editor.png",fullPage:true});
-  await page.getByRole("button",{name:"아이디어 공개하기"}).click();
+  await page.getByRole("button",{name:"공개하기"}).click();
   await expect(page.getByRole("heading",{name:"서식이 유지되는 프로젝트 상세 편집기",exact:true})).toBeVisible();
   const nodes=flatten(state.ideas[0].richContent?.content ?? []);
   const linked=nodes.find(node=>node.type==="text" && node.text==="굵은 참고 링크");
@@ -229,7 +229,7 @@ test("모바일 이미지 업로드 실패 재시도와 크기·정렬 편집이
   expect(overflow,JSON.stringify(overflow)).toEqual([]);
 
   await page.screenshot({path:"coverage/rich-editor-mobile-editor.png",fullPage:true});
-  await page.getByRole("button",{name:"아이디어 공개하기"}).click();
+  await page.getByRole("button",{name:"공개하기"}).click();
   await expect(page.getByRole("heading",{name:"모바일 이미지 편집이 쉬운 프로젝트",exact:true})).toBeVisible();
   const savedImage=flatten(state.ideas[0].richContent?.content ?? []).find(node=>node.type==="image");
   expect(savedImage?.attrs?.width).toBe(50);

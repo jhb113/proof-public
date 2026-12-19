@@ -102,7 +102,6 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
     <div className="backend-shell auth-shell stitch-auth-page">
       <aside className="auth-intro">
         <div className="backend-heading">
-          <span className="eyebrow">PROOF ACCOUNT</span>
           <h1>{mode === "login" ? "Proof에 로그인" : "Proof 회원가입"}</h1>
           <p>
             {mode === "login"
@@ -110,11 +109,6 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
               : "계정을 만들고 아이디어를 올리거나 다른 아이디어에 의견을 남겨 보세요."}
           </p>
         </div>
-        <ul className="auth-benefits" aria-label="계정으로 할 수 있는 일">
-          <li><b>발견</b><span>검증 중인 아이디어를 탐색하고 비교해요.</span></li>
-          <li><b>평가</b><span>구체적인 의견으로 더 나은 결정을 도와요.</span></li>
-          <li><b>기록</b><span>내 아이디어와 활동을 계정에 안전하게 보관해요.</span></li>
-        </ul>
       </aside>
 
       <div className="panel backend-panel auth-panel">
@@ -141,9 +135,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
         ) : (
           <form className="form auth-form" onSubmit={submit} aria-busy={submitting}>
             <div className="auth-form-heading">
-              <span>{mode === "login" ? "로그인" : "회원가입"}</span>
               <h2>{mode === "login" ? "Proof 계정으로 계속하기" : "Proof 계정 만들기"}</h2>
-              <p>{mode === "login" ? "가입할 때 사용한 이메일을 입력해 주세요." : "프로필에 표시할 이름과 로그인 정보를 입력해주세요."}</p>
             </div>
             {mode === "signup" && (
               <label>
@@ -173,7 +165,7 @@ export function AuthPanel({ mode }: { mode: "login" | "signup" }) {
                 autoComplete={
                   mode === "login" ? "current-password" : "new-password"
                 }
-                placeholder="8자 이상 입력"
+                placeholder={mode === "signup" ? "8자 이상" : undefined}
               />
             </label>
             {visibleError && (

@@ -46,7 +46,7 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/auth/activity", route => route.fulfill({json:{reviews:[],helpful:0,reputation:0}}));
     // Home is the ideas page: flow strip on top, then the same list.
     await page.goto("/");
-    await expect(page.getByRole("heading",{level:1,name:"아이디어를 함께 검증하는 곳"})).toBeVisible();
+    await expect(page.getByRole("heading",{level:1,name:"아이디어 탐색"})).toBeAttached();
     await expect(page.getByRole("heading",{level:1})).toHaveCount(1);
     await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
     await expect(page.getByRole("region",{name:"최근 커뮤니티 평가"})).toContainText(baseIdea.title);
@@ -74,6 +74,8 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.goto("/");
     await expect(page.getByRole("region",{name:"주목할 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.getByRole("region",{name:"최근 커뮤니티 평가"})).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"아이디어 올리기",exact:true})).toBeVisible();
     await expect(page.locator("[data-stitch-idea-card]").filter({hasText:sample.title})).toHaveCount(1);
     await page.goto("/ideas");
     const row = page.locator("[data-stitch-idea-card]").filter({hasText:sample.title});
@@ -83,9 +85,33 @@ test.describe("공개 DB 화면", () => {
     await page.reload();
     await expect(page.getByText(sample.sample.targetAudience)).toBeVisible();
     await expect(page.getByText(sample.sample.developmentStage)).toBeVisible();
-    await expect(page.getByRole("button",{name:"아이디어 평가하기"})).toBeEnabled();
+    await expect(page.getByRole("button",{name:"평가하기"})).toBeEnabled();
     await expect(page.getByText(/체험 평가 · 이 프로젝트의 평가와 ‘도움돼요’/)).toBeVisible();
     await expect(page.getByRole("progressbar",{name:"Funding Score"})).toHaveCount(0);
+  });
+
+  test("모바일에서 대표 이미지를 눌러 상세로 이동하고 진행 단계는 펼쳐 볼 수 있다", async ({page}) => {
+    await page.setViewportSize({width:390,height:844});
+    await installBackendFixture(page, null);
+    await page.route("**/api/ideas", route => route.fulfill({json:{configured:true,ideas:[baseIdea],recentReviewIds:[]}}));
+    await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[],validationStatus:"not_found"}}));
+    await page.goto("/");
+    const featured = page.getByRole("region", {name:"주목할 아이디어"});
+    const meter = featured.getByRole("progressbar", {name:"긍정 구매 및 사용 의향"});
+    await expect(meter).toBeVisible();
+    await expect(meter).toHaveAttribute("value", String(baseIdea.purchase));
+    const media = featured.locator(".stitch-spotlight-media");
+    await expect(media).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const imageBox = await media.boundingBox();
+    expect(imageBox).not.toBeNull();
+    await page.mouse.click(imageBox!.x + imageBox!.width / 2, imageBox!.y + imageBox!.height / 2);
+    await expect(page.getByRole("heading", {name:baseIdea.title,level:1})).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("/ideas/" + baseIdea.id + "$"));
+    const stages = page.getByRole("region", {name:"이 아이디어의 진행 단계"});
+    await expect(stages).toBeHidden();
+    await page.getByText("진행 단계", {exact:true}).click();
+    await expect(stages).toBeVisible();
   });
 
   test("빈 공개 목록과 이전 데모 경로에 예시 콘텐츠가 노출되지 않는다", async ({ page }) => {

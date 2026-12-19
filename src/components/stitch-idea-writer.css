@@ -51,7 +51,6 @@
 .stitch-writer-rich { margin-top: 24px; }
 .stitch-writer-rich > h3,
 .stitch-cover-picker h3 { font-family: var(--font-headline, "Noto Sans KR"), sans-serif; font-size: 16px; }
-.stitch-writer-rich > p,
 .stitch-cover-picker p { margin: 5px 0 12px; color: var(--backend-dim); font-size: 12px; line-height: 1.6; }
 
 .stitch-cover-picker { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 24px; padding: 16px; border: 1px dashed var(--backend-rule); border-radius: 10px; background: #fff9f6; }
@@ -102,29 +101,25 @@
 .stitch-writer-header > div > span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Thinking order: scene, workaround, method, questions, with a coaching checklist beside it. */
-.idea-story-layout { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px; align-items: start; }
 .idea-story-fields { display: grid; gap: 26px; }
 .idea-story-fields > label { position: relative; padding-left: 40px; }
-.idea-story-fields > label > small { margin-top: -4px; color: var(--backend-dim); }
 .idea-story-fields > label > span:not(.idea-story-step) { display: block; }
 .idea-story-fields em { margin-left: 4px; color: var(--backend-dim); font-size: 11px; font-style: normal; font-weight: 500; }
 .idea-story-step { position: absolute; left: 0; top: 0; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--backend-tint); color: var(--backend-accent); font: 700 12px/1 var(--font-mono, "JetBrains Mono"), monospace; }
 .idea-story-question-step { position: relative; padding-left: 40px; }
 
-.idea-writing-check { position: sticky; top: 96px; display: grid; gap: 10px; padding: 16px; border: 1px solid var(--backend-rule); border-radius: 12px; background: var(--backend-paper); }
-.idea-writing-check h3 { display: flex; justify-content: space-between; font-size: 14px; }
-.idea-writing-check h3 span { color: var(--backend-dim); font: 500 12px var(--font-mono, "JetBrains Mono"), monospace; }
-.idea-writing-check ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.idea-writing-check { padding: 12px 16px; border: 1px solid var(--backend-rule); border-radius: 12px; background: var(--backend-paper); }
+.idea-writing-check summary { cursor: pointer; font-size: 14px; font-weight: 700; }
+.idea-writing-check summary span { float: right; color: var(--backend-dim); font: 500 12px var(--font-mono, "JetBrains Mono"), monospace; }
+.idea-writing-check ul { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
 .idea-writing-check li { display: grid; grid-template-columns: 18px 1fr; gap: 2px 6px; color: var(--backend-dim); font-size: 13px; line-height: 1.45; }
 .idea-writing-check li svg { margin-top: 2px; }
 .idea-writing-check li[data-done="true"] { color: #1d6b45; }
 .idea-writing-check li small { grid-column: 2; color: var(--backend-dim); font-size: 11.5px; }
-.idea-writing-check > p { color: var(--backend-dim); font-size: 11.5px; line-height: 1.5; }
 
 .idea-questions-editor { display: grid; gap: 12px; }
 .idea-questions-head h3 { font-size: 16px; }
 .idea-questions-head h3 small { margin-left: 6px; color: var(--backend-dim); font-size: 11px; font-weight: 500; }
-.idea-questions-head p { margin: 4px 0 6px; color: var(--backend-dim); font-size: 12.5px; line-height: 1.6; }
 .idea-questions-examples-toggle { padding: 0; border: 0; background: none; color: var(--backend-accent); font-size: 12.5px; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .idea-questions-examples { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--backend-paper); font-size: 12.5px; line-height: 1.6; }
 .idea-questions-examples b { display: block; margin-bottom: 4px; }
@@ -144,8 +139,6 @@
 .idea-access-picker label { display: grid !important; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--backend-rule); border-radius: 10px; background: #fff; font-weight: 500 !important; cursor: pointer; }
 .idea-access-picker label[data-selected="true"] { border-color: var(--backend-accent); background: var(--backend-tint); }
 .idea-access-picker input { min-height: 0 !important; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--backend-accent); }
-.idea-access-picker span { display: grid; gap: 2px; }
-.idea-access-picker small { color: var(--backend-dim); font-size: 12px; line-height: 1.5; }
 .idea-publish-guide { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--backend-rule); border-radius: 10px; background: var(--backend-paper); font-size: 13px; line-height: 1.65; }
 .idea-publish-guide summary { font-weight: 700; cursor: pointer; }
 .idea-publish-guide h4 { margin: 12px 0 4px; font-size: 13px; }
@@ -153,7 +146,5 @@
 .idea-publish-guide p { color: var(--backend-dim); }
 
 @media (max-width: 860px) {
-  .idea-story-layout { grid-template-columns: minmax(0, 1fr); }
-  .idea-writing-check { position: static; }
   .idea-questions-examples { grid-template-columns: 1fr; }
 }

@@ -133,8 +133,6 @@ export function IdeaDetail({
         </div>
       </div>
       {controls}
-      {!demoMetrics && !i.sample && validationStatus !== "unavailable" &&
-        <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} demo={demoCase} />}
       <div className="stitch-detail-grid">
         <header className="idea-heading stitch-detail-intro">
           <div className="idea-byline">
@@ -155,9 +153,7 @@ export function IdeaDetail({
               height={700}
               loading="eager"
             />
-            <figcaption>
-              {i.sample ? "사용 상황을 보여주는 참고 이미지입니다. 실제 제작 결과물 사진은 아닙니다." : i.mediaUrls?.length ? "작성자가 첨부한 이미지입니다." : "아이디어의 사용 환경을 보여주는 컨셉 이미지입니다."}
-            </figcaption>
+            {(i.sample || (!i.coverPath && !i.mediaUrls?.length)) && <figcaption>{i.sample ? "콘셉트 이미지 · 실제 제작 사진 아님" : "참고 이미지"}</figcaption>}
           </figure>
           <a href="#detail-evaluation-title" className="stitch-detail-jump">검증과 평가 보기 <ArrowRight size={14} aria-hidden="true" /></a>
         </header>
@@ -270,6 +266,10 @@ export function IdeaDetail({
             i.sample && !communityValidation && validationStatus !== "unavailable" ?
               <p className="info-note">공식 샘플의 체험 평가는 검증 우수 배지 집계에서 제외됩니다.</p> :
               <CommunityValidationPanel validation={communityValidation} lookup={validationStatus} loading={validationLoading} demo={demoCase} />}
+          {!demoMetrics && !i.sample && validationStatus !== "unavailable" && <details className="stitch-detail-stages">
+            <summary>진행 단계</summary>
+            <IdeaStageTracker visibility={i.visibility} validation={communityValidation} loading={validationLoading} demo={demoCase} />
+          </details>}
           {!demoMetrics && priced.length >= 3 && <PriceRange prices={priced} />}
           {i.sample && !!i.evaluations && <dl className="stitch-detail-practice">
             <div><dt>체험 평가</dt><dd>{i.evaluations}건</dd></div>
@@ -321,15 +321,14 @@ export function IdeaDetail({
         </aside>
           <section className="stitch-detail-evaluate" aria-labelledby="detail-evaluation-title">
             <div className="stitch-evaluate-heading">
-              <h2 id="detail-evaluation-title">내 평가 남기기</h2>
+              <h2 id="detail-evaluation-title">평가</h2>
               {inlineEvaluation && !alreadyReviewed && !evaluationDisabled &&
-                <button type="button" className="stitch-eval-expand" onClick={onEvaluate} aria-label="아이디어 평가하기" title="아이디어 평가하기 · 평가 창 열기"><Expand size={17} aria-hidden="true" /></button>}
+                <button type="button" className="stitch-eval-expand" onClick={onEvaluate} aria-label="평가하기" title="평가 창 열기"><Expand size={17} aria-hidden="true" /></button>}
             </div>
             {inlineEvaluation && !alreadyReviewed && !evaluationDisabled ? <>
               {!demoMetrics && !i.sample && <p>보상 대상인 최초 유효 평가에는 5 REP와 5 잠정 MP가 적립됩니다.</p>}
               {inlineEvaluation}
             </> : <>
-              <p>{alreadyReviewed ? "평가 내용은 아래 커뮤니티 피드백에서 확인할 수 있습니다." : "아이디어의 좋은 점과 개선할 점을 창작자에게 알려주세요."}</p>
               <Button
             className="full"
             onClick={onEvaluate}
@@ -337,30 +336,29 @@ export function IdeaDetail({
           >
             {alreadyReviewed ? (
               <>
-                <Check size={17} /> 평가를 남겼어요
+                <Check size={17} /> 평가 완료
               </>
             ) : (
-              "아이디어 평가하기"
+              "평가하기"
             )}
           </Button>
             </>}
-            {!demoMetrics && i.visibility === "published" && !i.sample && <p className="stitch-detail-funding-note">리워드 펀딩은 운영자 심사를 거쳐 발행되며, 커뮤니티 검증 결과가 펀딩 페이지에 함께 공개됩니다. 작성자는 이 IDEA로 펀딩을 신청할 수 있습니다.</p>}
           </section>
         </div>
         <section className="idea-about stitch-detail-story">
           {story ? <>
             <div className="stitch-story-block">
-              <span>SCENE</span><h2>해결하려는 문제</h2><p>{story.problem}</p>
+              <h2>해결하려는 문제</h2><p>{story.problem}</p>
             </div>
             {i.workaround && <div className="stitch-story-block">
-              <span>NOW</span><h2>현재 쓰는 방법</h2><p>{i.workaround}</p>
+              <h2>현재 쓰는 방법</h2><p>{i.workaround}</p>
             </div>}
             <div className="stitch-story-block">
-              <span>METHOD</span><h2>제안하는 해결 방법</h2>
+              <h2>제안하는 해결 방법</h2>
               {locked && i.id ? <MethodLocked ideaId={i.id} access={i.solutionAccess ?? "public"} request={i.solutionRequest} /> : <p>{story.solution}</p>}
             </div>
             {i.questions && i.questions.length > 0 && <div className="stitch-story-block">
-              <span>QUESTIONS</span><h2>창작자의 질문</h2>
+              <h2>창작자의 질문</h2>
               <IdeaQuestions questions={i.questions} />
 {i.id.startsWith("db-") && <QuestionResultsView ideaId={i.id} owner={owner} refresh={reviews.map(review => `${review.id}:${review.editCount ?? 0}`).join(",")} />}
             </div>}
@@ -390,9 +388,9 @@ export function IdeaDetail({
                   <StitchAvatar name={r.author ?? (r.mine ? "나" : "평가자")} />
                   <b>{r.author ?? (r.mine ? "나" : "평가자")}</b>
                   <WorkLabel label={r.authorWork} />
-                  <StitchBadge tone="tertiary">
-                    {(r.mine ?? !r.id) ? "내 평가" : "커뮤니티 평가"}{r.deep ? " · 심층" : ""}
-                  </StitchBadge>
+                  {((r.mine ?? !r.id) || r.deep) && <StitchBadge tone="tertiary">
+                    {(r.mine ?? !r.id) ? (r.deep ? "내 평가 · 심층" : "내 평가") : "심층"}
+                  </StitchBadge>}
                 </div>
                 <div className="review-verdict">
                   <span>필요성 · {r.needed}</span>

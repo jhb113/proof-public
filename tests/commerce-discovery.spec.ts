@@ -11,7 +11,7 @@ test("모바일 홈 검색과 카테고리에서 IDEA 상세·평가로 이동",
   await expect(page.locator("[data-stitch-idea-card]")).toHaveCount(1);
   await page.locator("[data-stitch-idea-card]").getByRole("heading").click();
   await page.getByRole("link", { name: "검증과 평가 보기" }).click();
-  await expect(page.getByRole("button", { name: "아이디어 평가하기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "평가하기" })).toBeVisible();
   await page.goto("/");
   await page.getByRole("navigation", { name: "분야별 아이디어" }).getByRole("link", { name: "푸드" }).click();
   await expect(page.getByRole("button", { name: "푸드" })).toHaveAttribute("aria-pressed", "true");
