@@ -14,9 +14,9 @@ type MallResponse = { status: { usable_mp: number; tier: string } | null; items:
  * Top of the home page. No manual: one line saying what Proof is, the flow drawn with live counts,
  * and for members the next reward their points are heading toward. Pressing a step filters the list below to it.
  */
-export function HomeTop({ ideas, signedIn, stage, onStage }: {
+export function HomeTop({ ideas, signedIn, stage, onStage, compact }: {
   ideas: Parameters<typeof flowCounts>[0];
-  signedIn: boolean;
+  signedIn: boolean; compact?: boolean;
   stage: FlowStage | null;
   onStage: (stage: FlowStage | null) => void;
 }) {
@@ -39,7 +39,7 @@ export function HomeTop({ ideas, signedIn, stage, onStage }: {
   });
 
   return <div className="home-top">
-    <h1 className="home-top-title">아이디어를 함께 검증하는 곳</h1>
+    {!compact && <h1 className="home-top-title">아이디어를 함께 검증하는 곳</h1>}
 
     {goal && <Link href="/rewards" className="home-goal" data-kind={goal.kind}>
       <span className="home-goal-points">{formatMp(mall!.status!.usable_mp)}</span>
@@ -55,7 +55,7 @@ export function HomeTop({ ideas, signedIn, stage, onStage }: {
       </>}
     </Link>}
 
-    <nav className="home-flow" aria-label="아이디어 흐름">
+    {(!compact || counts.collecting + counts.validated > 0) && <nav className="home-flow" aria-label="아이디어 흐름">
       <button {...step("collecting")}>
         <MessageSquareText size={18} aria-hidden="true" /><b>{counts.collecting}</b><span>평가 중</span>
       </button>
@@ -64,9 +64,9 @@ export function HomeTop({ ideas, signedIn, stage, onStage }: {
         <Award size={18} aria-hidden="true" /><b>{counts.validated}</b><span>검증 완료</span>
       </button>
       <ChevronRight className="home-flow-arrow" size={18} aria-hidden="true" />
-      <Link href="/funding" data-step="locked">
+      {!compact && <Link href="/funding" data-step="locked">
         <HandHeart size={18} aria-hidden="true" /><Lock size={14} aria-hidden="true" /><span>펀딩 준비 중</span>
-      </Link>
-    </nav>
+      </Link>}
+    </nav>}
   </div>;
 }

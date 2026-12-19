@@ -32,7 +32,7 @@ type NavigationProps = {
 
 export function StitchNavigation({path, user, loading, rep, profileHref, menuOpen, detail, signingOut, ideaSearch, onNavigate, onToggleMenu, onLogout, extended = false}: NavigationProps) {
   const destinations = extended ? extendedDestinations : coreDestinations;
-  const active = (href: string) => path === href || path.startsWith(href + "/") || (path === "/" && href === "/ideas");
+  const active = (href: string) => path === href || path.startsWith(href + "/");
   const editingIdea = path === "/ideas/new" || /^\/ideas\/[^/]+\/edit$/.test(path);
   const navigation = useRef<HTMLElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
