@@ -160,27 +160,21 @@ export function StitchIdeaExplore({
         </div>}
         {!loading && !error && !ideas.length && <div className="stitch-feed-empty">
           <Search size={20} aria-hidden="true"/><h2>{filtering ? "검색 결과가 없어요" : "아직 공개된 아이디어가 없습니다"}</h2>
-          <p>{filtering ? "다른 검색어나 카테고리를 선택해 보세요." : "새 아이디어가 공개되면 여기에 표시됩니다."}</p>
-          <button className="stitch-explore-button stitch-explore-outline" type="button" onClick={onReset}>필터 초기화</button>
+          {filtering && <button className="stitch-explore-button stitch-explore-outline" type="button" onClick={onReset}>필터 초기화</button>}
         </div>}
         <div className="stitch-explore-grid editorial-idea-list">
           {cards.map(idea => <IdeaCard key={idea.id} idea={idea} liked={likes.includes(idea.id)} onLike={onLike} viewerId={viewerId} reviewed={reviewedIds?.includes(idea.id)}/>)}
         </div>
       </section>
-      <aside className="stitch-explore-side">
+      {recent.length > 0 && <aside className="stitch-explore-side">
         <section className="stitch-community-activity" aria-label="최근 커뮤니티 평가">
           <h2>최근 커뮤니티 평가</h2>
-          {recent.length > 0 ? <ul>{recent.map(idea => <li key={idea.id}>
+          <ul>{recent.map(idea => <li key={idea.id}>
             <Link href={reviewHref(idea)}>{idea.title}</Link>
             <span>{idea.creator} · {number.format(idea.evaluations)}건 평가</span>
-          </li>)}</ul> : <p>{loading ? "평가 활동을 불러오고 있어요." : "최근에 올라온 평가가 없어요."}</p>}
+          </li>)}</ul>
         </section>
-        <section className="stitch-creator-journey" aria-label="아이디어 등록 안내">
-          <h2>아이디어 올리기</h2>
-          <p>해결하고 싶은 문제를 소개하고 다른 사람의 의견을 받아 보세요.</p>
-          <Link className="stitch-explore-button stitch-explore-primary" href="/ideas/new">아이디어 등록 <ArrowRight size={16}/></Link>
-        </section>
-      </aside>
+      </aside>}
     </div>
   </div>;
 }

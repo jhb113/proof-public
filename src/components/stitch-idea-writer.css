@@ -51,7 +51,6 @@
 .stitch-writer-rich { margin-top: 24px; }
 .stitch-writer-rich > h3,
 .stitch-cover-picker h3 { font-family: var(--font-headline, "Noto Sans KR"), sans-serif; font-size: 16px; }
-.stitch-writer-rich > p,
 .stitch-cover-picker p { margin: 5px 0 12px; color: var(--backend-dim); font-size: 12px; line-height: 1.6; }
 
 .stitch-cover-picker { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 24px; padding: 16px; border: 1px dashed var(--backend-rule); border-radius: 10px; background: #fff9f6; }

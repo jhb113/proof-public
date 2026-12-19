@@ -389,7 +389,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <label>현재 개발 단계<select name="development_stage" defaultValue={idea?.developmentStage ?? idea?.sample?.developmentStage ?? developmentStages[0]}>
             {developmentStages.map(stage => <option key={stage}>{stage}</option>)}
           </select></label>
-          <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>목록과 상세 상단에 표시합니다. 변경해도 본문의 이미지는 유지됩니다.</p></div>
+          <section className="stitch-cover-picker" aria-label="대표 이미지 설정"><div><h3>대표 이미지 <small>16:9 권장</small></h3><p>대표 이미지를 바꿔도 본문 이미지는 유지돼요.</p></div>
             {coverPath && imageUrls[coverPath] ? <Image src={imageUrls[coverPath]} alt="대표 이미지 미리보기" width={600} height={360} unoptimized/> : <div className="stitch-cover-empty" aria-hidden="true">이미지 미리보기</div>}
             <label className="stitch-cover-upload">대표 이미지 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={coverProgress!==null} onChange={event=>{const file=event.target.files?.[0];if(file)void uploadCover(file);event.target.value="";}}/></label>
             {coverPath && <Button type="button" variant="outline" onClick={()=>{setCoverPath(null);setDirty(count=>count+1);}}>대표 이미지 해제</Button>}
@@ -428,7 +428,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             </div>
             <WritingCheck snapshot={{...story, questions: fromQuestionDrafts(questions)}} />
           </div>
-          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3><p>상세 페이지에 보여 줄 설명과 이미지를 추가할 수 있어요.</p>
+          <div className="stitch-writer-rich"><h3>자유 상세 설명</h3>
             <IdeaRichEditor value={content} onChange={document=>{setContent(document);setDirty(count=>count+1);}} imageUrls={imageUrls} uploadImage={uploadImage} onBusyChange={setUploading}/>
           </div>
           <label>참고 자료 링크 (선택)<input type="url" name="evidence_url" maxLength={500} defaultValue={idea?.evidenceUrl} placeholder="https://" /></label>

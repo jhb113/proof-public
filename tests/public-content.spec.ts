@@ -74,6 +74,8 @@ test.describe("공개 DB 화면", () => {
     await page.route("**/api/ideas/*/reviews", route => route.fulfill({json:{reviews:[]}}));
     await page.goto("/");
     await expect(page.getByRole("region",{name:"주목할 아이디어"})).toContainText(baseIdea.title);
+    await expect(page.getByRole("region",{name:"최근 커뮤니티 평가"})).toHaveCount(0);
+    await expect(page.getByRole("link",{name:"아이디어 올리기",exact:true})).toBeVisible();
     await expect(page.locator("[data-stitch-idea-card]").filter({hasText:sample.title})).toHaveCount(1);
     await page.goto("/ideas");
     const row = page.locator("[data-stitch-idea-card]").filter({hasText:sample.title});

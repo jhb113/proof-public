@@ -55,7 +55,7 @@ function useRemote<T>(url: string | null, revision: number) {
 
 function DemoNotice({compact = false}: {compact?: boolean}) {
   return <p className="funding-demo-note" role="note"><ShieldCheck size={16} aria-hidden="true" />
-    <span><b>시연용 · 실제 결제 없음</b>{compact ? "" : " 모의 후원이며 결제 정보를 입력할 필요가 없습니다. 실제 배송도 진행되지 않습니다."}</span></p>;
+    <span><b>시연용 · 실제 결제 없음</b>{compact ? " · 배송 및 지분 제공 없음" : " 결제 정보를 입력할 필요가 없고 실제 배송도 진행되지 않습니다."}</span></p>;
 }
 
 function StatusBadge({campaign}: {campaign: Pick<FundingCampaign, "status" | "endsAt" | "raised" | "goalAmount">}) {
@@ -89,7 +89,7 @@ export function FundingCatalog() {
     <section className="funding-catalog-head" aria-labelledby="funding-catalog-title">
       <div><StitchBadge tone="primary">시연용 · 실제 결제 없음</StitchBadge>
         <h1 id="funding-catalog-title">리워드 펀딩</h1>
-        <p>공개 아이디어를 바탕으로 신청하고, 운영자 심사를 통과한 프로젝트만 발행됩니다. 검증 배지가 없어도 신청할 수 있으며, 원본 아이디어의 커뮤니티 평가는 펀딩 페이지에 검증 리포트로 함께 공개됩니다.</p></div>
+        <p>공개 아이디어로 신청할 수 있어요. 운영자 심사를 통과하면 펀딩이 열립니다.</p></div>
       {apply}
     </section>
     {!remote ? <div className="proof-skeleton" role="status"><span>펀딩을 불러오고 있어요</span><div aria-hidden="true" /></div>
@@ -99,8 +99,7 @@ export function FundingCatalog() {
           <div><h2 id="funding-pending-title">펀딩</h2><p>공개된 펀딩이 없습니다. 신청과 모의 후원은 준비 중입니다.</p></div></section>
       : remote.data?.campaigns.length
         ? <div className="funding-campaign-grid">{remote.data.campaigns.map(campaign => <FundingCard key={campaign.id} campaign={campaign} />)}</div>
-        : <div className="empty stitch-empty-state"><HandHeart size={27} aria-hidden="true" /><h2>공개된 펀딩이 아직 없습니다</h2>
-          <p>공개한 아이디어가 있다면 실행 계획과 결과물 자료를 준비해 펀딩을 신청해 보세요.</p>{apply}</div>}
+        : <div className="empty stitch-empty-state"><HandHeart size={27} aria-hidden="true" /><h2>공개된 펀딩이 아직 없습니다</h2></div>}
   </>;
 }
 
@@ -193,7 +192,6 @@ export function FundingCampaignView({id}: {id: string}) {
         <section aria-labelledby="funding-schedule-title"><h2 id="funding-schedule-title">제작·리워드 제공 일정</h2><p className="funding-prewrap">{campaign.schedule}</p>
           <p className="funding-fact">최초 약속 리워드 제공 예정일 <b>{dateText(campaign.rewardDeliveryDate)}</b></p></section>
         <section aria-labelledby="funding-materials-title"><h2 id="funding-materials-title">결과물 이해 자료</h2>
-          <p className="funding-muted">창작자가 제출한 목업, 이미지, 영상, 도면 등의 자료예요.</p>
           <ul className="funding-links">{campaign.materialUrls.map(url => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer nofollow">{url} <ExternalLink size={13} aria-hidden="true" /></a></li>)}</ul>
           <p className="funding-fact">{campaign.hasWorkingPrototype
             ? <>창작자가 <b>작동하는 프로토타입 보유</b>로 신청했어요. 운영자가 증빙 자료를 확인합니다.{campaign.prototypeEvidenceUrl && <> <a href={campaign.prototypeEvidenceUrl} target="_blank" rel="noopener noreferrer nofollow">증빙 자료 <ExternalLink size={13} aria-hidden="true" /></a></>}</>
@@ -209,7 +207,7 @@ export function FundingCampaignView({id}: {id: string}) {
       <aside className="funding-detail-aside" aria-label="모의 후원">
         <DemoNotice compact />
         <Meter campaign={campaign} />
-        {phase.key === "recruiting" && <p className="funding-muted">모집이 끝났을 때 목표를 달성하면 모의 후원이 확정돼요. 목표에 미달하면 모든 예약이 취소돼요.</p>}
+        {phase.key === "recruiting" && <p className="funding-muted">모집 종료 후 목표 달성 시 후원 확정, 미달 시 예약 취소</p>}
         {(phase.key === "succeeded" || phase.key === "failed") && <FundingOutcome campaign={campaign} succeeded={phase.key === "succeeded"} />}
         <section className="funding-rewards" aria-labelledby="funding-rewards-title" id="funding-rewards">
           <h2 id="funding-rewards-title">리워드</h2>
@@ -232,7 +230,6 @@ export function FundingCampaignView({id}: {id: string}) {
         {canBack ? <button type="button" className="stitch-button full" data-shape="pill" onClick={() => setCheckout({reward: null})}>리워드 없이 응원하기</button>
           : phase.open && !viewer.signedIn ? <LoginLink next={`/funding/${id}`}>로그인하고 모의 후원하기</LoginLink>
           : <p className="funding-muted" role="note">{viewer.isCreator ? "자신의 펀딩에는 후원할 수 없습니다." : phase.open ? "" : campaign.status === "published" ? "모집이 종료되어 새 모의 후원을 받지 않습니다." : "발행 전 펀딩은 후원할 수 없습니다."}</p>}
-        <p className="funding-muted">제품·서비스 리워드를 받는 모의 후원이며 지분이나 투자 수익을 제공하지 않습니다.</p>
         {myPledges.length > 0 && <section className="funding-my-pledges" aria-labelledby="my-pledges-title">
           <h2 id="my-pledges-title">내 모의 후원</h2>
           <ul>{myPledges.map(pledge => <li key={pledge.id}>

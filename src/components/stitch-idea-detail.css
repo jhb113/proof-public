@@ -131,10 +131,6 @@
   padding-top: 24px;
   border-top: 1px solid var(--stitch-border);
 }
-.stitch-idea-detail .stitch-story-block > span {
-  color: var(--stitch-primary);
-  font: 600 13px/18px var(--stitch-mono);
-}
 .stitch-idea-detail .stitch-story-block > p {
   margin: 0;
   color: var(--stitch-muted);
@@ -226,12 +222,6 @@
   margin: 0;
   color: var(--stitch-muted);
   font: 400 14px/21px var(--stitch-body);
-}
-.stitch-idea-detail .stitch-detail-evaluate > .stitch-detail-funding-note {
-  padding-top: 12px;
-  border-top: 1px solid var(--stitch-border);
-  font-size: 12px;
-  line-height: 17px;
 }
 .stitch-idea-detail .stitch-detail-evaluate > button:not(.stitch-eval-expand),
 .stitch-review-form > button[type="submit"] {
