@@ -50,7 +50,7 @@ export function MethodLocked({ideaId, access, request}: {ideaId: string; access:
       <Lock size={18} aria-hidden="true" />
       <div>
         <b>해결 방법은 {solutionAccessLabels[access]}에게 공개돼요</b>
-        <p>창작자가 해결 방법의 공개 범위를 정했어요. 열람 기록은 창작자가 확인할 수 있어요.</p>
+        <p>창작자가 아이디어를 지키려고 공개 범위를 정했어요. 열어본 사람은 창작자에게 기록으로 보여요.</p>
         {action}
         {error && <p role="alert">{error}</p>}
       </div>

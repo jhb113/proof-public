@@ -61,9 +61,9 @@ test("an idea is written in thinking order and its method can be held back (UI f
   await page.getByLabel("대상 사용자").fill("식물을 처음 키우는 1인 가구");
   const check = page.getByRole("complementary", {name: "글 점검"});
   await expect(check).toContainText("0/5");
-  await page.getByLabel("해결하려는 문제").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요.");
-  await page.getByLabel("현재 쓰는 방법").fill("달력 알림을 맞춰 두지만 식물 상태와 상관없이 울려서 결국 꺼요.");
-  await page.getByLabel("제안하는 해결 방법").fill(base.solution);
+  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요. 달력 알림은 출장 중이라 무시했고요.");
+  await page.getByLabel("지금은 어떻게 버티고 있나요").fill("달력 알림을 맞춰 두지만 식물 상태와 상관없이 울려서 결국 꺼요.");
+  await page.getByLabel("내가 생각한 방법").fill(base.solution);
   await page.getByRole("button", {name: "질문 추가"}).click();
   await page.getByRole("textbox", {name: /^질문 1/}).fill(questions[0].text);
   await page.getByLabel("선택지").fill(questions[0].options.join("\n"));
@@ -71,7 +71,7 @@ test("an idea is written in thinking order and its method can be held back (UI f
   await page.getByText("평가를 남긴 사람", {exact: true}).click();
   await page.getByRole("button", {name: "아이디어 공개하기"}).click();
 
-  await expect(page.getByRole("heading", {name: "현재 쓰는 방법"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "지금은 이렇게 버텨요"})).toBeVisible();
   await expect(page.getByText(questions[0].text)).toBeVisible();
   await expect(page.getByText("받침형이면", {exact: true})).toBeVisible();
   const activity = page.getByRole("region", {name: "해결 방법 열람 기록"});
@@ -95,8 +95,8 @@ test("a reviewer answers the creator's questions and then sees how answers split
   await page.getByLabel("아이디어 이름").fill(base.title);
   await page.getByLabel("한 줄 소개").fill("물 줄 때를 불빛으로 알려주는 받침");
   await page.getByLabel("대상 사용자").fill("식물을 처음 키우는 1인 가구");
-  await page.getByLabel("해결하려는 문제").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요.");
-  await page.getByLabel("제안하는 해결 방법").fill(base.solution);
+  await page.getByLabel("이 문제를 마지막으로 겪은 장면").fill("지난주 출장 다녀왔더니 몬스테라 잎이 다 처져 있었어요.");
+  await page.getByLabel("내가 생각한 방법").fill(base.solution);
   await page.getByRole("button", {name: "질문 추가"}).click();
   await page.getByRole("textbox", {name: /^질문 1/}).fill(questions[0].text);
   await page.getByLabel("선택지").fill(questions[0].options.join("\n"));

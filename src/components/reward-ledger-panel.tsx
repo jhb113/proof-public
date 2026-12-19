@@ -12,14 +12,14 @@ const timestamp = new Intl.DateTimeFormat("ko-KR", {dateStyle: "medium", timeSty
 
 export function RewardLedgerPanel({rewards, loading = false}: {rewards?: RewardSummary | null; loading?: boolean}) {
   return <section className="panel space-y-4 stitch-reward-panel" aria-label="활동 점수·포인트 보상">
-    <div className="stitch-reward-heading"><div><span>활동과 신뢰</span><h2>활동 점수·포인트</h2></div><p>평가와 ‘도움돼요’로 받은 점수와 포인트를 확인해 보세요. <Link href="/guide">적립 규칙 보기</Link></p></div>
+    <div className="stitch-reward-heading"><div><span>활동과 신뢰</span><h2>활동 점수·포인트</h2></div><p>커뮤니티에 기여한 활동을 원장 기준으로 확인합니다. <Link href="/guide">적립 규칙 보기</Link></p></div>
     {loading ? <p role="status">보상 내역을 불러오는 중입니다.</p> : rewards ? <>
       <dl className="grid gap-4 sm:grid-cols-3 stitch-reward-summary">
         <div><dt>평가자 등급</dt><dd className="font-semibold">{tierLabel(rewardTierFor(rewards.rep))} · {terms.rep} {formatRep(rewards.rep)}</dd></div>
         <div><dt>{terms.pendingMp}</dt><dd className="font-semibold">{formatMp(rewards.pending_mp)}</dd></div>
         <div><dt>후원 할인에 쓸 수 있는 포인트</dt><dd className="font-semibold">{rewards.usable_mp === null || rewards.usable_mp === undefined ? "확인할 수 없음" : formatMp(rewards.usable_mp)}</dd></div>
       </dl>
-      <p className="info-note">적립 기능이 시작되기 전에 남긴 평가와 &lsquo;{terms.helpful}&rsquo;는 활동 내역에서 볼 수 있어요. 포인트는 모의 후원에서 {rewardRules.mpDiscountShare}까지 쓸 수 있어요. 1P당 할인 금액은 등급에 따라 다르며, 예약을 취소하면 쓴 포인트를 돌려받아요. 포인트는 현금으로 바꿀 수 없어요.</p>
+      <p className="info-note">활동 점수와 포인트는 원장 도입 이후 인정된 활동부터 반영합니다. 기존 평가와 &lsquo;{terms.helpful}&rsquo;는 활동 내역에 남습니다. 포인트는 모의 포인트입니다. 모의 후원 때 1P = 100원으로 {rewardRules.mpDiscountShare}까지 할인받을 수 있고, 예약을 취소하면 돌려받습니다. 현금 교환은 없습니다.</p>
       {!rewards.entries.some(entry => entry.kind === "ai_quality") && <p>AI 품질 보상 · 아직 없음 (평가가 {rewardRules.aiQuality.threshold}점 이상이면 활동 점수 +{rewardRules.aiQuality.rep}·포인트 +{rewardRules.aiQuality.mp}P)</p>}
       <h3 className="font-semibold stitch-ledger-title">최근 적립·정정</h3>
       {rewards.entries.length ? <ul className="stitch-ledger" aria-label="최근 적립과 정정 내역">

@@ -50,7 +50,7 @@ function IdeaEvidence({idea, demo}: {idea: IdeaSummary | null; demo: boolean}) {
   if (!idea) return null;
   return <section className="funding-validation-report" data-met={!demo} aria-label="커뮤니티 검증">
     <h2><ShieldCheck size={18} aria-hidden="true" /> {demo ? demoBadgeLabel : "커뮤니티 검증 우수"} · v{idea.version}</h2>
-    {demo && <p className="funding-muted">시연 사례에 포함된 예시 평가입니다.</p>}
+    {demo && <p className="funding-muted">시연 사례예요. 시연 평가자가 남긴 평가라 실제 커뮤니티 검증이 아니에요.</p>}
     <dl className="funding-validation-metrics">
       <div><dt>유효 평가자</dt><dd>{idea.reviewers}명</dd></div>
       <div><dt>구매·이용 의향</dt><dd>{idea.purchasePercent === null ? "—" : idea.purchasePercent + "%"}</dd></div>
@@ -71,7 +71,7 @@ export function MarketCatalog() {
   const {listings, eligible, signedIn} = remote.data;
   return <section className="funding-catalog" aria-labelledby="market-title">
     <header className="funding-catalog-head">
-      <MockNotice><b>시연용 · 실제 거래 없음</b> 프로젝트 판매와 양도 절차를 체험할 수 있어요. 실제 계약이나 결제, 권리 이전은 없어요.</MockNotice>
+      <MockNotice><b>시연용 · 실제 거래 없음</b> 계약·결제·에스크로·권리 이전은 일어나지 않는 모의 양도입니다.</MockNotice>
       <h1 id="market-title">거래소</h1>
       <p>커뮤니티 검증 우수 배지를 받은 프로젝트의 사업계획·프로토타입 같은 실행 자산을 넘겨받을 사람을 찾습니다.</p>
       {signedIn && (eligible.length ? <div className="market-eligible">판매 등록할 수 있는 내 아이디어: {eligible.map(idea =>
@@ -297,7 +297,7 @@ export function InvestorCatalog() {
   const {projects, eligible, signedIn} = remote.data;
   return <section className="funding-catalog" aria-labelledby="investors-title">
     <header className="funding-catalog-head">
-      <MockNotice><b>시연용 · 실제 투자 없음</b> 프로젝트에 관심을 남기는 과정을 체험할 수 있어요. 실제 투자나 계약은 없어요.</MockNotice>
+      <MockNotice><b>시연용 · 실제 투자 없음</b> 지분·투자 계약·자금 이동이 없는 관심 연결 기능입니다.</MockNotice>
       <h1 id="investors-title">투자 연결</h1>
       <p>커뮤니티 검증을 통과한 프로젝트와 투자 관심을 연결합니다. 투자자는 검증 결과를 보고 미팅을 요청합니다.</p>
       {signedIn && (eligible.length ? <div className="market-eligible">투자자에게 소개할 수 있는 내 아이디어: {eligible.map(idea =>

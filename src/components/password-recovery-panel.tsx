@@ -63,7 +63,7 @@ export function PasswordRecoveryPanel({ reset = false }: { reset?: boolean }) {
       {(error || (!reset && callbackError && !done)) && <p className="backend-error" role="alert">{error || (callbackError === "browser" ? "이 브라우저에 사용할 링크 확인 정보가 없거나 이미 사용한 링크입니다. 요청한 브라우저와 사이트 주소가 같은지 확인하고, 대기 시간이 지난 뒤 새 메일을 한 번만 요청해주세요." : "기존 링크가 만료됐거나 이미 사용됐을 수 있습니다. 대기 시간이 지난 뒤 새 메일을 한 번만 요청하고 가장 최근 메일을 열어주세요.")}</p>}
       {message && <p className={reset ? "backend-success" : "info-note"} role="status">{message}</p>}
       {!done && valid && !checking && <Button type="submit" disabled={busy || remaining > 0}>{busy ? "처리 중..." : reset ? "비밀번호 변경" : remaining > 0 ? `다시 요청까지 ${Math.floor(remaining / 60)}분 ${remaining % 60}초` : "재설정 메일 요청"}</Button>}
-      {!reset && remaining > 0 && <p role="status">표시된 시간이 지나면 다시 요청해 주세요. 발송 제한이 계속되면 잠시 더 기다려야 할 수 있어요.</p>}
+      {!reset && remaining > 0 && <p role="status">연속 요청을 멈추고 기다려주세요. 발송 제한이 계속되면 운영자의 메일 설정 확인이 필요합니다. 대기 시간은 해제 보장이 아닙니다.</p>}
       {reset && !valid && !checking && <Link href="/auth/forgot-password">재설정 메일 다시 요청</Link>}
       <Link href="/auth/login">로그인으로 돌아가기</Link>
     </form></div>
