@@ -15,6 +15,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
   questions?: IdeaQuestion[];
 }) {
   const previous = editingReview?.answers;
+  const minCommentLength = deepEvaluation ? 50 : 10;
   const answerFor = (index: number) => previous?.answers.find(answer => answer.question === index);
   return (
     <form className="form stitch-review-form" onSubmit={onSubmit}>
@@ -45,7 +46,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
             placeholder={question.options.length ? "이유 한 줄 (선택)" : "한 줄로 답해 주세요"} />
         </fieldset>
       ))}
-      {questions.length > 0 && <p className="muted">답하고 싶은 질문을 골라 주세요. 답변을 남긴 질문은 다른 평가자의 응답도 볼 수 있어요.</p>}
+      {questions.length > 0 && <p className="muted">다른 평가자의 응답은 해당 질문에 답한 뒤 볼 수 있어요.</p>}
       <fieldset className="evaluation-question">
         <legend>이 아이디어가 필요하다고 생각하나요?</legend>
         <div className="evaluation-options">
@@ -97,9 +98,7 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
         심층 평가로 작성하기
       </label>
       <p className="muted">
-        {deepEvaluation
-          ? "좋은 점과 개선할 점을 각각 50자 이상 적어 주세요."
-          : "좋은 점과 개선할 점을 각각 10자 이상 적어 주세요."}
+        좋은 점과 개선할 점을 각각 {minCommentLength}자 이상 적어 주세요.
       </p>
       <label>
         좋은 점
@@ -107,12 +106,8 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
           name="good"
           defaultValue={editingReview?.good}
           required
-          minLength={deepEvaluation ? 50 : 10}
-          placeholder={
-            deepEvaluation
-              ? "어떤 점이 도움이 될까요? (50자 이상)"
-              : "어떤 점이 도움이 될까요? (10자 이상)"
-          }
+          minLength={minCommentLength}
+          placeholder="어떤 상황에서 도움이 될지 알려주세요."
         />
       </label>
       <label>
@@ -121,12 +116,8 @@ export function StitchReviewForm({editingReview, deepEvaluation, reviewSaving, s
           name="improve"
           defaultValue={editingReview?.improve}
           required
-          minLength={deepEvaluation ? 50 : 10}
-          placeholder={
-            deepEvaluation
-              ? "구체적인 개선 제안을 남겨주세요. (50자 이상)"
-              : "망설여지는 이유나 개선 제안을 남겨주세요. (10자 이상)"
-          }
+          minLength={minCommentLength}
+          placeholder="사용을 망설이게 하는 점이나 바라는 점을 알려주세요."
         />
       </label>
       <p className="info-note">AI 품질 분석을 사용하는 경우, 평가 내용과 아이디어의 제목·문제·해결 방법이 분석을 위해 Google Gemini로 전송됩니다. 품질 점수가 75점 이상이면 활동 점수 10점과 포인트 10P가 추가로 적립됩니다.</p>

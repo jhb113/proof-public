@@ -359,7 +359,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
         <a href="#idea-publish-heading"><span>STEP 03</span><b>공개 설정</b></a>
       </nav>
       {savedDraft && <aside className="panel info-note"><p>자동 임시 저장본이 있습니다. {savedDraft.baseRevision && savedDraft.baseRevision!==idea?.revision ? "이전 버전에서 저장한 초안이에요. 불러온 뒤 최신 버전과 비교해 주세요." : ""}</p><Button type="button" variant="outline" onClick={restoreDraft}>임시 저장본 불러오기</Button></aside>}
-      <p role="status" className="info-note">{draftStatus || "작성 중인 내용은 자동으로 임시 저장돼요."}</p>
+      <p role="status" className={draftStatus ? "info-note" : undefined}>{draftStatus}</p>
       <form ref={formRef} className="form database-idea-form stitch-writer-form" onSubmit={submit} onChange={()=>{setDirty(count=>count+1);readStory();}} aria-busy={submitting || deleting}>
         <div className="database-owner-note">
           <ShieldCheck />
@@ -374,7 +374,7 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
           <div className="database-field-grid">
             <label>
               아이디어 제목
-              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} placeholder="아이디어 제목 입력" />
+              <input aria-label="아이디어 이름" name="title" required minLength={5} maxLength={80} defaultValue={idea?.title} />
               <small>5~80자</small>
             </label>
             <label>
@@ -408,17 +408,16 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
             <div className="idea-story-fields">
               <label>
                 <span className="idea-story-step">1</span><span>해결하려는 문제</span>
-                <small>누가 어떤 상황에서 불편을 겪는지 적어 주세요.</small>
+                <small>누가 불편을 겪는지, 그 상황을 하나만 들려주세요.</small>
                 <textarea name="problem" required minLength={15} maxLength={8000} defaultValue={idea?.problem} />
               </label>
               <label>
                 <span className="idea-story-step">2</span><span>현재 쓰는 방법 <em>선택</em></span>
-                <small>이미 쓰고 있는 방법이나 그 방법의 불편한 점을 적어 주세요.</small>
                 <textarea name="workaround" maxLength={2000} defaultValue={idea?.workaround} />
               </label>
               <label>
                 <span className="idea-story-step">3</span><span>제안하는 해결 방법</span>
-                <small>어떤 방법으로 문제를 해결할지 적어 주세요.</small>
+                <small>이 방법을 쓰면 무엇이 달라지는지 알려주세요.</small>
                 <textarea name="solution" required minLength={15} maxLength={8000} defaultValue={idea?.solution} />
               </label>
               <div className="idea-story-question-step">
@@ -445,9 +444,6 @@ export function DatabaseIdeaForm({ idea }: { idea?: DatabaseIdea }) {
               <option value="draft">초안 · 나만 볼 수 있음</option>
             </select>
           </label>
-          <p className="database-visibility-note" role="status">
-            {visibility === "draft" ? "초안은 나중에 공개할 수 있어요." : "공개하면 다른 사용자가 아이디어를 읽고 평가할 수 있어요."}
-          </p>
           <SolutionAccessPicker value={access} onChange={next => {setAccess(next);setDirty(count=>count+1);}} />
           <PublishGuide />
           {editing && <>
